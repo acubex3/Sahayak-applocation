@@ -1,0 +1,27 @@
+# Secrets and signing material: never commit
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+key.properties
+local.properties
+*.pem
+*.key
+
+# Build output and dependencies
+node_modules/
+dist/
+target/
+build/
+.dart_tool/
+.gradle/
+*.log
+
+# IDE and OS files
+.idea/
+.vscode/
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

@@ -1,0 +1,27 @@
+package com.sahayak.catalogue.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "categories")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Category {
+
+    @Id
+    private String id;
+
+    private String name;
+
+    @Column(name = "sort_order")
+    private int sortOrder;
+
+    @Column(name = "is_active")
+    private boolean active;
+}

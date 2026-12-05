@@ -1,0 +1,464 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/services/media_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/format.dart';
+import '../../core/widgets/app_dialogs.dart';
+import '../../core/widgets/async_states.dart';
+import '../../core/widgets/common.dart';
+import '../../data/app_data_providers.dart';
+import '../../data/booking_store.dart';
+import '../../data/models.dart';
+import '../../data/providers.dart';
+import 'booking_widgets.dart';
+
+/// Stage 1: customer books a Sahayak with Calendar date selection, dynamic IST
+/// slot availability, and backend re-validation before confirmation.
+class BookingScreen extends ConsumerStatefulWidget {
+  const BookingScreen({
+    super.key,
+    required this.sahayakId,
+    this.initialRate = 0,
+  });
+  final String sahayakId;
+  final int initialRate;
+
+  @override
+  ConsumerState<BookingScreen> createState() => _BookingScreenState();
+}
+
+class _BookingScreenState extends ConsumerState<BookingScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late int _rate = widget.initialRate;
+  DateTime _selectedDate = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
+  DateTime? _selectedSlot;
+  bool _submitting = false;
+  bool _locating = false;
+  final _address = TextEditingController(text: '100ft Rd, Indiranagar');
+  final _requirements = TextEditingController();
+
+  @override
+  void dispose() {
+    _address.dispose();
+    _requirements.dispose();
+    super.dispose();
+  }
+
+  Future<void> _useLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final pos = await MediaService.currentPosition(context);
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (pos != null) {
+      _address.text =
+          'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
+    }
+  }
+
+  bool _isDateSelectable(
+    DateTime day,
+    List<WorkingHoursDay> weekly,
+    List<BlockedSlot> blocks,
+  ) {
+    final today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    if (day.isBefore(today)) return false;
+    final dayCfg = weekly.firstWhere(
+      (d) => d.weekday == day.weekday,
+      orElse: () => WorkingHoursDay(
+        weekday: day.weekday,
+        isWorking: false,
+        startHour: 9,
+        startMinute: 0,
+        endHour: 18,
+        endMinute: 0,
+      ),
+    );
+    if (!dayCfg.isWorking) return false;
+    final fullDayBlocked = blocks.any(
+      (b) =>
+          b.isFullDay &&
+          b.date.year == day.year &&
+          b.date.month == day.month &&
+          b.date.day == day.day,
+    );
+    return !fullDayBlocked;
+  }
+
+  Future<void> _pickCalendarDate(
+    List<WorkingHoursDay> weekly,
+    List<BlockedSlot> blocks,
+  ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var initial = _selectedDate;
+    for (var i = 0; i < 30; i++) {
+      final candidate = today.add(Duration(days: i));
+      if (i == 0 && _isDateSelectable(initial, weekly, blocks)) break;
+      if (_isDateSelectable(candidate, weekly, blocks)) {
+        initial = candidate;
+        break;
+      }
+    }
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 60)),
+      selectableDayPredicate: (d) => _isDateSelectable(d, weekly, blocks),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate = picked;
+        _selectedSlot = null;
+      });
+    }
+  }
+
+  Future<void> _review(Sahayak s) async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_selectedSlot == null) {
+      showToast(context, 'Please select an available time slot.');
+      return;
+    }
+
+    // Re-validate slot availability against the server before review/confirm
+    final availability = await ref.read(
+      sahayakAvailabilityProvider(s.id).future,
+    );
+    if (!mounted) return;
+    final bookings = ref.read(bookingStoreProvider);
+    final latestSlots = computeAvailableSlots(
+      date: _selectedDate,
+      sahayakId: s.id,
+      weeklyHours: availability.weeklyHours,
+      blockedSlots: availability.blocks,
+      bookings: bookings,
+    );
+    final stillAvailable = latestSlots.any(
+      (slot) => slot.available && slot.dateTime == _selectedSlot,
+    );
+    if (!stillAvailable) {
+      setState(() => _selectedSlot = null);
+      showToast(
+        context,
+        'That time slot is no longer available. Please choose another.',
+      );
+      return;
+    }
+
+    final rate = s.rates[_rate.clamp(0, s.rates.length - 1)];
+    final scheduledAt = _selectedSlot!;
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Review your booking', style: AppText.h2),
+              const SizedBox(height: 14),
+              InfoRow(
+                Icons.person_outline,
+                'Sahayak',
+                '${s.name} · ${s.title}',
+              ),
+              InfoRow(Icons.build_outlined, 'Service', rate.name),
+              InfoRow(
+                Icons.edit_note,
+                'Requirements',
+                _requirements.text.trim(),
+              ),
+              InfoRow(
+                Icons.location_on_outlined,
+                'Location',
+                _address.text.trim(),
+              ),
+              InfoRow(
+                Icons.schedule,
+                'Selected Date & Time (IST)',
+                formatWhen(scheduledAt),
+              ),
+              InfoRow(
+                Icons.payments_outlined,
+                'Estimated visit charge',
+                rupees(rate.price),
+              ),
+              const Text(
+                'Slot availability is re-verified on the server before confirmation.',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Edit',
+                      variant: AppButtonVariant.outline,
+                      height: 46,
+                      onPressed: () => Navigator.pop(ctx, false),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: AppButton(
+                      label: 'Submit Booking',
+                      height: 46,
+                      onPressed: () => Navigator.pop(ctx, true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true && mounted) await _submit(s, rate, scheduledAt);
+  }
+
+  Future<void> _submit(Sahayak s, RateItem rate, DateTime scheduledAt) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    Booking? created;
+    final okay = await runBookingAction(context, () async {
+      created = await ref
+          .read(bookingStoreProvider.notifier)
+          .create(
+            sahayak: s,
+            rate: rate,
+            requirements: _requirements.text,
+            address: _address.text,
+            scheduledAt: scheduledAt,
+          );
+    });
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (!okay || created == null) return;
+    await showSuccessDialog(
+      context,
+      title: 'Booking requested',
+      message:
+          'Reference ${created!.reference} for ${formatWhen(scheduledAt)}. ${s.name} has been notified.',
+      buttonLabel: 'View Booking',
+    );
+    if (mounted) context.go('/booking/${created!.id}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ref.watch(sahayakProvider(widget.sahayakId));
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: PageHeader(title: 'Book a Sahayak'),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                children: [
+                  AsyncBody<Sahayak>(
+                    value: value,
+                    onRetry: () =>
+                        ref.invalidate(sahayakProvider(widget.sahayakId)),
+                    builder: _form,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _form(Sahayak s) {
+    final rate = s.rates[_rate.clamp(0, s.rates.length - 1)];
+    final availability = ref
+            .watch(sahayakAvailabilityProvider(s.id))
+            .valueOrNull ??
+        const SahayakAvailability(weeklyHours: [], blocks: []);
+    final weekly = availability.weeklyHours;
+    final blocks = availability.blocks;
+    final bookings = ref.watch(bookingStoreProvider);
+    final slots = computeAvailableSlots(
+      date: _selectedDate,
+      sahayakId: s.id,
+      weeklyHours: weekly,
+      blockedSlots: blocks,
+      bookings: bookings,
+    );
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SoftCard(
+            child: Row(
+              children: [
+                AvatarCircle(
+                  name: s.name,
+                  size: 46,
+                  photoPath: s.photoPath,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.name, style: AppText.title.copyWith(fontSize: 14)),
+                      Text(s.title, style: AppText.caption),
+                    ],
+                  ),
+                ),
+                Text(rupees(rate.price), style: AppText.mono(size: 15)),
+              ],
+            ),
+          ),
+          const SectionHeader('Service'),
+          for (var i = 0; i < s.rates.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SoftCard(
+                radius: AppRadius.md,
+                color: i == _rate ? AppColors.chip : Colors.white,
+                borderColor: i == _rate ? AppColors.primary : AppColors.border,
+                onTap: () => setState(() => _rate = i),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(s.rates[i].name, style: AppText.title),
+                    ),
+                    Text(
+                      rupees(s.rates[i].price),
+                      style: AppText.mono(size: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SectionHeader('What do you need?'),
+          AppTextField(
+            hint: 'Describe the work (e.g. switch in hall sparks)',
+            icon: Icons.edit_note,
+            controller: _requirements,
+            maxLines: 3,
+            validator: (v) => (v == null || v.trim().length < 10)
+                ? 'Please describe what you need (at least 10 characters)'
+                : null,
+          ),
+          const SectionHeader('Service location'),
+          AppTextField(
+            hint: 'Address',
+            icon: Icons.location_on_outlined,
+            controller: _address,
+            validator: (v) => (v == null || v.trim().length < 5)
+                ? 'Enter the service address'
+                : null,
+            suffix: _locating
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : DetectPill(onTap: _useLocation),
+          ),
+          SectionHeader(
+            'Select Date (IST)',
+            action: 'Open Calendar',
+            onAction: () => _pickCalendarDate(weekly, blocks),
+          ),
+          SoftCard(
+            onTap: () => _pickCalendarDate(weekly, blocks),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                    style: AppText.title,
+                  ),
+                ),
+                const Text(
+                  'Change Date',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SectionHeader('Available Time Slots (IST)'),
+          if (slots.isEmpty)
+            const SoftCard(
+              child: Text(
+                'Sahayak is unavailable on this date. Please choose another date from the calendar.',
+                style: AppText.caption,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final slot in slots)
+                  Opacity(
+                    opacity: slot.available ? 1 : 0.4,
+                    child: FilterChipPill(
+                      label: slot.available
+                          ? formatTime(slot.dateTime)
+                          : '${formatTime(slot.dateTime)} (${slot.reason})',
+                      selected: _selectedSlot == slot.dateTime,
+                      onTap: slot.available
+                          ? () => setState(() => _selectedSlot = slot.dateTime)
+                          : () {},
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 20),
+          AppButton(
+            label: _submitting ? 'Submitting...' : 'Review Booking',
+            height: 48,
+            onPressed: _submitting ? null : () => _review(s),
+          ),
+        ],
+      ),
+    );
+  }
+}

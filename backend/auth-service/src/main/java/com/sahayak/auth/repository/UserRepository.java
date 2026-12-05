@@ -1,0 +1,27 @@
+package com.sahayak.auth.repository;
+
+import com.sahayak.auth.domain.ApprovalStatus;
+import com.sahayak.auth.domain.User;
+import com.sahayak.auth.domain.UserRole;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface UserRepository extends JpaRepository<User, UUID> {
+
+    Optional<User> findByEmail(String email);
+
+    Optional<User> findByMobile(String mobile);
+
+    boolean existsByEmail(String email);
+
+    boolean existsByMobile(String mobile);
+
+    List<User> findByRoleAndApprovalStatusOrderByCreatedAtAsc(UserRole role, ApprovalStatus approvalStatus);
+
+    boolean existsByMobileAndIdNot(String mobile, UUID id);
+
+    long countByRole(UserRole role);
+}

@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/async_states.dart';
+import '../../core/widgets/common.dart';
+import '../../core/widgets/marketplace_widgets.dart';
+import '../../core/widgets/scroll_page.dart';
+import '../../data/mock_data.dart';
+import '../../data/models.dart';
+import '../../data/providers.dart';
+
+class UserHomeScreen extends ConsumerWidget {
+  const UserHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    final nearby = ref.watch(sahayaksProvider(null));
+    final firstName = session.name.split(' ').first;
+
+    return ScrollPage(
+      onRefresh: () async => ref.invalidate(sahayaksProvider(null)),
+      children: [
+        HomeTopBar(
+          trailing: CircleIconButton(
+            icon: Icons.notifications_none,
+            showDot: true,
+            semanticLabel: 'Notifications',
+            onTap: () => context.push('/notifications'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Welcome back, $firstName', style: AppText.caption),
+                  const SizedBox(height: 2),
+                  const Text('Find a Sahayak', style: AppText.h1),
+                ],
+              ),
+            ),
+            Material(
+              color: AppColors.chip,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => showComingSoon(context, 'Location picker'),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.location_on,
+                        size: 13,
+                        color: AppColors.success,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Indiranagar',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        AppTextField(
+          hint: 'Search electrician, plumber, tutor...',
+          icon: Icons.search,
+          readOnly: true,
+          onTap: () => context.go('/search'),
+        ),
+        const SizedBox(height: 14),
+        const PromoBanner(),
+        SectionHeader(
+          'Popular Services',
+          action: 'See all',
+          onAction: () => context.go('/search'),
+        ),
+        Row(
+          children: [
+            for (final id in MockData.popularCategoryIds) ...[
+              Expanded(
+                child: _PopularTile(
+                  category: MockData.categories.firstWhere((c) => c.id == id),
+                  onTap: () => context.go('/search/category/$id'),
+                ),
+              ),
+              if (id != MockData.popularCategoryIds.last)
+                const SizedBox(width: 8),
+            ],
+          ],
+        ),
+        const SectionHeader(
+          'Nearby Sahayaks',
+          trailing: Text(
+            'Top rated',
+            style: TextStyle(fontSize: 10.5, color: AppColors.muted),
+          ),
+        ),
+        AsyncBody<List<Sahayak>>(
+          value: nearby,
+          onRetry: () => ref.invalidate(sahayaksProvider(null)),
+          isEmpty: (d) => d.isEmpty,
+          emptyTitle: 'No Sahayaks nearby',
+          emptyMessage: 'Try again in a little while or change your location.',
+          skeletonCount: 2,
+          skeletonHeight: 64,
+          builder: (list) => Column(
+            children: [
+              for (final s in list.take(2))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: NearbySahayakRow(
+                    sahayak: s,
+                    onOpen: () => context.push('/sahayak/${s.id}'),
+                    onBook: () => context.push('/book/${s.id}'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        const AdCard(
+          title: 'Home Inverter & Battery Care',
+          body: 'Book an annual power-backup checkup with 20% off first visit.',
+          domain: 'powercare.example',
+          icon: Icons.battery_charging_full,
+        ),
+      ],
+    );
+  }
+}
+
+class _PopularTile extends StatelessWidget {
+  const _PopularTile({required this.category, required this.onTap});
+  final ServiceCategory category;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      radius: AppRadius.md,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              color: AppColors.chip,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(category.icon, size: 15, color: AppColors.primary),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            category.name == 'Tuition Teacher' ? 'Tutor' : category.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}

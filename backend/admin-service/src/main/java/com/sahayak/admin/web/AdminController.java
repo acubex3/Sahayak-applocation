@@ -1,0 +1,75 @@
+package com.sahayak.admin.web;
+
+import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
+import com.sahayak.admin.domain.AdminWorkspace;
+import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
+import com.sahayak.admin.service.AdminAccess;
+import com.sahayak.admin.service.PartnerAdminService;
+import com.sahayak.common.api.ApiResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/admin")
+@RequiredArgsConstructor
+public class AdminController {
+
+    public record RejectRequest(@NotBlank @Size(max = 500) String reason) {
+    }
+
+    private static final AdminWorkspace[] PARTNER_WORKSPACES = {
+            AdminWorkspace.SUPER_ADMIN, AdminWorkspace.VERIFICATION_EXEC};
+
+    private final PartnerAdminService service;
+    private final AdminAccess access;
+
+    @GetMapping("/dashboard")
+    public ApiResponse<PartnerAdminService.Dashboard> dashboard(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(service.dashboard());
+    }
+
+    @GetMapping("/partners")
+    public ApiResponse<List<PartnerDto>> partners(@AuthenticationPrincipal AdminPrincipal admin,
+                                                  @RequestParam(required = false) String status) {
+        access.require(admin, PARTNER_WORKSPACES);
+        return ApiResponse.ok(service.list(status));
+    }
+
+    @PostMapping("/partners/{id}/approve")
+    public ApiResponse<PartnerDto> approve(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
+        access.require(admin, PARTNER_WORKSPACES);
+        return ApiResponse.ok(service.approve(admin, id), "Partner approved");
+    }
+
+    @PostMapping("/partners/{id}/reject")
+    public ApiResponse<PartnerDto> reject(@AuthenticationPrincipal AdminPrincipal admin,
+                                          @PathVariable UUID id,
+                                          @Valid @RequestBody RejectRequest request) {
+        access.require(admin, PARTNER_WORKSPACES);
+        return ApiResponse.ok(service.reject(admin, id, request.reason()), "Partner rejected");
+    }
+
+    @GetMapping("/activity")
+    public ApiResponse<PartnerAdminService.ActivityPage> activity(
+            @AuthenticationPrincipal AdminPrincipal admin,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(service.activity(page, size));
+    }
+}
+

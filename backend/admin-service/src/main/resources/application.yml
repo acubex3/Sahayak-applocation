@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: sahayak-admin-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sahayak_auth?currentSchema=admin}
+    username: ${DB_USERNAME:sahayak}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    schemas: admin
+    create-schemas: true
+    default-schema: admin
+
+server:
+  port: ${SERVER_PORT:8085}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+sahayak:
+  jwt:
+    # Same secret as auth-service; admin tokens carry typ=admin-access so customer services reject them.
+    secret: ${JWT_SECRET}
+    access-ttl: 8h
+  internal:
+    # Must match auth-service's INTERNAL_TOKEN.
+    token: ${INTERNAL_TOKEN}
+  auth:
+    base-url: ${AUTH_URL:http://localhost:8081}
+  booking:
+    base-url: ${BOOKING_URL:http://localhost:8083}
+  bootstrap:
+    # Optional: creates the first admin on startup when no admin exists.
+    email: ${ADMIN_BOOTSTRAP_EMAIL:}
+    password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+    name: ${ADMIN_BOOTSTRAP_NAME:Super Admin}

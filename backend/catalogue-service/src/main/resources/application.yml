@@ -1,0 +1,27 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: sahayak-catalogue-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sahayak_catalogue}
+    username: ${DB_USERNAME:sahayak}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+sahayak:
+  jwt:
+    # Must equal the auth-service secret so access tokens issued there are accepted here.
+    secret: ${JWT_SECRET}

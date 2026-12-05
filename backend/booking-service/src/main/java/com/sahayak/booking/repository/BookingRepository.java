@@ -1,0 +1,48 @@
+package com.sahayak.booking.repository;
+
+import com.sahayak.booking.domain.Booking;
+import com.sahayak.booking.domain.BookingStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+public interface BookingRepository extends JpaRepository<Booking, UUID> {
+
+    Page<Booking> findByCustomerIdOrderByCreatedAtDesc(UUID customerId, Pageable pageable);
+
+    List<Booking> findTop500ByOrderByCreatedAtDesc();
+
+    Page<Booking> findBySahayakIdOrderByScheduledAtDesc(String sahayakId, Pageable pageable);
+
+    boolean existsByCustomerIdAndSahayakIdAndStatusAndScheduledAt(UUID customerId, String sahayakId,
+                                                                  BookingStatus status, Instant scheduledAt);
+
+    @Query("""
+            select count(b) from Booking b
+            where b.sahayakId = :sahayakId
+              and b.id <> :excludeId
+              and b.scheduledAt > :from
+              and b.scheduledAt < :to
+              and b.status not in :excluded
+            """)
+    long countOverlapping(@Param("sahayakId") String sahayakId,
+                          @Param("excludeId") UUID excludeId,
+                          @Param("from") Instant from,
+                          @Param("to") Instant to,
+                          @Param("excluded") Collection<BookingStatus> excluded);
+
+    @Query("""
+            select b.status, count(b) from Booking b group by b.status
+            """)
+    List<Object[]> countGroupedByStatus();
+
+    @Query(value = "SELECT nextval('booking_reference_seq')", nativeQuery = true)
+    Long nextReferenceNumber();
+}

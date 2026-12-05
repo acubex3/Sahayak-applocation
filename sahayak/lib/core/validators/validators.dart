@@ -1,0 +1,81 @@
+enum PasswordStrength { weak, fair, good, strong }
+
+class Validators {
+  Validators._();
+
+  static final RegExp _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  static String? required(String? v, [String label = 'This field']) =>
+      (v == null || v.trim().isEmpty) ? '$label is required' : null;
+
+  static String? email(String? v) {
+    if (v == null || v.trim().isEmpty) return 'Email is required';
+    return _email.hasMatch(v.trim()) ? null : 'Enter a valid email address';
+  }
+
+  /// Normalises an Indian mobile number to its 10 digits.
+  /// Accepts "98765 43210", "+91 98765 43210", "919876543210", "09876543210".
+  /// Returns null when the number is not a valid Indian mobile number.
+  /// The backend must repeat this validation.
+  static String? normalizeIndianMobile(String? input) {
+    if (input == null) return null;
+    var v = input.replaceAll(RegExp(r'[\s\-()]'), '');
+    if (v.startsWith('+91')) {
+      v = v.substring(3);
+    } else if (v.length == 12 && v.startsWith('91')) {
+      v = v.substring(2);
+    } else if (v.length == 11 && v.startsWith('0')) {
+      v = v.substring(1);
+    }
+    return RegExp(r'^[6-9]\d{9}$').hasMatch(v) ? v : null;
+  }
+
+  static String? phone(String? v) {
+    if (v == null || v.trim().isEmpty) return 'Mobile number is required';
+    if (RegExp(r'[A-Za-z]').hasMatch(v)) {
+      return 'Mobile number cannot contain letters';
+    }
+    return normalizeIndianMobile(v) == null
+        ? 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9'
+        : null;
+  }
+
+  /// Password validation applied consistently on frontend and backend:
+  /// - Minimum 8 characters (allows longer passwords, no 8-digit cap)
+  /// - Must contain at least one letter and one number or special character
+  /// - Rejects trivially predictable repeated-character strings
+  static String? password(String? v) {
+    if (v == null || v.isEmpty) return 'Password is required';
+    if (v.length < 8) {
+      return 'Password must be at least 8 characters long';
+    }
+    if (RegExp(r'^(.)\1+$').hasMatch(v)) {
+      return 'Choose a less predictable password';
+    }
+    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(v);
+    final hasDigitOrSymbol = RegExp(r'[\d\W_]').hasMatch(v);
+    if (!hasLetter || !hasDigitOrSymbol) {
+      return 'Include at least one letter and one number or symbol';
+    }
+    return null;
+  }
+
+  static PasswordStrength passwordStrength(String v) {
+    if (v.length < 8) return PasswordStrength.weak;
+    var score = 0;
+    if (v.length >= 10) score++;
+    if (RegExp(r'[a-z]').hasMatch(v) && RegExp(r'[A-Z]').hasMatch(v)) score++;
+    if (RegExp(r'\d').hasMatch(v)) score++;
+    if (RegExp(r'[^A-Za-z0-9]').hasMatch(v)) score++;
+    if (score >= 3) return PasswordStrength.strong;
+    if (score == 2) return PasswordStrength.good;
+    return PasswordStrength.fair;
+  }
+
+  static String? Function(String?) confirmPassword(
+    String Function() original,
+  ) => (v) {
+    if (v == null || v.isEmpty) return 'Confirm your password';
+    return v == original() ? null : 'Passwords do not match';
+  };
+}

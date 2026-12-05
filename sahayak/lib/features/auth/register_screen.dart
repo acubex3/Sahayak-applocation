@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/errors/app_exceptions.dart';
+import '../../core/validators/validators.dart';
+import '../../core/widgets/common.dart';
+import '../../data/providers.dart';
+import 'auth_widgets.dart';
+
+class RegisterScreen extends ConsumerStatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _location = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  int _tab = 0; // 0 = customer, 1 = partner
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _location.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  void _detect() {
+    // Real GPS + permission handling is added with the location feature.
+    _location.text = 'Indiranagar, Bengaluru';
+    showToast(context, 'Location detected (demo).');
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    try {
+      final session = await ref
+          .read(authRepositoryProvider)
+          .registerCustomer(
+            name: _name.text.trim(),
+            mobile: _phone.text.trim(),
+            email: _email.text.trim(),
+            password: _password.text,
+          );
+      if (!mounted) return;
+      ref.read(sessionProvider.notifier).setSession(session);
+      context.go('/home');
+    } on AppException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthScaffold(
+      children: [
+        const SizedBox(height: 14),
+        const AuthTitle(
+          'Create Account',
+          'Create a new account to get started and enjoy seamless access to our features.',
+        ),
+        const SizedBox(height: 16),
+        SegmentTabs(
+          labels: const ['Customer', 'Sign Up as Partner'],
+          index: _tab,
+          onChanged: (i) {
+            if (i == 1) {
+              // Sahayak registration is a dedicated 3-step flow.
+              context.push('/partner-signup/personal');
+              return;
+            }
+            setState(() => _tab = i);
+          },
+        ),
+        const SizedBox(height: 14),
+        Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              AppTextField(
+                hint: 'Name',
+                icon: Icons.person_outline,
+                controller: _name,
+                textInputAction: TextInputAction.next,
+                validator: (v) => Validators.required(v, 'Name'),
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Email address',
+                icon: Icons.mail_outline,
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                validator: Validators.email,
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Phone number',
+                icon: Icons.phone_outlined,
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                validator: Validators.phone,
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Location or neighbourhood',
+                icon: Icons.location_on_outlined,
+                controller: _location,
+                textInputAction: TextInputAction.next,
+                validator: (v) => Validators.required(v, 'Location'),
+                suffix: DetectPill(onTap: _detect),
+              ),
+              const SizedBox(height: 10),
+              PasswordField(
+                hint: 'Password',
+                controller: _password,
+                validator: Validators.password,
+              ),
+              const SizedBox(height: 10),
+              PasswordField(
+                hint: 'Confirm Password',
+                controller: _confirm,
+                validator: Validators.confirmPassword(() => _password.text),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        AppButton(label: 'Create Account', onPressed: _submit, height: 46),
+        const SizedBox(height: 14),
+        SwitchAuthLine(
+          prompt: 'Already have an account?',
+          action: 'Sign in here',
+          onTap: () => context.go('/login'),
+        ),
+        const SizedBox(height: 14),
+        const OrDivider(),
+        const SizedBox(height: 14),
+        const SocialButtons(),
+      ],
+    );
+  }
+}

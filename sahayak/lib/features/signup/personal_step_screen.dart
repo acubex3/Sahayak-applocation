@@ -1,0 +1,227 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/services/media_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/validators/validators.dart';
+import '../../core/widgets/common.dart';
+import '../../data/signup.dart';
+import 'signup_widgets.dart';
+
+class PersonalStepScreen extends ConsumerStatefulWidget {
+  const PersonalStepScreen({super.key});
+
+  @override
+  ConsumerState<PersonalStepScreen> createState() => _PersonalStepScreenState();
+}
+
+class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _mobile;
+  late final TextEditingController _email;
+  String? _photoPath;
+  bool _photoError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = ref.read(partnerSignupProvider);
+    _name = TextEditingController(text: d.fullName);
+    _mobile = TextEditingController(text: d.mobile);
+    _email = TextEditingController(text: d.email);
+    _photoPath = d.photoPath;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _mobile.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _save() => ref
+      .read(partnerSignupProvider.notifier)
+      .update(
+        (d) => d.copyWith(
+          fullName: _name.text.trim(),
+          mobile: _mobile.text.trim(),
+          email: _email.text.trim(),
+          photoPath: _photoPath,
+          clearPhoto: _photoPath == null,
+        ),
+      );
+
+  Future<void> _choosePhoto() async {
+    final res = await MediaService.pickCropAndPreviewProfilePhoto(
+      context,
+      hasExisting: _photoPath != null,
+      circular: true,
+    );
+    if (res == null || !mounted) return;
+    setState(() {
+      if (res.removed) {
+        _photoPath = null;
+      } else if (res.filePath != null) {
+        _photoPath = res.filePath;
+        _photoError = false;
+      }
+    });
+  }
+
+  void _next() {
+    final valid = _formKey.currentState!.validate();
+    // A profile photo is required by the registration rules in the brief.
+    final hasPhoto = _photoPath != null;
+    setState(() => _photoError = !hasPhoto);
+    if (!valid || !hasPhoto) return;
+    _save();
+    context.push('/partner-signup/professional');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SignupScaffold(
+      step: 1,
+      title: 'Personal Details',
+      subtitle: 'Tell us who you are so customers can recognise and trust you.',
+      confirmLeave: true,
+      children: [
+        Center(
+          child: Column(
+            children: [
+              Semantics(
+                button: true,
+                label: 'Choose profile photo',
+                child: GestureDetector(
+                  onTap: _choosePhoto,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          color: AppColors.chip,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _photoError
+                                ? AppColors.error
+                                : AppColors.accent,
+                            width: 2,
+                          ),
+                          image: _photoPath == null
+                              ? null
+                              : DecorationImage(
+                                  image: FileImage(File(_photoPath!)),
+                                  fit: BoxFit.cover,
+                                ),
+                        ),
+                        child: _photoPath == null
+                            ? const Icon(
+                                Icons.person_outline,
+                                size: 40,
+                                color: AppColors.primary,
+                              )
+                            : null,
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.photo_camera,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_photoPath == null)
+                Text(
+                  _photoError
+                      ? 'A profile photo is required'
+                      : 'Add profile photo',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: _photoError ? AppColors.error : AppColors.muted,
+                  ),
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      onPressed: _choosePhoto,
+                      child: const Text('Change'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _photoPath = null),
+                      child: const Text(
+                        'Remove',
+                        style: TextStyle(color: AppColors.error),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              AppTextField(
+                hint: 'Full name',
+                icon: Icons.person_outline,
+                controller: _name,
+                textInputAction: TextInputAction.next,
+                validator: (v) => Validators.required(v, 'Full name'),
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Mobile number (e.g. 98765 43210)',
+                icon: Icons.phone_outlined,
+                controller: _mobile,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
+                  LengthLimitingTextInputFormatter(16),
+                ],
+                validator: Validators.phone,
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Email address',
+                icon: Icons.mail_outline,
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                validator: Validators.email,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        StepButtons(onBack: null, onContinue: _next),
+      ],
+    );
+  }
+}

@@ -1,0 +1,49 @@
+package com.sahayak.auth.web.dto;
+
+import com.sahayak.auth.domain.ApprovalStatus;
+import com.sahayak.auth.domain.User;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public final class PartnerAdminDtos {
+
+    private PartnerAdminDtos() {
+    }
+
+    public record PartnerView(
+            UUID id,
+            String name,
+            String email,
+            String mobile,
+            String shopName,
+            String address,
+            Double latitude,
+            Double longitude,
+            String idProofUrl,
+            ApprovalStatus approvalStatus,
+            String rejectionReason,
+            Instant createdAt,
+            Instant reviewedAt) {
+
+        public static PartnerView from(User user) {
+            return new PartnerView(
+                    user.getId(),
+                    user.getName(),
+                    user.getEmail(),
+                    user.getMobile(),
+                    user.getShopName(),
+                    user.getAddress(),
+                    user.getLatitude(),
+                    user.getLongitude(),
+                    user.getIdProofUrl(),
+                    user.getApprovalStatus(),
+                    user.getRejectionReason(),
+                    user.getCreatedAt(),
+                    user.getReviewedAt());
+        }
+    }
+
+    public record RejectRequest(String reason) {
+    }
+}

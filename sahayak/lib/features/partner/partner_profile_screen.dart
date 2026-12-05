@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/services/app_info_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/format.dart';
+import '../../core/widgets/common.dart';
+import '../../core/widgets/scroll_page.dart';
+import '../../data/app_data_providers.dart';
+import '../../data/providers.dart';
+import '../profile/profile_header_card.dart';
+
+class PartnerProfileScreen extends ConsumerWidget {
+  const PartnerProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(sahayakProfileProvider);
+    final sub = ref.watch(activeSubscriptionProvider);
+    final versionAsync = ref.watch(appVersionProvider);
+
+    return ScrollPage(
+      children: [
+        ProfileHeaderCard(
+          name: profile.fullName,
+          line2: '${profile.shopName} · ${profile.mobile}',
+          line3: profile.locationLabel,
+          verifiedBadge: true,
+          photoPath: profile.photoPath,
+          onEdit: () => context.push('/p/edit-profile'),
+          stats: [
+            const ProfileStat('4.9 ★', 'Rating'),
+            const ProfileStat('148', 'Jobs Done'),
+            ProfileStat('${profile.serviceRadiusKm.round()} km', 'Radius'),
+          ],
+        ),
+        const SectionHeader('Active Subscription'),
+        SoftCard(
+          onTap: () => context.push('/subscriptions'),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: AppColors.chip,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.workspace_premium_outlined,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sub != null ? sub.plan.name : 'No Active Plan',
+                      style: AppText.title,
+                    ),
+                    Text(
+                      sub != null && sub.expiresAt != null
+                          ? '${sub.isActive ? 'Active' : 'Expired'} · Renews ${formatWhen(sub.expiresAt!)}'
+                          : 'Plans starting from ₹199/month',
+                      style: AppText.caption,
+                    ),
+                  ],
+                ),
+              ),
+              const Text(
+                'Manage',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SectionHeader('Partner Settings'),
+        MenuCard(
+          children: [
+            MenuRow(
+              icon: Icons.edit_outlined,
+              title: 'Edit Partner Profile',
+              subtitle: 'Shop name, categories, UPI & photo',
+              onTap: () => context.push('/p/edit-profile'),
+            ),
+            MenuRow(
+              icon: Icons.schedule_outlined,
+              title: 'Working Hours & Availability',
+              subtitle: 'Weekly hours, breaks, holidays & blocked slots',
+              onTap: () => context.push('/p/working-hours'),
+            ),
+            MenuRow(
+              icon: Icons.receipt_long_outlined,
+              title: 'Payment & Commission History',
+              subtitle: 'UPI: ${profile.upiId} · View transactions',
+              onTap: () => context.push('/payments'),
+            ),
+            MenuRow(
+              icon: Icons.shield_outlined,
+              title: 'Security & Account Settings',
+              subtitle: 'Password, 2FA & delete account',
+              showDivider: false,
+              onTap: () => context.push('/security'),
+            ),
+          ],
+        ),
+        const SectionHeader('Support & Legal'),
+        MenuCard(
+          children: [
+            MenuRow(
+              icon: Icons.support_agent_outlined,
+              title: 'Help & Support',
+              subtitle: 'FAQs, contact support & report an issue',
+              onTap: () => context.push('/support'),
+            ),
+            MenuRow(
+              icon: Icons.policy_outlined,
+              title: 'Privacy, Terms & Commission Policy',
+              subtitle: 'Transparent rules & policies',
+              showDivider: false,
+              onTap: () => context.push('/legal'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        LogoutButton(
+          onPressed: () {
+            ref.read(sessionProvider.notifier).signOut();
+            context.go('/g/home');
+          },
+        ),
+        const SizedBox(height: 10),
+        AppButton(
+          label: 'Switch to Customer Mode',
+          icon: Icons.swap_horiz,
+          height: 46,
+          onPressed: () {
+            ref.read(sessionProvider.notifier).signInCustomer();
+            context.go('/home');
+          },
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Text(
+            versionAsync.valueOrNull?.formatted ?? 'Version 1.0.0 (Build 1)',
+            style: AppText.caption,
+          ),
+        ),
+      ],
+    );
+  }
+}

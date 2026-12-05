@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react';
+import { Cpu, Grid, Hammer, Plus, Sparkles, Wind, Wrench, Zap } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/FormControls';
+import { Modal } from '@/components/ui/Modal';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { adminRepository } from '@/services/repositories/adminRepository';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { ServiceCategory } from '@/types';
+
+const ICONS: Record<string, typeof Zap> = {
+  Zap,
+  Wrench,
+  Sparkles,
+  Wind,
+  Hammer,
+  Cpu,
+  Grid,
+};
+
+export function CategoriesPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [showAdd, setShowAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [subcats, setSubcats] = useState('');
+
+  const load = () => adminRepository.listCategories().then(setCategories);
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleToggle = async (cat: ServiceCategory) => {
+    if (!user) return;
+    await adminRepository.toggleCategoryStatus(cat.id, user.name, user.roleBadge);
+    load();
+    toast({ title: `${cat.name} ${cat.status === 'Active' ? 'Deactivated' : 'Activated'}` });
+  };
+
+  const handleAdd = async () => {
+    if (!user || !name.trim()) return;
+    await adminRepository.saveCategory(
+      {
+        id: `CAT-${Date.now()}`,
+        order: categories.length + 1,
+        name: name.trim(),
+        description: description.trim() || 'Service category',
+        subcategories: subcats
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        bookingsCount: 0,
+        iconName: 'Grid',
+        status: 'Active',
+      },
+      user.name,
+      user.roleBadge
+    );
+    setName('');
+    setDescription('');
+    setSubcats('');
+    setShowAdd(false);
+    load();
+    toast({ title: 'Category Added', description: `${name} synced to mobile catalog.` });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">Dynamic Category Management</h1>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Manage service categories, subcategories, icons, and display order synced dynamically to the Flutter app
+          </p>
+        </div>
+        <Button onClick={() => setShowAdd(true)}>
+          <Plus className="h-4 w-4" />
+          Add Category
+        </Button>
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#F8FAF7] border-b border-[#EEF0EC] text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                <th className="py-3 px-4">Order</th>
+                <th className="py-3 px-3">Category &amp; Description</th>
+                <th className="py-3 px-3">Subcategories</th>
+                <th className="py-3 px-3">Bookings</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF0EC] text-xs">
+              {categories.map((c) => {
+                const Icon = ICONS[c.iconName] || Grid;
+                return (
+                  <tr key={c.id} className="hover:bg-[#F8FAF7]">
+                    <td className="py-3.5 px-4 font-semibold text-gray-700">{c.order}</td>
+                    <td className="py-3.5 px-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-gray-900">{c.name}</p>
+                          <p className="text-[11px] text-gray-500">{c.description}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-3 text-gray-700">{c.subcategories.join(', ')}</td>
+                    <td className="py-3.5 px-3 font-medium text-gray-800">
+                      {c.bookingsCount} {c.isProtected ? '(Protected)' : ''}
+                    </td>
+                    <td className="py-3.5 px-3">
+                      <StatusBadge status={c.status} />
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <Button size="sm" variant="outline" onClick={() => handleToggle(c)}>
+                        {c.status === 'Active' ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Service Category">
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block font-medium text-gray-700 mb-1">Category Name</label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Pest Control" />
+          </div>
+          <div>
+            <label className="block font-medium text-gray-700 mb-1">Description</label>
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g., Termite, cockroach & general home sanitization"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-gray-700 mb-1">Subcategories (comma-separated)</label>
+            <Input
+              value={subcats}
+              onChange={(e) => setSubcats(e.target.value)}
+              placeholder="e.g., General Pest, Termite, Bed Bugs"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setShowAdd(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAdd} disabled={!name.trim()}>
+              Save Category
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

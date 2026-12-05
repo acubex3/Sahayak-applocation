@@ -1,0 +1,255 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/FormControls';
+import { KpiCard } from '@/components/shared/KpiCard';
+import { StatusBadge } from '@/components/shared/StatusBadge';
+import { customerRepository } from '@/services/repositories/customerRepository';
+import { bookingRepository } from '@/services/repositories/bookingRepository';
+import { ticketRepository } from '@/services/repositories/ticketRepository';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { formatINR } from '@/lib/utils';
+import { Booking, Customer, SupportTicket } from '@/types';
+
+export function CustomerDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [activeTab, setActiveTab] = useState<'overview' | 'bookings' | 'payments' | 'complaints' | 'activity'>('overview');
+  const [noteText, setNoteText] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    customerRepository.getById(id).then((c) => setCustomer(c || null));
+    bookingRepository.list().then((all) => setBookings(all.filter((b) => b.customerId === id)));
+    ticketRepository.list().then((all) => setTickets(all.filter((t) => t.requesterId === id)));
+  }, [id]);
+
+  if (!customer) {
+    return (
+      <div className="p-8 text-center text-sm text-gray-500">
+        Customer record not found.{' '}
+        <button onClick={() => navigate('/admin/customers')} className="text-[#0B4619] underline">
+          Back to User Management
+        </button>
+      </div>
+    );
+  }
+
+  const handleToggle = async () => {
+    if (!user) return;
+    const updated = await customerRepository.toggleStatus(customer.id, user.name, user.roleBadge);
+    setCustomer(updated);
+    toast({ title: `Account ${updated.status}` });
+  };
+
+  const handleSaveNote = async () => {
+    if (!noteText.trim() || !user) return;
+    const updated = await customerRepository.addNote(customer.id, noteText.trim(), user.name, user.roleBadge);
+    setCustomer(updated);
+    setNoteText('');
+    toast({ title: 'Internal note saved' });
+  };
+
+  return (
+    <div className="space-y-5">
+      <button
+        onClick={() => navigate('/admin/customers')}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0B4619] hover:underline"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to User Management
+      </button>
+
+      {/* Profile Header Card */}
+      <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="h-14 w-14 rounded-full bg-[#DCFCE7] text-[#15803D] text-lg font-bold flex items-center justify-center shrink-0">
+            {customer.initials}
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg font-bold text-gray-900">{customer.name}</h1>
+              <StatusBadge status={customer.status} />
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              {customer.id} • {customer.phone} • {customer.email} • Registered {customer.registeredAt}
+            </p>
+          </div>
+        </div>
+        <Button variant="danger-outline" onClick={handleToggle}>
+          {customer.status === 'Active' ? 'Deactivate Account' : 'Reactivate Account'}
+        </Button>
+      </Card>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: 'overview', label: 'Overview' },
+          { key: 'bookings', label: `Bookings (${customer.totalBookings})` },
+          { key: 'payments', label: 'Payments' },
+          { key: 'complaints', label: `Complaints (${customer.complaintsCount})` },
+          { key: 'activity', label: 'Activity History' },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key as typeof activeTab)}
+            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              activeTab === tab.key
+                ? 'bg-[#0B4619] text-white'
+                : 'bg-white border border-[#D9DDD7] text-gray-700 hover:bg-[#F3F5F2]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Main Content Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 space-y-4">
+          {activeTab === 'overview' && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <KpiCard label="Total Bookings" value={customer.totalBookings} />
+                <KpiCard label="Completed Rate" value={`${customer.completedRate}%`} />
+                <KpiCard label="Total Spend" value={formatINR(customer.totalSpend)} />
+              </div>
+
+              <Card className="p-5">
+                <h3 className="text-sm font-semibold text-gray-900 mb-4">Contact &amp; Saved Addresses</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <p className="text-gray-400">Primary Phone</p>
+                    <p className="font-semibold text-gray-900 mt-1">{customer.phone} (OTP Verified)</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400">Email Address</p>
+                    <p className="font-semibold text-gray-900 mt-1">{customer.email}</p>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <p className="text-gray-400">Default Service Address</p>
+                    <p className="font-semibold text-gray-900 mt-1">{customer.defaultAddress}</p>
+                  </div>
+                </div>
+              </Card>
+            </>
+          )}
+
+          {activeTab === 'bookings' && (
+            <Card className="p-5">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Customer Bookings</h3>
+              {bookings.length === 0 ? (
+                <p className="text-xs text-gray-500">No recent bookings in sample view.</p>
+              ) : (
+                <div className="divide-y divide-[#EEF0EC]">
+                  {bookings.map((b) => (
+                    <div
+                      key={b.id}
+                      onClick={() => navigate(`/admin/bookings/${b.id}`)}
+                      className="py-3 flex items-center justify-between cursor-pointer hover:bg-[#F8FAF7] px-2 rounded-lg"
+                    >
+                      <div>
+                        <p className="text-xs font-semibold text-gray-900">{b.id} • {b.category}</p>
+                        <p className="text-[11px] text-gray-500">{b.dateLabel} • {b.sahayakName || 'Unassigned'}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold">{formatINR(b.amount)}</span>
+                        <StatusBadge status={b.status} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {activeTab === 'payments' && (
+            <Card className="p-5">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Payment Summary</h3>
+              <p className="text-xs text-gray-600">
+                Lifetime spend: <span className="font-semibold">{formatINR(customer.totalSpend)}</span> via Razorpay UPI &amp; Cards.
+              </p>
+            </Card>
+          )}
+
+          {activeTab === 'complaints' && (
+            <Card className="p-5">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Support Tickets &amp; Complaints</h3>
+              {tickets.length === 0 ? (
+                <p className="text-xs text-gray-500">No support tickets filed by this customer.</p>
+              ) : (
+                <div className="divide-y divide-[#EEF0EC]">
+                  {tickets.map((t) => (
+                    <div
+                      key={t.id}
+                      onClick={() => navigate(`/admin/tickets/${t.id}`)}
+                      className="py-3 flex items-center justify-between cursor-pointer hover:bg-[#F8FAF7] px-2 rounded-lg"
+                    >
+                      <div>
+                        <p className="text-xs font-semibold text-gray-900">{t.id}: {t.subject}</p>
+                        <p className="text-[11px] text-gray-500">{t.createdAt}</p>
+                      </div>
+                      <StatusBadge status={t.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {activeTab === 'activity' && (
+            <Card className="p-5">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Activity History</h3>
+              <ul className="space-y-2 text-xs text-gray-600">
+                <li>• Last active: {customer.lastActiveAt}</li>
+                <li>• Account registered on {customer.registeredAt} via OTP</li>
+              </ul>
+            </Card>
+          )}
+        </div>
+
+        {/* Right: Internal Staff Notes */}
+        <Card className="p-5 h-fit">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold text-gray-900">Internal Staff Notes</h3>
+            <span className="text-[11px] text-gray-400">Staff Only</span>
+          </div>
+          <div className="space-y-2.5 mb-4">
+            {customer.notes.length === 0 && (
+              <p className="text-xs text-gray-400 italic">No internal notes recorded yet.</p>
+            )}
+            {customer.notes.map((n) => (
+              <div key={n.id} className="p-3 rounded-xl bg-[#F8FAF7] border border-[#EEF0EC]">
+                <p className="text-xs text-gray-800">{n.content}</p>
+                <p className="text-[10px] text-gray-400 mt-1.5">
+                  {n.author} • {n.createdAt}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2.5">
+            <label className="block text-xs font-medium text-gray-700">Add Internal Note</label>
+            <Textarea
+              rows={3}
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              placeholder="Add policy or support context..."
+            />
+            <Button className="w-full" onClick={handleSaveNote} disabled={!noteText.trim()}>
+              Save Internal Note
+            </Button>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}

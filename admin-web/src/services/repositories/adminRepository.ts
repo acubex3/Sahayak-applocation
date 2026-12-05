@@ -1,0 +1,215 @@
+import { ENV } from '@/config/env';
+import { API_ENDPOINTS } from '@/services/api/endpoints';
+import { ActivityPageDto, StaffDto, StaffWithPasswordDto, toAuditLog, toStaffMember } from '@/services/api/adminMappers';
+import { httpClient } from '@/services/api/httpClient';
+import { mockDb } from '@/services/mock/mockDb';
+import {
+  AuditLogEntry,
+  CrmFollowUp,
+  CrmReview,
+  NotificationItem,
+  PolicyDocument,
+  RoleDefinition,
+  ServiceCategory,
+  StaffMember,
+  SystemSettings,
+} from '@/types';
+
+const delay = (ms = 100) => new Promise((res) => setTimeout(res, ms));
+
+export interface LiveDashboardSummary {
+  customers: number;
+  totalBookings: number;
+  activeBookings: number;
+  completedBookings: number;
+  cancelledBookings: number;
+}
+
+export const adminRepository = {
+  async getLiveDashboardSummary(): Promise<LiveDashboardSummary | null> {
+    if (!ENV.USE_LIVE_ADMIN_API) return null;
+    const d = await httpClient.get<LiveDashboardSummary>(API_ENDPOINTS.DASHBOARD.SUMMARY);
+    return {
+      customers: d.customers,
+      totalBookings: d.totalBookings,
+      activeBookings: d.activeBookings,
+      completedBookings: d.completedBookings,
+      cancelledBookings: d.cancelledBookings,
+    };
+  },
+
+  async listCategories(): Promise<ServiceCategory[]> {
+    await delay();
+    return [...mockDb.categories].sort((a, b) => a.order - b.order);
+  },
+  async saveCategory(cat: ServiceCategory, actorName: string, actorRole: string): Promise<ServiceCategory> {
+    await delay();
+    const idx = mockDb.categories.findIndex((c) => c.id === cat.id);
+    if (idx >= 0) mockDb.categories[idx] = cat;
+    else mockDb.categories.push(cat);
+    mockDb.addAuditLog(actorName, actorRole, 'CATEGORY_SAVED', 'Categories', cat.id, `Saved category ${cat.name}`);
+    return cat;
+  },
+  async toggleCategoryStatus(id: string, actorName: string, actorRole: string): Promise<ServiceCategory> {
+    await delay();
+    const c = mockDb.categories.find((item) => item.id === id);
+    if (!c) throw new Error('Category not found');
+    c.status = c.status === 'Active' ? 'Inactive' : 'Active';
+    mockDb.addAuditLog(actorName, actorRole, 'CATEGORY_TOGGLED', 'Categories', id, `${c.name} -> ${c.status}`);
+    return { ...c };
+  },
+
+  async listNotifications(): Promise<NotificationItem[]> {
+    await delay();
+    return [...mockDb.notifications];
+  },
+  async sendNotification(
+    item: Omit<NotificationItem, 'id' | 'deliveryStatus' | 'sentAt'>,
+    actorName: string,
+    actorRole: string
+  ): Promise<NotificationItem> {
+    await delay();
+    const created: NotificationItem = {
+      ...item,
+      id: `NTF-${Date.now()}`,
+      deliveryStatus: 'Delivered',
+      sentAt: 'Just now',
+      isRead: false,
+    };
+    mockDb.notifications.unshift(created);
+    mockDb.addAuditLog(actorName, actorRole, 'NOTIFICATION_SENT', 'Notifications', created.id, `${created.title} (${created.audience})`);
+    return created;
+  },
+
+  async listPolicies(): Promise<PolicyDocument[]> {
+    await delay();
+    return [...mockDb.policies];
+  },
+  async savePolicy(
+    id: string,
+    content: string,
+    publish: boolean,
+    actorName: string,
+    actorRole: string
+  ): Promise<PolicyDocument> {
+    await delay();
+    const p = mockDb.policies.find((item) => item.id === id);
+    if (!p) throw new Error('Policy not found');
+    p.content = content;
+    p.updatedBy = actorName;
+    if (publish) {
+      p.status = 'Published';
+      p.publishedAt = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      const num = parseFloat(p.version.replace('v', ''));
+      p.version = isNaN(num) ? 'v1.0' : `v${(num + 0.1).toFixed(1)}`;
+    } else {
+      p.status = 'Draft';
+    }
+    mockDb.addAuditLog(
+      actorName,
+      actorRole,
+      publish ? 'POLICY_PUBLISHED' : 'POLICY_DRAFT_SAVED',
+      'Content & Policies',
+      id,
+      `${p.title} (${p.version})`
+    );
+    return { ...p };
+  },
+
+  async listStaff(): Promise<StaffMember[]> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const rows = await httpClient.get<StaffDto[]>(API_ENDPOINTS.ADMIN.STAFF);
+      return rows.map(toStaffMember);
+    }
+    await delay();
+    return [...mockDb.staff];
+  },
+  async addStaff(
+    member: Omit<StaffMember, 'id' | 'lastLogin' | 'status'>,
+    actorName: string,
+    actorRole: string
+  ): Promise<StaffMember & { temporaryPassword?: string }> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const res = await httpClient.post<StaffWithPasswordDto>(API_ENDPOINTS.ADMIN.STAFF, {
+        name: member.name,
+        email: member.email,
+        workspace: member.roleCode,
+      });
+      return { ...toStaffMember(res.staff), temporaryPassword: res.temporaryPassword };
+    }
+    await delay();
+    const created: StaffMember = {
+      ...member,
+      id: `STF-${Math.floor(100 + Math.random() * 900)}`,
+      status: 'Active',
+      lastLogin: 'Invited (Never logged in)',
+    };
+    mockDb.staff.push(created);
+    mockDb.addAuditLog(actorName, actorRole, 'STAFF_CREATED', 'Staff & Permissions', created.id, `Added ${created.name} (${created.roleCode})`);
+    return created;
+  },
+  async toggleStaffStatus(id: string, actorName: string, actorRole: string): Promise<StaffMember> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const current = (await httpClient.get<StaffDto[]>(API_ENDPOINTS.ADMIN.STAFF)).find((s) => s.id === id);
+      if (!current) throw new Error('Staff not found');
+      const updated = await httpClient.patch<StaffDto>(`${API_ENDPOINTS.ADMIN.STAFF}/${id}`, {
+        status: current.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      });
+      return toStaffMember(updated);
+    }
+    await delay();
+    const s = mockDb.staff.find((item) => item.id === id);
+    if (!s) throw new Error('Staff not found');
+    s.status = s.status === 'Active' ? 'Inactive' : 'Active';
+    mockDb.addAuditLog(actorName, actorRole, 'STAFF_STATUS_TOGGLED', 'Staff & Permissions', id, `${s.name} -> ${s.status}`);
+    return { ...s };
+  },
+
+  async listRoles(): Promise<RoleDefinition[]> {
+    await delay();
+    return [...mockDb.roles];
+  },
+
+  async listAuditLogs(): Promise<AuditLogEntry[]> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const page = await httpClient.get<ActivityPageDto>(`${API_ENDPOINTS.ADMIN.AUDIT_LOGS}?page=0&size=100`);
+      return page.items.map(toAuditLog);
+    }
+    await delay();
+    return [...mockDb.auditLogs];
+  },
+
+  async getSettings(): Promise<SystemSettings> {
+    await delay();
+    return { ...mockDb.settings };
+  },
+  async saveSettings(next: SystemSettings, actorName: string, actorRole: string): Promise<SystemSettings> {
+    await delay();
+    mockDb.settings = { ...next };
+    mockDb.addAuditLog(actorName, actorRole, 'SYSTEM_SETTINGS_UPDATED', 'Settings', 'SYS-CFG', 'Updated global system settings');
+    return { ...mockDb.settings };
+  },
+
+  async listCrmReviews(): Promise<CrmReview[]> {
+    await delay();
+    return [...mockDb.crmReviews];
+  },
+  async updateReviewFollowUp(id: string, status: CrmReview['followUpStatus']): Promise<CrmReview> {
+    await delay();
+    const r = mockDb.crmReviews.find((item) => item.id === id);
+    if (!r) throw new Error('Review not found');
+    r.followUpStatus = status;
+    return { ...r };
+  },
+  async listCrmFollowUps(): Promise<CrmFollowUp[]> {
+    await delay();
+    return [...mockDb.crmFollowUps];
+  },
+  async toggleFollowUp(id: string): Promise<CrmFollowUp> {
+    await delay();
+    const f = mockDb.crmFollowUps.find((item) => item.id === id);
+    if (!f) throw new Error('Follow-up not found');
+    f.status = f.status === 'Pending' ? 'Completed' : 'Pending';
+    return { ...f };
+  },
+};

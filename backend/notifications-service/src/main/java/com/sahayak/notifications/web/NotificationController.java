@@ -1,0 +1,52 @@
+package com.sahayak.notifications.web;
+
+import com.sahayak.common.api.ApiResponse;
+import com.sahayak.notifications.security.AuthUser;
+import com.sahayak.notifications.domain.NotificationKind;
+import com.sahayak.notifications.service.NotificationService;
+import com.sahayak.notifications.web.dto.NotificationDtos.NotificationDto;
+import com.sahayak.notifications.web.dto.NotificationDtos.PageDto;
+import com.sahayak.notifications.web.dto.NotificationDtos.ReadAllDto;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/notifications")
+public class NotificationController {
+
+    private static final int MAX_LIMIT = 50;
+
+    private final NotificationService service;
+
+    public NotificationController(NotificationService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public ApiResponse<PageDto<NotificationDto>> list(@AuthenticationPrincipal AuthUser user,
+                                                      @RequestParam(required = false) String kind,
+                                                      @RequestParam(defaultValue = "1") int page,
+                                                      @RequestParam(defaultValue = "20") int limit) {
+        NotificationKind filter = kind == null || kind.isBlank() ? null : NotificationKind.fromWire(kind);
+        return ApiResponse.ok(service.list(user.id(), filter, Math.max(1, page),
+                Math.min(Math.max(1, limit), MAX_LIMIT)));
+    }
+
+    @PutMapping("/{id}/read")
+    public ApiResponse<NotificationDto> markRead(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id) {
+        return ApiResponse.ok(service.markRead(user.id(), id));
+    }
+
+    @PostMapping("/read-all")
+    public ApiResponse<ReadAllDto> markAllRead(@AuthenticationPrincipal AuthUser user) {
+        return ApiResponse.ok(new ReadAllDto(service.markAllRead(user.id())));
+    }
+}

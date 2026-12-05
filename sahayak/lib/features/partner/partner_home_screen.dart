@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/format.dart';
+import '../../core/widgets/common.dart';
+import '../../core/widgets/marketplace_widgets.dart';
+import '../../core/widgets/scroll_page.dart';
+import '../../data/booking_store.dart';
+import '../../data/models.dart';
+import '../../data/providers.dart';
+import '../booking/booking_widgets.dart';
+import 'partner_widgets.dart';
+
+class PartnerHomeScreen extends ConsumerWidget {
+  const PartnerHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    final all = ref.watch(partnerBookingsProvider);
+    final online = ref.watch(partnerOnlineProvider);
+    final store = ref.read(bookingStoreProvider.notifier);
+    final now = DateTime.now();
+
+    final requests = all.where((b) => b.status.isPending).toList();
+    final schedule =
+        all.where((b) => b.status.isAccepted || b.status.isActive).toList()
+          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    final doneToday = all
+        .where(
+          (b) =>
+              b.status == BookingStatus.completed &&
+              b.completedAt != null &&
+              sameDay(b.completedAt!, now),
+        )
+        .toList();
+    final todayEarnings = doneToday.fold<int>(0, (a, b) => a + b.finalAmount);
+    final newRequest = requests.isEmpty ? null : requests.first;
+
+    return ScrollPage(
+      children: [
+        HomeTopBar(
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleIconButton(
+                icon: Icons.help_outline,
+                semanticLabel: 'Help & Support',
+                onTap: () => context.push('/support'),
+              ),
+              const SizedBox(width: 8),
+              CircleIconButton(
+                icon: Icons.notifications_none,
+                showDot: true,
+                semanticLabel: 'Notifications',
+                onTap: () => context.push('/partner/notifications'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        SoftCard(
+          gradient: AppColors.bannerGradient,
+          borderColor: null,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  AvatarCircle(
+                    name: session.name,
+                    size: 46,
+                    ring: true,
+                    bg: Colors.white,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          session.name,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const Text(
+                          'Master Electrician · Indiranagar',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: Color(0xFFDDEFD8),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    toggled: online,
+                    label: online ? 'Online' : 'Offline',
+                    child: GestureDetector(
+                      onTap: () =>
+                          ref.read(partnerOnlineProvider.notifier).toggle(),
+                      child: Tag(
+                        online ? 'Online' : 'Offline',
+                        dot: true,
+                        bg: online ? AppColors.accent : AppColors.chip,
+                        fg: online ? AppColors.primaryDark : AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  online
+                      ? 'Receiving live job requests'
+                      : 'You are offline. Go online to receive requests.',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: Color(0xFFDDEFD8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _stat(rupees(todayEarnings), 'Today', mono: true),
+                  _stat('${doneToday.length}', 'Jobs Done'),
+                  _stat('4.9 ★', 'Rating'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SectionHeader(
+          'New Request',
+          trailing: newRequest != null && newRequest.urgent
+              ? const Tag(
+                  'Urgent',
+                  bg: AppColors.errorBg,
+                  fg: AppColors.error,
+                  icon: Icons.bolt,
+                )
+              : (requests.length > 1
+                    ? Tag('${requests.length} waiting', bg: AppColors.chip)
+                    : null),
+        ),
+        if (newRequest == null)
+          const SoftCard(
+            child: Text(
+              'No new requests right now. We will alert you when one comes in.',
+              style: AppText.body,
+            ),
+          )
+        else
+          RequestCard(
+            booking: newRequest,
+            onOpen: () => context.push('/p/booking/${newRequest.id}'),
+            onAccept: () => runBookingAction(
+              context,
+              () => store.accept(newRequest.id),
+              success: 'Booking accepted.',
+            ),
+            onDecline: () async {
+              final reason = await showDeclineDialog(context);
+              if (reason != null && context.mounted) {
+                runBookingAction(
+                  context,
+                  () => store.decline(newRequest.id, reason: reason),
+                  success: 'Booking declined.',
+                );
+              }
+            },
+          ),
+        SectionHeader(
+          "Today's Schedule",
+          trailing: Text('${schedule.length} upcoming', style: AppText.caption),
+        ),
+        if (schedule.isEmpty)
+          const SoftCard(
+            child: Text('Nothing scheduled yet.', style: AppText.body),
+          ),
+        for (final b in schedule)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SoftCard(
+              radius: AppRadius.md,
+              onTap: () => context.push('/p/booking/${b.id}'),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${formatWhen(b.scheduledAt)} · ${b.status.label}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          b.service,
+                          style: AppText.title.copyWith(fontSize: 13.5),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${b.customerName} · ${rupees(b.baseAmount)}',
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 92,
+                    child: AppButton(
+                      label: b.status.isAccepted ? 'Start' : 'Continue',
+                      height: 40,
+                      onPressed: () => context.push('/p/booking/${b.id}'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 6),
+        const AdCard(
+          title: 'Pro Electrician Tool Kit',
+          body: 'Save 25% on insulated multimeter & driver sets for Sahayak partners.',
+          domain: 'protools.example',
+          icon: Icons.handyman,
+        ),
+      ],
+    );
+  }
+
+  Widget _stat(String value, String label, {bool mono = false}) => Expanded(
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: mono
+              ? AppText.mono(
+                  size: 16,
+                  color: Colors.white,
+                  weight: FontWeight.w800,
+                )
+              : const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 10.5, color: Color(0xFFDDEFD8)),
+        ),
+      ],
+    ),
+  );
+}

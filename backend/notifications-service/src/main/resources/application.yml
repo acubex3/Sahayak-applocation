@@ -1,0 +1,30 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: sahayak-notifications-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sahayak_notifications}
+    username: ${DB_USERNAME:sahayak}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+sahayak:
+  jwt:
+    # Must equal the auth-service secret so access tokens issued there are accepted here.
+    secret: ${JWT_SECRET}
+  internal:
+    # Shared secret for service-to-service calls (for example booking-service creating notifications).
+    token: ${INTERNAL_TOKEN}

@@ -1,0 +1,62 @@
+export const API_ENDPOINTS = {
+  AUTH: {
+    LOGIN: '/auth/login',
+    LOGOUT: '/auth/logout',
+    ME: '/auth/me',
+  },
+  DASHBOARD: {
+    SUMMARY: '/dashboard',
+    METRICS: '/dashboard/metrics',
+    CHARTS: '/dashboard/charts',
+  },
+  CUSTOMERS: {
+    LIST: '/customers',
+    DETAIL: (id: string) => `/customers/${id}`,
+    TOGGLE_STATUS: (id: string) => `/customers/${id}/status`,
+    ADD_NOTE: (id: string) => `/customers/${id}/notes`,
+  },
+  SAHAYAKS: {
+    LIST: '/partners',
+    DETAIL: (id: string) => `/partners/${id}`,
+    VERIFY: (id: string) => `/partners/${id}/approve`,
+    REJECT: (id: string) => `/partners/${id}/reject`,
+    REQUEST_DOCS: (id: string) => `/partners/${id}/request-documents`,
+  },
+  BOOKINGS: {
+    LIST: '/bookings',
+    DETAIL: (id: string) => `/bookings/${id}`,
+    INTERVENTION: (id: string) => `/bookings/${id}/interventions`,
+    RESCHEDULE: (id: string) => `/bookings/${id}/reschedule`,
+    CANCEL: (id: string) => `/bookings/${id}/cancel`,
+  },
+  TICKETS: {
+    LIST: '/tickets',
+    DETAIL: (id: string) => `/tickets/${id}`,
+    REPLY: (id: string) => `/tickets/${id}/messages`,
+    ASSIGN: (id: string) => `/tickets/${id}/assign`,
+    STATUS: (id: string) => `/tickets/${id}/status`,
+  },
+  FINANCE: {
+    PAYMENTS: '/payments',
+    REFUNDS: '/refunds',
+    REFUND_ACTION: (id: string) => `/refunds/${id}/decision`,
+    SUBSCRIPTIONS: '/subscriptions',
+    SUBSCRIPTION_PLANS: '/subscription-plans',
+    COMMISSION_LEDGER: '/commission/ledger',
+    COMMISSION_RULE: '/commission/rule',
+  },
+  TECH_ERRORS: {
+    LIST: '/technical-errors',
+    DETAIL: (id: string) => `/technical-errors/${id}`,
+    UPDATE: (id: string) => `/technical-errors/${id}`,
+  },
+  ADMIN: {
+    CATEGORIES: '/categories',
+    NOTIFICATIONS: '/notifications',
+    CONTENT: '/content-policies',
+    STAFF: '/staff',
+    ROLES: '/roles',
+    AUDIT_LOGS: '/activity',
+    SETTINGS: '/settings',
+  },
+} as const;

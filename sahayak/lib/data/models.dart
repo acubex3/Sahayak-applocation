@@ -1,0 +1,801 @@
+import 'package:flutter/material.dart';
+
+enum UserRole { guest, customer, partner }
+
+enum Availability { available, busy }
+
+class ServiceCategory {
+  const ServiceCategory(
+    this.id,
+    this.name,
+    this.icon, {
+    this.description = '',
+    this.imageUrl,
+    this.subcategories = const [],
+    this.isActive = true,
+  });
+
+  final String id;
+  final String name;
+  final IconData icon;
+  final String description;
+  final String? imageUrl;
+  final List<ServiceCategory> subcategories;
+  final bool isActive;
+}
+
+class RateItem {
+  const RateItem(this.name, this.description, this.price);
+  final String name;
+  final String description;
+  final int price;
+}
+
+class Review {
+  const Review(this.author, this.when, this.rating, this.text);
+  final String author;
+  final String when;
+  final double rating;
+  final String text;
+}
+
+class Sahayak {
+  const Sahayak({
+    required this.id,
+    required this.name,
+    required this.title,
+    required this.shortTitle,
+    required this.categoryId,
+    required this.experienceYears,
+    required this.rating,
+    required this.reviewCount,
+    required this.distanceKm,
+    required this.visitFee,
+    required this.availability,
+    this.busyUntil,
+    this.verified = true,
+    required this.jobsDone,
+    required this.etaMinutes,
+    required this.about,
+    required this.skills,
+    required this.rates,
+    required this.reviews,
+    this.photoPath,
+    this.lat,
+    this.lng,
+  });
+
+  final String id;
+  final String name;
+  final String title;
+  final String shortTitle;
+  final String categoryId;
+  final int experienceYears;
+  final double rating;
+  final int reviewCount;
+  final double distanceKm;
+  final int visitFee;
+  final Availability availability;
+  final String? busyUntil;
+  final bool verified;
+  final int jobsDone;
+  final int etaMinutes;
+  final String about;
+  final List<String> skills;
+  final List<RateItem> rates;
+  final List<Review> reviews;
+  final String? photoPath;
+  final double? lat;
+  final double? lng;
+
+  bool get isAvailable => availability == Availability.available;
+
+  String get distanceLabel => distanceKm < 1
+      ? '${(distanceKm * 1000).round()}m away'
+      : '${distanceKm.toStringAsFixed(1)} km';
+}
+
+enum BookingStatus {
+  pending,
+  accepted,
+  onTheWay,
+  arrived,
+  startOtpVerified,
+  inProgress,
+  completionSubmitted,
+  completionOtpVerified,
+  completed,
+  declined,
+  cancelled,
+}
+
+extension BookingStatusX on BookingStatus {
+  String get label => switch (this) {
+    BookingStatus.pending => 'Pending',
+    BookingStatus.accepted => 'Accepted',
+    BookingStatus.onTheWay => 'On the way',
+    BookingStatus.arrived => 'Arrived',
+    BookingStatus.startOtpVerified => 'Starting service',
+    BookingStatus.inProgress => 'In progress',
+    BookingStatus.completionSubmitted => 'Awaiting completion OTP',
+    BookingStatus.completionOtpVerified => 'Finishing',
+    BookingStatus.completed => 'Completed',
+    BookingStatus.declined => 'Declined',
+    BookingStatus.cancelled => 'Cancelled',
+  };
+
+  /// Service has been accepted and is under way (travel -> completion).
+  bool get isActive =>
+      this == BookingStatus.onTheWay ||
+      this == BookingStatus.arrived ||
+      this == BookingStatus.startOtpVerified ||
+      this == BookingStatus.inProgress ||
+      this == BookingStatus.completionSubmitted ||
+      this == BookingStatus.completionOtpVerified;
+
+  bool get isPending => this == BookingStatus.pending;
+  bool get isAccepted => this == BookingStatus.accepted;
+
+  /// Closed bookings: shown under Past / History.
+  bool get isClosed =>
+      this == BookingStatus.completed ||
+      this == BookingStatus.declined ||
+      this == BookingStatus.cancelled;
+
+  bool get customerCanCancel =>
+      this == BookingStatus.pending ||
+      this == BookingStatus.accepted ||
+      this == BookingStatus.onTheWay ||
+      this == BookingStatus.arrived;
+
+  bool get canReschedule =>
+      this == BookingStatus.pending || this == BookingStatus.accepted;
+
+  bool get canCall =>
+      this == BookingStatus.accepted ||
+      this == BookingStatus.onTheWay ||
+      this == BookingStatus.arrived ||
+      this == BookingStatus.startOtpVerified ||
+      this == BookingStatus.inProgress ||
+      this == BookingStatus.completionSubmitted;
+}
+
+class LineItem {
+  const LineItem(this.name, this.amount);
+  final String name;
+  final int amount;
+}
+
+/// Work completion details submitted by the Sahayak.
+class CompletionDetails {
+  const CompletionDetails({
+    required this.workDescription,
+    required this.serviceAmount,
+    this.materials = const [],
+    this.additionalWork = '',
+    this.additionalCharges = 0,
+    this.photoPaths = const [],
+    required this.submittedAt,
+  });
+
+  final String workDescription;
+  final int serviceAmount;
+  final List<LineItem> materials;
+  final String additionalWork;
+  final int additionalCharges;
+  final List<String> photoPaths;
+  final DateTime submittedAt;
+
+  int get materialsTotal => materials.fold(0, (a, m) => a + m.amount);
+  int get total => serviceAmount + materialsTotal + additionalCharges;
+}
+
+class StatusEvent {
+  const StatusEvent(this.status, this.at);
+  final BookingStatus status;
+  final DateTime at;
+}
+
+class Booking {
+  const Booking({
+    required this.id,
+    required this.reference,
+    required this.customerId,
+    required this.customerName,
+    required this.customerPhone,
+    required this.sahayakId,
+    required this.sahayakName,
+    required this.sahayakTitle,
+    required this.sahayakPhone,
+    required this.categoryName,
+    required this.service,
+    required this.requirements,
+    required this.address,
+    required this.scheduledAt,
+    required this.baseAmount,
+    required this.status,
+    required this.createdAt,
+    this.urgent = false,
+    this.etaMinutes,
+    this.acceptedAt,
+    this.startedAt,
+    this.completedAt,
+    this.declineReason,
+    this.completion,
+    this.history = const [],
+    this.version = 1,
+    this.isPaid = false,
+    this.paymentTransactionId,
+    this.destinationLat,
+    this.destinationLng,
+  });
+
+  /// Maps a booking-service `BookingDto`. Phone numbers, destination
+  /// coordinates and payment status are not part of that API yet.
+  factory Booking.fromJson(Map<String, dynamic> j) {
+    final c = j['completion'] as Map<String, dynamic>?;
+    return Booking(
+      id: j['id'] as String,
+      reference: j['reference'] as String,
+      customerId: j['customerId'] as String,
+      customerName: j['customerName'] as String,
+      customerPhone: '',
+      sahayakId: j['sahayakId'] as String,
+      sahayakName: j['sahayakName'] as String,
+      sahayakTitle: j['sahayakTitle'] as String? ?? '',
+      sahayakPhone: '',
+      categoryName: j['categoryName'] as String? ?? '',
+      service: j['service'] as String,
+      requirements: j['requirements'] as String? ?? '',
+      address: j['address'] as String,
+      scheduledAt: _instant(j['scheduledAt'])!,
+      baseAmount: (j['baseAmount'] as num).toInt(),
+      status: BookingStatus.values.byName(j['status'] as String),
+      createdAt: _instant(j['createdAt'])!,
+      urgent: j['urgent'] as bool? ?? false,
+      etaMinutes: (j['etaMinutes'] as num?)?.toInt(),
+      acceptedAt: _instant(j['acceptedAt']),
+      startedAt: _instant(j['startedAt']),
+      completedAt: _instant(j['completedAt']),
+      declineReason: j['declineReason'] as String?,
+      completion: c == null
+          ? null
+          : CompletionDetails(
+              workDescription: c['workDescription'] as String? ?? '',
+              serviceAmount: (c['serviceAmount'] as num).toInt(),
+              materials: [
+                for (final m in (c['materials'] as List? ?? const []))
+                  LineItem(
+                    (m as Map)['name'] as String,
+                    (m['amount'] as num).toInt(),
+                  ),
+              ],
+              additionalWork: c['additionalWork'] as String? ?? '',
+              additionalCharges: (c['additionalCharges'] as num? ?? 0).toInt(),
+              submittedAt: _instant(c['submittedAt']) ?? DateTime.now(),
+            ),
+      history: [
+        for (final e in (j['history'] as List? ?? const []))
+          StatusEvent(
+            BookingStatus.values.byName((e as Map)['status'] as String),
+            _instant(e['occurredAt'])!,
+          ),
+      ],
+      version: (j['version'] as num? ?? 1).toInt(),
+    );
+  }
+
+  static DateTime? _instant(Object? v) =>
+      v == null ? null : DateTime.parse(v as String).toLocal();
+
+  final String id;
+
+  /// Human-readable unique reference, e.g. SHY-2026-0007.
+  final String reference;
+  final String customerId;
+  final String customerName;
+  final String customerPhone;
+  final String sahayakId;
+  final String sahayakName;
+  final String sahayakTitle;
+  final String sahayakPhone;
+  final String categoryName;
+  final String service;
+  final String requirements;
+  final String address;
+  final DateTime scheduledAt;
+  final int baseAmount;
+  final BookingStatus status;
+  final DateTime createdAt;
+  final bool urgent;
+  final int? etaMinutes;
+  final DateTime? acceptedAt;
+
+  /// Server timestamp of service start (after start-OTP verification).
+  final DateTime? startedAt;
+  final DateTime? completedAt;
+  final String? declineReason;
+  final CompletionDetails? completion;
+  final List<StatusEvent> history;
+
+  /// Incremented on every change; lets the backend reject stale updates.
+  final int version;
+
+  final bool isPaid;
+  final String? paymentTransactionId;
+  final double? destinationLat;
+  final double? destinationLng;
+
+  int get finalAmount => completion?.total ?? baseAmount;
+
+  Booking copyWith({
+    DateTime? scheduledAt,
+    BookingStatus? status,
+    int? etaMinutes,
+    DateTime? acceptedAt,
+    DateTime? startedAt,
+    DateTime? completedAt,
+    String? declineReason,
+    CompletionDetails? completion,
+    List<StatusEvent>? history,
+    int? version,
+    bool? isPaid,
+    String? paymentTransactionId,
+  }) => Booking(
+    id: id,
+    reference: reference,
+    customerId: customerId,
+    customerName: customerName,
+    customerPhone: customerPhone,
+    sahayakId: sahayakId,
+    sahayakName: sahayakName,
+    sahayakTitle: sahayakTitle,
+    sahayakPhone: sahayakPhone,
+    categoryName: categoryName,
+    service: service,
+    requirements: requirements,
+    address: address,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    baseAmount: baseAmount,
+    status: status ?? this.status,
+    createdAt: createdAt,
+    urgent: urgent,
+    etaMinutes: etaMinutes ?? this.etaMinutes,
+    acceptedAt: acceptedAt ?? this.acceptedAt,
+    startedAt: startedAt ?? this.startedAt,
+    completedAt: completedAt ?? this.completedAt,
+    declineReason: declineReason ?? this.declineReason,
+    completion: completion ?? this.completion,
+    history: history ?? this.history,
+    version: version ?? this.version,
+    isPaid: isPaid ?? this.isPaid,
+    paymentTransactionId: paymentTransactionId ?? this.paymentTransactionId,
+    destinationLat: destinationLat,
+    destinationLng: destinationLng,
+  );
+}
+
+enum NotificationKind { booking, update, jobAlert, commission }
+
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.timeLabel,
+    required this.icon,
+    required this.kind,
+    this.unread = false,
+    this.highlight = false,
+    this.bookingId,
+  });
+
+  final String id;
+  final String title;
+  final String body;
+  final String timeLabel;
+  final IconData icon;
+  final NotificationKind kind;
+  final bool unread;
+  final bool highlight;
+
+  /// When set, tapping the notification opens that booking.
+  final String? bookingId;
+
+  AppNotification copyWith({bool? unread}) => AppNotification(
+    id: id,
+    title: title,
+    body: body,
+    timeLabel: timeLabel,
+    icon: icon,
+    kind: kind,
+    unread: unread ?? this.unread,
+    highlight: highlight,
+    bookingId: bookingId,
+  );
+}
+
+class Session {
+  const Session({required this.role, this.name = 'Guest', this.id = ''});
+  final UserRole role;
+  final String name;
+
+  /// Customer id or Sahayak id of the signed-in account.
+  final String id;
+  bool get isGuest => role == UserRole.guest;
+}
+
+class FaqItem {
+  const FaqItem(this.question, this.answer);
+  final String question;
+  final String answer;
+}
+
+// ------------------------------------------------------------ Subscriptions
+
+enum SubscriptionStatus { none, pendingVerification, active, expired, cancelled }
+
+class SubscriptionPlan {
+  const SubscriptionPlan({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.tagline,
+    required this.priceInr,
+    required this.durationDays,
+    required this.durationLabel,
+    required this.benefits,
+    required this.limitations,
+    this.isPopular = false,
+    this.commissionRateOverride,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final String tagline;
+  final int priceInr;
+  final int durationDays;
+  final String durationLabel;
+  final List<String> benefits;
+  final List<String> limitations;
+  final bool isPopular;
+  final double? commissionRateOverride;
+}
+
+class SahayakSubscription {
+  const SahayakSubscription({
+    required this.id,
+    required this.plan,
+    required this.status,
+    this.startsAt,
+    this.expiresAt,
+    this.autoRenew = false,
+    this.lastTransactionId,
+  });
+
+  final String id;
+  final SubscriptionPlan plan;
+  final SubscriptionStatus status;
+  final DateTime? startsAt;
+  final DateTime? expiresAt;
+  final bool autoRenew;
+  final String? lastTransactionId;
+
+  bool get isActive =>
+      status == SubscriptionStatus.active &&
+      expiresAt != null &&
+      expiresAt!.isAfter(DateTime.now());
+}
+
+// --------------------------------------------------- Razorpay & Commission
+
+enum PaymentPurpose { booking, subscription, commissionSettlement }
+
+enum PaymentStatus { created, pending, paid, failed, cancelled, refunded }
+
+class CommissionBreakdown {
+  const CommissionBreakdown({
+    required this.customerPaidInr,
+    required this.platformCommissionRate,
+    required this.platformCommissionInr,
+    required this.sahayakEarningsInr,
+    this.refundAmountInr = 0,
+  });
+
+  final int customerPaidInr;
+  final double platformCommissionRate;
+  final int platformCommissionInr;
+  final int sahayakEarningsInr;
+  final int refundAmountInr;
+
+  factory CommissionBreakdown.fromBookingAmount(
+    int amountInr, {
+    double rate = 0.10,
+    int refundInr = 0,
+  }) {
+    final fee = (amountInr * rate).round();
+    return CommissionBreakdown(
+      customerPaidInr: amountInr,
+      platformCommissionRate: rate,
+      platformCommissionInr: fee,
+      sahayakEarningsInr: amountInr - fee,
+      refundAmountInr: refundInr,
+    );
+  }
+}
+
+class PaymentRecord {
+  const PaymentRecord({
+    required this.id,
+    required this.orderId,
+    required this.purpose,
+    required this.title,
+    required this.amountInr,
+    required this.status,
+    required this.createdAt,
+    this.paymentId,
+    this.commission,
+    this.referenceLabel,
+    this.failureReason,
+  });
+
+  final String id;
+  final String orderId;
+  final PaymentPurpose purpose;
+  final String title;
+  final int amountInr;
+  final PaymentStatus status;
+  final DateTime createdAt;
+  final String? paymentId;
+  final CommissionBreakdown? commission;
+  final String? referenceLabel;
+  final String? failureReason;
+}
+
+// ------------------------------------------------------ Editable Profiles
+
+class UserProfileData {
+  const UserProfileData({
+    required this.id,
+    required this.fullName,
+    required this.mobile,
+    required this.email,
+    required this.address,
+    required this.locationLabel,
+    this.photoPath,
+    this.mobileVerified = true,
+  });
+
+  final String id;
+  final String fullName;
+  final String mobile;
+  final String email;
+  final String address;
+  final String locationLabel;
+  final String? photoPath;
+  final bool mobileVerified;
+
+  UserProfileData copyWith({
+    String? fullName,
+    String? mobile,
+    String? email,
+    String? address,
+    String? locationLabel,
+    String? photoPath,
+    bool clearPhoto = false,
+    bool? mobileVerified,
+  }) => UserProfileData(
+    id: id,
+    fullName: fullName ?? this.fullName,
+    mobile: mobile ?? this.mobile,
+    email: email ?? this.email,
+    address: address ?? this.address,
+    locationLabel: locationLabel ?? this.locationLabel,
+    photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    mobileVerified: mobileVerified ?? this.mobileVerified,
+  );
+}
+
+class SahayakProfileData {
+  const SahayakProfileData({
+    required this.id,
+    required this.fullName,
+    required this.mobile,
+    required this.email,
+    required this.shopName,
+    required this.serviceAddress,
+    required this.locationLabel,
+    required this.about,
+    required this.categoryIds,
+    required this.upiId,
+    required this.serviceRadiusKm,
+    this.photoPath,
+    this.mobileVerified = true,
+  });
+
+  final String id;
+  final String fullName;
+  final String mobile;
+  final String email;
+  final String shopName;
+  final String serviceAddress;
+  final String locationLabel;
+  final String about;
+  final List<String> categoryIds;
+  final String upiId;
+  final double serviceRadiusKm;
+  final String? photoPath;
+  final bool mobileVerified;
+
+  SahayakProfileData copyWith({
+    String? fullName,
+    String? mobile,
+    String? email,
+    String? shopName,
+    String? serviceAddress,
+    String? locationLabel,
+    String? about,
+    List<String>? categoryIds,
+    String? upiId,
+    double? serviceRadiusKm,
+    String? photoPath,
+    bool clearPhoto = false,
+    bool? mobileVerified,
+  }) => SahayakProfileData(
+    id: id,
+    fullName: fullName ?? this.fullName,
+    mobile: mobile ?? this.mobile,
+    email: email ?? this.email,
+    shopName: shopName ?? this.shopName,
+    serviceAddress: serviceAddress ?? this.serviceAddress,
+    locationLabel: locationLabel ?? this.locationLabel,
+    about: about ?? this.about,
+    categoryIds: categoryIds ?? this.categoryIds,
+    upiId: upiId ?? this.upiId,
+    serviceRadiusKm: serviceRadiusKm ?? this.serviceRadiusKm,
+    photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    mobileVerified: mobileVerified ?? this.mobileVerified,
+  );
+}
+
+// ------------------------------------------- Working Hours & Scheduling
+
+class WorkingHoursDay {
+  const WorkingHoursDay({
+    required this.weekday, // 1 = Mon .. 7 = Sun
+    required this.isWorking,
+    required this.startHour,
+    required this.startMinute,
+    required this.endHour,
+    required this.endMinute,
+    this.breakStartHour,
+    this.breakStartMinute,
+    this.breakEndHour,
+    this.breakEndMinute,
+    this.slotDurationMinutes = 60,
+    this.bufferMinutes = 15,
+  });
+
+  final int weekday;
+  final bool isWorking;
+  final int startHour;
+  final int startMinute;
+  final int endHour;
+  final int endMinute;
+  final int? breakStartHour;
+  final int? breakStartMinute;
+  final int? breakEndHour;
+  final int? breakEndMinute;
+  final int slotDurationMinutes;
+  final int bufferMinutes;
+
+  bool get hasBreak =>
+      breakStartHour != null &&
+      breakStartMinute != null &&
+      breakEndHour != null &&
+      breakEndMinute != null;
+
+  WorkingHoursDay copyWith({
+    bool? isWorking,
+    int? startHour,
+    int? startMinute,
+    int? endHour,
+    int? endMinute,
+    int? breakStartHour,
+    int? breakStartMinute,
+    int? breakEndHour,
+    int? breakEndMinute,
+    bool clearBreak = false,
+    int? slotDurationMinutes,
+    int? bufferMinutes,
+  }) => WorkingHoursDay(
+    weekday: weekday,
+    isWorking: isWorking ?? this.isWorking,
+    startHour: startHour ?? this.startHour,
+    startMinute: startMinute ?? this.startMinute,
+    endHour: endHour ?? this.endHour,
+    endMinute: endMinute ?? this.endMinute,
+    breakStartHour: clearBreak ? null : (breakStartHour ?? this.breakStartHour),
+    breakStartMinute:
+        clearBreak ? null : (breakStartMinute ?? this.breakStartMinute),
+    breakEndHour: clearBreak ? null : (breakEndHour ?? this.breakEndHour),
+    breakEndMinute: clearBreak ? null : (breakEndMinute ?? this.breakEndMinute),
+    slotDurationMinutes: slotDurationMinutes ?? this.slotDurationMinutes,
+    bufferMinutes: bufferMinutes ?? this.bufferMinutes,
+  );
+}
+
+class BlockedSlot {
+  const BlockedSlot({
+    required this.id,
+    required this.date,
+    this.startHour,
+    this.startMinute,
+    this.endHour,
+    this.endMinute,
+    this.reason = '',
+  });
+
+  final String id;
+  final DateTime date;
+  final int? startHour;
+  final int? startMinute;
+  final int? endHour;
+  final int? endMinute;
+  final String reason;
+
+  bool get isFullDay => startHour == null || endHour == null;
+}
+
+class TimeSlotOption {
+  const TimeSlotOption({
+    required this.dateTime,
+    required this.available,
+    this.reason,
+  });
+
+  final DateTime dateTime;
+  final bool available;
+  final String? reason;
+}
+
+// -------------------------------------------------- Live Location & Support
+
+class LiveLocationSnapshot {
+  const LiveLocationSnapshot({
+    required this.lat,
+    required this.lng,
+    required this.updatedAt,
+    required this.statusLabel,
+    this.etaMinutes,
+  });
+
+  final double lat;
+  final double lng;
+  final DateTime updatedAt;
+  final String statusLabel;
+  final int? etaMinutes;
+}
+
+enum SupportTicketStatus { open, inProgress, resolved }
+
+class SupportTicket {
+  const SupportTicket({
+    required this.id,
+    required this.reference,
+    required this.category,
+    required this.subject,
+    required this.description,
+    required this.status,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String reference;
+  final String category;
+  final String subject;
+  final String description;
+  final SupportTicketStatus status;
+  final DateTime createdAt;
+}

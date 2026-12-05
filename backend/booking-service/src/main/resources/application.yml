@@ -1,0 +1,39 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: sahayak-booking-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/sahayak_booking}
+    username: ${DB_USERNAME:sahayak}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+sahayak:
+  jwt:
+    # Must equal the auth-service secret so access tokens issued there are accepted here.
+    secret: ${JWT_SECRET}
+  catalogue:
+    base-url: ${CATALOGUE_URL:http://localhost:8082}
+  notifications:
+    base-url: ${NOTIFICATIONS_URL:http://localhost:8084}
+    # Must equal the notifications-service INTERNAL_TOKEN. Blank disables notifications.
+    internal-token: ${INTERNAL_TOKEN:}
+  internal:
+    # Guards /internal/** endpoints called by admin-service. Must match admin-service's INTERNAL_TOKEN.
+    token: ${INTERNAL_TOKEN:}
+  otp:
+    ttl-minutes: 15
+    max-attempts: 5

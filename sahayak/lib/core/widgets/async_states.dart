@@ -1,0 +1,225 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../services/connectivity_service.dart';
+
+import '../errors/app_exceptions.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
+import 'app_dialogs.dart';
+import 'common.dart';
+
+/// Renders the loading / error / empty / data states of an [AsyncValue]
+/// in a consistent way across the app.
+class AsyncBody<T> extends StatelessWidget {
+  const AsyncBody({
+    super.key,
+    required this.value,
+    required this.builder,
+    required this.onRetry,
+    this.isEmpty,
+    this.emptyTitle = 'Nothing here yet',
+    this.emptyMessage = '',
+    this.emptyIcon = Icons.search_off,
+    this.skeletonCount = 3,
+    this.skeletonHeight = 84,
+  });
+
+  final AsyncValue<T> value;
+  final Widget Function(T data) builder;
+  final VoidCallback onRetry;
+  final bool Function(T data)? isEmpty;
+  final String emptyTitle;
+  final String emptyMessage;
+  final IconData emptyIcon;
+  final int skeletonCount;
+  final double skeletonHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return value.when(
+      loading: () => SkeletonList(count: skeletonCount, height: skeletonHeight),
+      error: (e, _) => ErrorState(error: e, onRetry: onRetry),
+      data: (data) {
+        if (isEmpty != null && isEmpty!(data)) {
+          return EmptyState(
+            icon: emptyIcon,
+            title: emptyTitle,
+            message: emptyMessage,
+          );
+        }
+        return builder(data);
+      },
+    );
+  }
+}
+
+class SkeletonList extends StatefulWidget {
+  const SkeletonList({super.key, this.count = 3, this.height = 84});
+  final int count;
+  final double height;
+
+  @override
+  State<SkeletonList> createState() => _SkeletonListState();
+}
+
+class _SkeletonListState extends State<SkeletonList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.45, end: 1).animate(_controller),
+      child: Column(
+        children: [
+          for (var i = 0; i < widget.count; i++)
+            Container(
+              height: widget.height,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.chip,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.message = '',
+  });
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: AppColors.chip,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: AppColors.primary, size: 26),
+          ),
+          const SizedBox(height: 14),
+          Text(title, style: AppText.h2, textAlign: TextAlign.center),
+          if (message.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(message, style: AppText.body, textAlign: TextAlign.center),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class ErrorState extends ConsumerWidget {
+  const ErrorState({super.key, required this.error, required this.onRetry});
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isNetwork = error is NetworkException;
+    final notFound = error is NotFoundException;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: SoftCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                color: AppColors.panel,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isNetwork ? Icons.wifi_off : Icons.error_outline,
+                color: AppColors.muted,
+                size: 26,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              isNetwork
+                  ? 'No Internet Connection'
+                  : notFound
+                  ? 'We could not find that'
+                  : 'Something went wrong',
+              style: AppText.h2,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isNetwork
+                  ? 'Please check your internet connection and try again.'
+                  : 'The server could not process your request right now. Please try again in a moment.',
+              style: AppText.body,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            AppButton(
+              label: 'Retry',
+              icon: Icons.refresh,
+              onPressed: () async {
+                if (isNetwork) {
+                  final ok = await ref
+                      .read(connectivityProvider.notifier)
+                      .retryCheck();
+                  if (!ok && context.mounted) {
+                    showToast(
+                      context,
+                      'No internet connection. Please check your network.',
+                    );
+                    return;
+                  }
+                }
+                onRetry();
+              },
+            ),
+            if (!isNetwork) ...[
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => showReportIssueDialog(context),
+                child: const Text(
+                  'Report an issue',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
