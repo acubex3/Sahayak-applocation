@@ -33,6 +33,9 @@ class AuthRepository {
     required String mobile,
     required String email,
     required String password,
+    String? address,
+    double? latitude,
+    double? longitude,
   }) async {
     final res = await _api.post(
       ApiEndpoints.registerCustomer,
@@ -41,6 +44,9 @@ class AuthRepository {
         'mobile': mobile,
         'email': email,
         'password': password,
+        if (address != null && address.isNotEmpty) 'address': address,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
       },
     );
     return _startSession(

@@ -41,6 +41,7 @@ public class AuthPartnerClient {
             Double latitude,
             Double longitude,
             String idProofUrl,
+            String categoryId,
             String approvalStatus,
             String rejectionReason,
             Instant createdAt,

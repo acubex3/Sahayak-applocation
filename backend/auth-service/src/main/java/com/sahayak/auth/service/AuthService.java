@@ -38,9 +38,16 @@ public class AuthService {
         String mobile = Validation.requireIndianMobile(request.mobile());
         String email = Validation.requireEmail(request.email());
         Validation.requirePassword(request.password());
+        boolean hasLocation = request.latitude() != null || request.longitude() != null;
+        if (hasLocation) {
+            validateCoordinates(request.latitude(), request.longitude());
+        }
         ensureAvailable(mobile, email);
 
         User user = new User(UserRole.CUSTOMER, name, mobile, email, passwordEncoder.encode(request.password()));
+        if (hasLocation) {
+            user.setCustomerLocation(trimOrNull(request.address()), request.latitude(), request.longitude());
+        }
         users.save(user);
         return issueTokens(user);
     }
@@ -51,12 +58,6 @@ public class AuthService {
         String mobile = Validation.requireIndianMobile(request.mobile());
         String email = Validation.requireEmail(request.email());
         Validation.requirePassword(request.password());
-        if (request.shopName() == null || request.shopName().isBlank()) {
-            throw ApiException.badRequest("Shop name is required");
-        }
-        if (request.address() == null || request.address().isBlank()) {
-            throw ApiException.badRequest("Address is required");
-        }
         validateCoordinates(request.latitude(), request.longitude());
         if (!request.termsAccepted()) {
             throw ApiException.badRequest("Please accept the terms to continue");
@@ -64,8 +65,8 @@ public class AuthService {
         ensureAvailable(mobile, email);
 
         User user = new User(UserRole.SAHAYAK, name, mobile, email, passwordEncoder.encode(request.password()));
-        user.setPartnerDetails(request.shopName().trim(), request.address().trim(),
-                request.latitude(), request.longitude(), request.idProofUrl());
+        user.setPartnerDetails(request.categoryId().trim(), trimOrNull(request.shopName()),
+                trimOrNull(request.address()), request.latitude(), request.longitude(), request.idProofUrl());
         user.awaitApproval();
         users.save(user);
         return issueTokens(user);
@@ -160,5 +161,12 @@ public class AuthService {
         if (longitude == null || longitude < -180 || longitude > 180) {
             throw ApiException.badRequest("Longitude must be between -180 and 180");
         }
+    }
+
+    private static String trimOrNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 }

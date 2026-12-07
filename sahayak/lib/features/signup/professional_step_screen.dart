@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+import '../../data/providers.dart';
 import '../../data/signup.dart';
 import 'signup_widgets.dart';
 
@@ -55,6 +56,7 @@ class ProfessionalStepScreen extends ConsumerStatefulWidget {
 class _ProfessionalStepScreenState
     extends ConsumerState<ProfessionalStepScreen> {
   final _formKey = GlobalKey<FormState>();
+  String? _categoryId;
   late final TextEditingController _shop;
   late final TextEditingController _address;
   late final TextEditingController _location;
@@ -72,6 +74,7 @@ class _ProfessionalStepScreenState
   void initState() {
     super.initState();
     final d = ref.read(partnerSignupProvider);
+    _categoryId = d.categoryId.isEmpty ? null : d.categoryId;
     _shop = TextEditingController(text: d.shopName);
     _address = TextEditingController(text: d.businessAddress);
     _location = TextEditingController(text: d.locationLabel);
@@ -95,6 +98,7 @@ class _ProfessionalStepScreenState
       .read(partnerSignupProvider.notifier)
       .update(
         (d) => d.copyWith(
+          categoryId: _categoryId ?? '',
           shopName: _shop.text.trim(),
           businessAddress: _address.text.trim(),
           locationLabel: _location.text.trim(),
@@ -182,28 +186,53 @@ class _ProfessionalStepScreenState
           key: _formKey,
           child: Column(
             children: [
+              ref
+                  .watch(categoriesProvider)
+                  .when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: LinearProgressIndicator(),
+                    ),
+                    error: (err, stack) => const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Could not load services. Check your connection and reopen this screen.',
+                        style: TextStyle(fontSize: 11, color: AppColors.error),
+                      ),
+                    ),
+                    data: (categories) => DropdownButtonFormField<String>(
+                      initialValue: categories.any((c) => c.id == _categoryId)
+                          ? _categoryId
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        hintText: 'Service you offer',
+                        prefixIcon: Icon(Icons.handyman_outlined),
+                      ),
+                      items: [
+                        for (final c in categories)
+                          DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      ],
+                      validator: (v) =>
+                          v == null ? 'Choose the service you offer' : null,
+                      onChanged: (v) => setState(() => _categoryId = v),
+                    ),
+                  ),
+              const SizedBox(height: 10),
               AppTextField(
-                hint: 'Shop name / company name',
+                hint: 'Shop name / company name (optional)',
                 icon: Icons.storefront_outlined,
                 controller: _shop,
                 textInputAction: TextInputAction.next,
-                validator: (v) =>
-                    Validators.required(v, 'Shop or company name'),
               ),
               const SizedBox(height: 10),
               AppTextField(
-                hint: 'Complete business address',
+                hint: 'Business address (optional)',
                 icon: Icons.business_outlined,
                 controller: _address,
                 maxLines: 3,
-                validator: (v) {
-                  if (v == null || v.trim().length < 8) {
-                    return 'Enter your complete business address';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 10),
+
               AppTextField(
                 hint: 'Current location (detect or type)',
                 icon: Icons.location_on_outlined,

@@ -16,7 +16,10 @@ public final class AuthDtos {
             @NotBlank(message = "Name is required") String name,
             @NotBlank(message = "Mobile number is required") String mobile,
             @NotBlank(message = "Email is required") String email,
-            @NotBlank(message = "Password is required") String password) {
+            @NotBlank(message = "Password is required") String password,
+            String address,
+            Double latitude,
+            Double longitude) {
     }
 
     public record RegisterSahayakRequest(
@@ -24,8 +27,9 @@ public final class AuthDtos {
             @NotBlank(message = "Mobile number is required") String mobile,
             @NotBlank(message = "Email is required") String email,
             @NotBlank(message = "Password is required") String password,
-            @NotBlank(message = "Shop name is required") String shopName,
-            @NotBlank(message = "Address is required") String address,
+            @NotBlank(message = "Please choose the service category you offer") String categoryId,
+            String shopName,
+            String address,
             @NotNull(message = "Latitude is required") Double latitude,
             @NotNull(message = "Longitude is required") Double longitude,
             String idProofUrl,

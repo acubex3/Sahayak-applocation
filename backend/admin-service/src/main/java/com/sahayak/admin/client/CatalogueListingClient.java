@@ -13,7 +13,6 @@ import org.springframework.web.client.RestClientException;
 public class CatalogueListingClient {
 
     private static final String TOKEN_HEADER = "X-Internal-Token";
-    private static final String DEFAULT_CATEGORY_ID = "electrician";
 
     private record PublishBody(String id, String name, String categoryId, Double latitude, Double longitude) {
     }
@@ -28,11 +27,15 @@ public class CatalogueListingClient {
     }
 
     public void publish(PartnerDto partner) {
+        if (partner.categoryId() == null || partner.categoryId().isBlank()) {
+            throw ApiException.badRequest(
+                    "This partner has not chosen a service category. Ask them to register again.");
+        }
         try {
             rest.post()
                     .uri("/internal/v1/listings")
                     .header(TOKEN_HEADER, internalToken)
-                    .body(new PublishBody(partner.id().toString(), partner.name(), DEFAULT_CATEGORY_ID,
+                    .body(new PublishBody(partner.id().toString(), partner.name(), partner.categoryId(),
                             partner.latitude(), partner.longitude()))
                     .retrieve()
                     .toBodilessEntity();

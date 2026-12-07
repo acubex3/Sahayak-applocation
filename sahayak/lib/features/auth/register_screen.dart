@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors/app_exceptions.dart';
+import '../../core/services/media_service.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
 import '../../data/providers.dart';
@@ -24,6 +25,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   int _tab = 0; // 0 = customer, 1 = partner
+  double? _lat;
+  double? _lng;
+  bool _locating = false;
 
   @override
   void dispose() {
@@ -36,8 +40,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  void _detect() {
-    showComingSoon(context, 'Location detection');
+  Future<void> _detect() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final pos = await MediaService.currentPosition(context);
+    if (!mounted) return;
+    if (pos == null) {
+      setState(() => _locating = false);
+      return;
+    }
+    final addr = await MediaService.addressFromPosition(pos);
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      _lat = pos.latitude;
+      _lng = pos.longitude;
+      _location.text =
+          addr ??
+          'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
+    });
   }
 
   Future<void> _submit() async {
@@ -50,6 +71,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             mobile: _phone.text.trim(),
             email: _email.text.trim(),
             password: _password.text,
+            address: _location.text.trim(),
+            latitude: _lat,
+            longitude: _lng,
           );
       if (!mounted) return;
       ref.read(sessionProvider.notifier).setSession(session);
@@ -116,12 +140,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               const SizedBox(height: 10),
               AppTextField(
-                hint: 'Location or neighbourhood',
+                hint: 'Current location (tap detect)',
                 icon: Icons.location_on_outlined,
                 controller: _location,
                 textInputAction: TextInputAction.next,
-                validator: (v) => Validators.required(v, 'Location'),
-                suffix: DetectPill(onTap: _detect),
+                validator: (v) =>
+                    Validators.required(v, 'Location') ??
+                    (_lat == null ? 'Tap detect to capture your location' : null),
+                suffix: _locating
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : DetectPill(onTap: _detect),
               ),
               const SizedBox(height: 10),
               PasswordField(

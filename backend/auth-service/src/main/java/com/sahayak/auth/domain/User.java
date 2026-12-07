@@ -47,6 +47,8 @@ public class User {
 
     private String idProofUrl;
 
+    private String categoryId;
+
     @Enumerated(EnumType.STRING)
     private ApprovalStatus approvalStatus = ApprovalStatus.APPROVED;
 
@@ -71,13 +73,20 @@ public class User {
         this.updatedAt = this.createdAt;
     }
 
-    public void setPartnerDetails(String shopName, String address, double latitude, double longitude,
-                                  String idProofUrl) {
+    public void setPartnerDetails(String categoryId, String shopName, String address, double latitude,
+                                  double longitude, String idProofUrl) {
+        this.categoryId = categoryId;
         this.shopName = shopName;
         this.address = address;
         this.latitude = latitude;
         this.longitude = longitude;
         this.idProofUrl = idProofUrl;
+    }
+
+    public void setCustomerLocation(String address, Double latitude, Double longitude) {
+        this.address = address;
+        this.latitude = latitude;
+        this.longitude = longitude;
     }
 
     public void updateDetails(String name, String email, String shopName, String address,

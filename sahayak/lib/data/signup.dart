@@ -16,6 +16,7 @@ class PartnerSignupDraft {
     this.mobile = '',
     this.email = '',
     this.photoPath,
+    this.categoryId = '',
     this.shopName = '',
     this.businessAddress = '',
     this.locationLabel = '',
@@ -31,6 +32,7 @@ class PartnerSignupDraft {
   final String mobile;
   final String email;
   final String? photoPath;
+  final String categoryId;
   final String shopName;
   final String businessAddress;
   final String locationLabel;
@@ -59,6 +61,7 @@ class PartnerSignupDraft {
     String? email,
     String? photoPath,
     bool clearPhoto = false,
+    String? categoryId,
     String? shopName,
     String? businessAddress,
     String? locationLabel,
@@ -74,6 +77,7 @@ class PartnerSignupDraft {
     mobile: mobile ?? this.mobile,
     email: email ?? this.email,
     photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+    categoryId: categoryId ?? this.categoryId,
     shopName: shopName ?? this.shopName,
     businessAddress: businessAddress ?? this.businessAddress,
     locationLabel: locationLabel ?? this.locationLabel,
@@ -144,6 +148,7 @@ class ApiSignupRepository implements SignupRepository {
         'mobile': draft.normalizedMobile ?? draft.mobile.trim(),
         'email': draft.email.trim(),
         'password': password,
+          'categoryId': draft.categoryId,
         'shopName': draft.shopName.trim(),
         'address': draft.businessAddress.trim(),
         'latitude': draft.latitude,
