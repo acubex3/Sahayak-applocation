@@ -30,9 +30,11 @@ Never commit credentials, keystores, or `.env` files. Config comes from environm
 
 ## Hosting (Render)
 
-`render.yaml` is a Render Blueprint. It defines the backend services and four Postgres databases (one per service), plus the Flutter web and admin static sites. Only `sahayak-gateway` is public. The other services and databases use Render's private network.
+`render.yaml` is a Render Blueprint for the free tier (no card required). It defines six backend web services, one free Postgres database (`sahayak-db`), plus the Flutter web and admin static sites. Every backend service is public, and services call each other over their `https://<name>.onrender.com` URLs. Each service uses its own schema in the shared database (`currentSchema=auth`, `catalogue`, `notifications`, `booking`, `admin`).
+
+Free-tier limits: free web services sleep after 15 minutes idle, the free database expires after 30 days, and free instances have limited memory for six JVMs.
 
 1. In Render, choose New > Blueprint and connect this repo on the branch for the environment (`QA` or `prod`).
-2. Fill in the `sync: false` values in the dashboard: `DB_URL` per service (`jdbc:postgresql://<internal-host>:5432/<db>`), `JWT_SECRET` and `INTERNAL_TOKEN` (the same value for every service that uses them), `ADMIN_BOOTSTRAP_*`, `CORS_ALLOWED_ORIGINS`, `VITE_API_BASE_URL`, and `API_BASE_URL`.
-3. Each service's `DB_USERNAME` and `DB_PASSWORD` come from its database automatically.
+2. Fill in the `sync: false` values in the dashboard: `DB_URL` per service (`jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=<schema>`), `JWT_SECRET` and `INTERNAL_TOKEN` (the same value for every service that uses them), `ADMIN_BOOTSTRAP_*`, `CORS_ALLOWED_ORIGINS`.
+3. Each service's `DB_USERNAME` and `DB_PASSWORD` come from `sahayak-db` automatically. The frontend API URLs are set in `render.yaml` and assume the default service names. If Render adds a suffix to a name, update the URLs.
 4. Known gap for v1: partner photo uploads are stored on the local disk (`UPLOAD_DIR`). Render's container disks are ephemeral, so move uploads to object storage before relying on them.

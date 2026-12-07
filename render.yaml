@@ -1,100 +1,106 @@
-# Render Blueprint for Sahayak v1 (QA and prod use separate blueprints or environments).
-# Only the API gateway and the two static sites are public. Services and databases are private.
+# Render Blueprint for Sahayak v1, free-tier variant.
+# All backend services are public web services on the free plan, and share one free Postgres database.
+# Each service uses its own Postgres schema (set via currentSchema in DB_URL).
 # Values marked `sync: false` must be entered in the Render dashboard, never committed here.
-# Render's internal hostnames are http://<service-name>:<SERVER_PORT>.
+# Service URLs assume the default names (<name>.onrender.com). If Render adds a suffix, update them.
 
 services:
-  - type: pserv
+  - type: web
     name: sahayak-auth
     runtime: docker
-    plan: starter
+    plan: free
     dockerContext: ./backend
     dockerfilePath: ./backend/auth-service/Dockerfile
+    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
       - key: DB_URL
-        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_auth
+        sync: false # jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=auth
       - key: DB_USERNAME
-        fromDatabase: {name: sahayak-auth-db, property: user}
+        fromDatabase: {name: sahayak-db, property: user}
       - key: DB_PASSWORD
-        fromDatabase: {name: sahayak-auth-db, property: password}
+        fromDatabase: {name: sahayak-db, property: password}
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN
         sync: false
 
-  - type: pserv
+  - type: web
     name: sahayak-catalogue
     runtime: docker
-    plan: starter
+    plan: free
     dockerContext: ./backend
     dockerfilePath: ./backend/catalogue-service/Dockerfile
+    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
       - key: DB_URL
-        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_catalogue
+        sync: false # jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=catalogue
       - key: DB_USERNAME
-        fromDatabase: {name: sahayak-catalogue-db, property: user}
+        fromDatabase: {name: sahayak-db, property: user}
       - key: DB_PASSWORD
-        fromDatabase: {name: sahayak-catalogue-db, property: password}
+        fromDatabase: {name: sahayak-db, property: password}
 
-  - type: pserv
+  - type: web
     name: sahayak-notifications
     runtime: docker
-    plan: starter
+    plan: free
     dockerContext: ./backend
     dockerfilePath: ./backend/notifications-service/Dockerfile
+    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
       - key: DB_URL
-        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_notifications
+        sync: false # jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=notifications
       - key: DB_USERNAME
-        fromDatabase: {name: sahayak-notifications-db, property: user}
+        fromDatabase: {name: sahayak-db, property: user}
       - key: DB_PASSWORD
-        fromDatabase: {name: sahayak-notifications-db, property: password}
+        fromDatabase: {name: sahayak-db, property: password}
 
-  - type: pserv
+  - type: web
     name: sahayak-booking
     runtime: docker
-    plan: starter
+    plan: free
     dockerContext: ./backend
     dockerfilePath: ./backend/booking-service/Dockerfile
+    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
       - key: DB_URL
-        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_booking
+        sync: false # jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=booking
       - key: DB_USERNAME
-        fromDatabase: {name: sahayak-booking-db, property: user}
+        fromDatabase: {name: sahayak-db, property: user}
       - key: DB_PASSWORD
-        fromDatabase: {name: sahayak-booking-db, property: password}
+        fromDatabase: {name: sahayak-db, property: password}
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN
         sync: false
       - key: CATALOGUE_URL
-        value: http://sahayak-catalogue:10000
+        value: https://sahayak-catalogue.onrender.com
       - key: NOTIFICATIONS_URL
-        value: http://sahayak-notifications:10000
+        value: https://sahayak-notifications.onrender.com
 
-  - type: pserv
+  - type: web
     name: sahayak-admin
     runtime: docker
-    plan: starter
+    plan: free
     dockerContext: ./backend
     dockerfilePath: ./backend/admin-service/Dockerfile
+    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
       - key: DB_URL
-        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_auth?currentSchema=admin
+        sync: false # jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=admin
       - key: DB_USERNAME
-        fromDatabase: {name: sahayak-auth-db, property: user}
+        fromDatabase: {name: sahayak-db, property: user}
       - key: DB_PASSWORD
-        fromDatabase: {name: sahayak-auth-db, property: password}
+        fromDatabase: {name: sahayak-db, property: password}
       - key: JWT_SECRET
         sync: false
       - key: INTERNAL_TOKEN
@@ -104,14 +110,14 @@ services:
       - key: ADMIN_BOOTSTRAP_PASSWORD
         sync: false
       - key: AUTH_URL
-        value: http://sahayak-auth:10000
+        value: https://sahayak-auth.onrender.com
       - key: BOOKING_URL
-        value: http://sahayak-booking:10000
+        value: https://sahayak-booking.onrender.com
 
   - type: web
     name: sahayak-gateway
     runtime: docker
-    plan: starter
+    plan: free
     dockerContext: ./backend
     dockerfilePath: ./backend/api-gateway/Dockerfile
     healthCheckPath: /actuator/health
@@ -119,17 +125,17 @@ services:
       - key: SERVER_PORT
         value: "10000"
       - key: AUTH_URL
-        value: http://sahayak-auth:10000
+        value: https://sahayak-auth.onrender.com
       - key: CATALOGUE_URL
-        value: http://sahayak-catalogue:10000
+        value: https://sahayak-catalogue.onrender.com
       - key: BOOKING_URL
-        value: http://sahayak-booking:10000
+        value: https://sahayak-booking.onrender.com
       - key: NOTIFICATIONS_URL
-        value: http://sahayak-notifications:10000
+        value: https://sahayak-notifications.onrender.com
       - key: ADMIN_URL
-        value: http://sahayak-admin:10000
+        value: https://sahayak-admin.onrender.com
       - key: CORS_ALLOWED_ORIGINS
-        sync: false # https://<flutter-web-site>.onrender.com,https://<admin-site>.onrender.com
+        sync: false # https://<sahayak-web>.onrender.com,https://<sahayak-admin-web>.onrender.com
 
   - type: web
     name: sahayak-admin-web
@@ -139,7 +145,7 @@ services:
     staticPublishPath: ./dist
     envVars:
       - key: VITE_API_BASE_URL
-        sync: false # https://<sahayak-gateway>.onrender.com/api/v1/admin
+        value: https://sahayak-gateway.onrender.com/api/v1/admin
       - key: VITE_USE_MOCK_API
         value: "false"
       - key: VITE_USE_LIVE_ADMIN_API
@@ -158,26 +164,14 @@ services:
       export PATH="$PATH:/opt/flutter/bin" &&
       flutter config --no-analytics &&
       flutter pub get &&
-      flutter build web --release --dart-define=APP_ENV=prod --dart-define=API_BASE_URL=$API_BASE_URL
+      flutter build web --release --dart-define=APP_ENV=prod --dart-define=API_BASE_URL=https://sahayak-gateway.onrender.com/api/v1
     staticPublishPath: ./build/web
-    envVars:
-      - key: API_BASE_URL
-        sync: false # https://<sahayak-gateway>.onrender.com/api/v1
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
 
 databases:
-  - name: sahayak-auth-db
-    databaseName: sahayak_auth
-    plan: basic-256mb
-  - name: sahayak-booking-db
-    databaseName: sahayak_booking
-    plan: basic-256mb
-  - name: sahayak-catalogue-db
-    databaseName: sahayak_catalogue
-    plan: basic-256mb
-  - name: sahayak-notifications-db
-    databaseName: sahayak_notifications
-    plan: basic-256mb
+  - name: sahayak-db
+    databaseName: sahayak
+    plan: free
