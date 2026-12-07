@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../core/network/api_client.dart';
+import '../core/services/push_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_repository.dart';
@@ -51,23 +52,37 @@ class SessionNotifier extends Notifier<Session> {
   Session build() => const Session(role: UserRole.guest);
 
   void signInCustomer({required String id, required String name}) =>
-      state = Session(role: UserRole.customer, name: name, id: id);
+      _set(Session(role: UserRole.customer, name: name, id: id));
 
   void signInPartner({required String id, required String name}) =>
-      state = Session(role: UserRole.partner, name: name, id: id);
+      _set(Session(role: UserRole.partner, name: name, id: id));
 
-  void setSession(Session session) => state = session;
+  void setSession(Session session) => _set(session);
 
   void updateName(String name) {
     if (state.isGuest) return;
     state = Session(role: state.role, name: name, id: state.id);
   }
 
-  void signOut() => state = const Session(role: UserRole.guest);
+  void signOut() {
+    unawaited(ref.read(pushServiceProvider).unregisterDevice());
+    state = const Session(role: UserRole.guest);
+  }
+
+  void _set(Session session) {
+    state = session;
+    if (!session.isGuest) {
+      unawaited(ref.read(pushServiceProvider).registerDevice());
+    }
+  }
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(
   SessionNotifier.new,
+);
+
+final pushServiceProvider = Provider<PushService>(
+  (ref) => PushService(ref.watch(apiClientProvider)),
 );
 
 // ---------------------------------------------------------- Notifications

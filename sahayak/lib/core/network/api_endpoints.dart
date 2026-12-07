@@ -70,6 +70,7 @@ class ApiEndpoints {
   static const String notifications = '/notifications';
   static String notificationRead(String id) => '/notifications/$id/read';
   static const String notificationsReadAll = '/notifications/read-all';
+  static const String notificationDevices = '/notifications/devices';
   static const String supportFaqs = '/support/faqs';
   static const String supportTickets = '/support/tickets';
 }
