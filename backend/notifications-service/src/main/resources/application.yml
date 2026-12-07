@@ -28,3 +28,6 @@ sahayak:
   internal:
     # Shared secret for service-to-service calls (for example booking-service creating notifications).
     token: ${INTERNAL_TOKEN}
+  fcm:
+    # Path to the Firebase service account JSON. Leave empty to disable push delivery.
+    service-account-file: ${FCM_SERVICE_ACCOUNT_FILE:}

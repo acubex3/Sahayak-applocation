@@ -4,14 +4,19 @@ import com.sahayak.common.api.ApiResponse;
 import com.sahayak.notifications.security.AuthUser;
 import com.sahayak.notifications.domain.NotificationKind;
 import com.sahayak.notifications.service.NotificationService;
+import com.sahayak.notifications.service.PushService;
 import com.sahayak.notifications.web.dto.NotificationDtos.NotificationDto;
 import com.sahayak.notifications.web.dto.NotificationDtos.PageDto;
 import com.sahayak.notifications.web.dto.NotificationDtos.ReadAllDto;
+import com.sahayak.notifications.web.dto.NotificationDtos.RegisterDeviceRequest;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,9 +30,24 @@ public class NotificationController {
     private static final int MAX_LIMIT = 50;
 
     private final NotificationService service;
+    private final PushService pushService;
 
-    public NotificationController(NotificationService service) {
+    public NotificationController(NotificationService service, PushService pushService) {
         this.service = service;
+        this.pushService = pushService;
+    }
+
+    @PostMapping("/devices")
+    public ApiResponse<Void> registerDevice(@AuthenticationPrincipal AuthUser user,
+                                            @Valid @RequestBody RegisterDeviceRequest request) {
+        pushService.register(user.id(), request.token(), request.platform());
+        return ApiResponse.ok(null);
+    }
+
+    @DeleteMapping("/devices/{token}")
+    public ApiResponse<Void> unregisterDevice(@AuthenticationPrincipal AuthUser user, @PathVariable String token) {
+        pushService.unregister(user.id(), token);
+        return ApiResponse.ok(null);
     }
 
     @GetMapping

@@ -23,9 +23,11 @@ import java.util.UUID;
 public class NotificationService {
 
     private final NotificationRepository repository;
+    private final PushService pushService;
 
-    public NotificationService(NotificationRepository repository) {
+    public NotificationService(NotificationRepository repository, PushService pushService) {
         this.repository = repository;
+        this.pushService = pushService;
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +66,9 @@ public class NotificationService {
                 request.body(),
                 request.bookingId(),
                 Instant.now());
-        return toDto(repository.save(notification));
+        NotificationDto dto = toDto(repository.save(notification));
+        pushService.sendToUsers(List.of(request.userId()), request.title(), request.body());
+        return dto;
     }
 
     /** Fan-out: one row per recipient so per-user read state and listing work unchanged. */
@@ -74,7 +78,9 @@ public class NotificationService {
         List<Notification> rows = request.userIds().stream()
                 .map(userId -> new Notification(userId, request.kind(), request.title(), request.body(), null, now))
                 .toList();
-        return new BroadcastDto(repository.saveAll(rows).size());
+        int created = repository.saveAll(rows).size();
+        pushService.sendToUsers(request.userIds(), request.title(), request.body());
+        return new BroadcastDto(created);
     }
 
     private static NotificationDto toDto(Notification n) {

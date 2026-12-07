@@ -48,4 +48,9 @@ public final class NotificationDtos {
 
     public record BroadcastDto(int created) {
     }
+
+    public record RegisterDeviceRequest(
+            @NotBlank @Size(max = 512) String token,
+            @NotBlank @Size(max = 20) String platform) {
+    }
 }
