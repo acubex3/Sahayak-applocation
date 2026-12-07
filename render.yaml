@@ -10,7 +10,6 @@ services:
     plan: starter
     dockerContext: ./backend
     dockerfilePath: ./backend/auth-service/Dockerfile
-    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
@@ -31,7 +30,6 @@ services:
     plan: starter
     dockerContext: ./backend
     dockerfilePath: ./backend/catalogue-service/Dockerfile
-    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
@@ -48,7 +46,6 @@ services:
     plan: starter
     dockerContext: ./backend
     dockerfilePath: ./backend/notifications-service/Dockerfile
-    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
@@ -65,7 +62,6 @@ services:
     plan: starter
     dockerContext: ./backend
     dockerfilePath: ./backend/booking-service/Dockerfile
-    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
@@ -90,7 +86,6 @@ services:
     plan: starter
     dockerContext: ./backend
     dockerfilePath: ./backend/admin-service/Dockerfile
-    healthCheckPath: /actuator/health
     envVars:
       - key: SERVER_PORT
         value: "10000"
