@@ -408,6 +408,16 @@ final sahayakProfileProvider =
       SahayakProfileNotifier.new,
     );
 
+/// Returns PENDING_ACCEPTANCE, ACTIVE, or NONE for the signed-in partner's listing.
+final partnerListingStatusProvider = FutureProvider.autoDispose<String>((
+  ref,
+) async {
+  ref.watch(sessionProvider.select((s) => s.isGuest));
+  final res = await ref.read(apiClientProvider).get(ApiEndpoints.myListing);
+  final data = res['data'] as Map<String, dynamic>?;
+  return data?['status'] as String? ?? 'NONE';
+});
+
 // ------------------------------ Working Hours, Holidays & Slots (Req 7, IST)
 
 class WorkingHoursNotifier extends Notifier<List<WorkingHoursDay>> {

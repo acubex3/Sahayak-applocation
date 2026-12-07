@@ -3,11 +3,14 @@ package com.sahayak.catalogue.web;
 import com.sahayak.catalogue.domain.Availability;
 import com.sahayak.catalogue.service.CatalogueService;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.CategoryDto;
+import com.sahayak.catalogue.web.dto.CatalogueDtos.ListingStatusDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakDetailDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakSummaryDto;
 import com.sahayak.common.api.ApiResponse;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,5 +48,16 @@ public class CatalogueController {
     @GetMapping("/search/suggestions")
     public ApiResponse<List<String>> suggestions(@RequestParam(required = false) String q) {
         return ApiResponse.ok(catalogueService.suggestions(q));
+    }
+
+    @GetMapping("/sahayaks/me/listing")
+    public ApiResponse<ListingStatusDto> myListing(Authentication authentication) {
+        return ApiResponse.ok(catalogueService.listingStatus(authentication.getName()));
+    }
+
+    @PostMapping("/sahayaks/me/accept")
+    public ApiResponse<ListingStatusDto> acceptListing(Authentication authentication) {
+        return ApiResponse.ok(catalogueService.acceptListing(authentication.getName()),
+                "Listing is now live");
     }
 }

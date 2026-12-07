@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
@@ -14,6 +15,50 @@ import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
 import 'partner_widgets.dart';
+
+class PartnerListingBanner extends ConsumerWidget {
+  const PartnerListingBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(partnerListingStatusProvider).valueOrNull;
+    if (status != 'PENDING_ACCEPTANCE') return const SizedBox.shrink();
+
+    return SoftCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Your profile is approved. Accept to go live and receive customer bookings.',
+              style: TextStyle(fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ref
+                    .read(apiClientProvider)
+                    .post(ApiEndpoints.acceptMyListing);
+                ref.invalidate(partnerListingStatusProvider);
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('You are live for customers')),
+                );
+              } catch (_) {
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Could not go live. Try again.')),
+                );
+              }
+            },
+            child: const Text('Accept & go live'),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class PartnerHomeScreen extends ConsumerWidget {
   const PartnerHomeScreen({super.key});
@@ -62,6 +107,8 @@ class PartnerHomeScreen extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        const PartnerListingBanner(),
         const SizedBox(height: 14),
         SoftCard(
           gradient: AppColors.bannerGradient,

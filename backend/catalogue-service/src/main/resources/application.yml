@@ -25,3 +25,6 @@ sahayak:
   jwt:
     # Must equal the auth-service secret so access tokens issued there are accepted here.
     secret: ${JWT_SECRET}
+  internal:
+    # Must match admin-service's INTERNAL_TOKEN. Guards /internal/v1/listings.
+    token: ${INTERNAL_TOKEN:}

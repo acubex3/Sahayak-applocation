@@ -36,7 +36,7 @@ public class SecurityConfig {
                                 "/api/v1/sahayaks",
                                 "/api/v1/sahayaks/*",
                                 "/api/v1/search/suggestions").permitAll()
-                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator/health", "/internal/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) ->
                         writeUnauthorized(response, objectMapper)))

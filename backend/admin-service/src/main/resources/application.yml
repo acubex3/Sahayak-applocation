@@ -34,6 +34,8 @@ sahayak:
     token: ${INTERNAL_TOKEN}
   auth:
     base-url: ${AUTH_URL:http://localhost:8081}
+  catalogue:
+    base-url: ${CATALOGUE_URL:http://localhost:8082}
   booking:
     base-url: ${BOOKING_URL:http://localhost:8083}
   notifications:

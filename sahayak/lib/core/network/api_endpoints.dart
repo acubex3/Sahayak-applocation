@@ -24,6 +24,8 @@ class ApiEndpoints {
   static String sahayakDetails(String id) => '/sahayaks/$id';
   static String sahayakSlots(String id, String dateIso) =>
       '/sahayaks/$id/slots?date=$dateIso';
+  static const String myListing = '/sahayaks/me/listing';
+  static const String acceptMyListing = '/sahayaks/me/accept';
 
   // Favourites
   static const String favourites = '/favourites';

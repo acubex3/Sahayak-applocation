@@ -115,10 +115,13 @@ class _ProfessionalStepScreenState
     if (!mounted) return;
     setState(() => _locating = false);
     if (pos != null) {
+      final addr = await MediaService.addressFromPosition(pos);
+      if (!mounted) return;
       setState(() {
         _lat = pos.latitude;
         _lng = pos.longitude;
         _location.text =
+            addr ??
             'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
       });
     }

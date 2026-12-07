@@ -60,7 +60,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     if (!mounted) return;
     setState(() => _locating = false);
     if (pos != null) {
+      final addr = await MediaService.addressFromPosition(pos);
+      if (!mounted) return;
       _address.text =
+          addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     }
   }

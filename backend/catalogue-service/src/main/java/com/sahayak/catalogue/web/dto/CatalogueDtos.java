@@ -15,6 +15,12 @@ public final class CatalogueDtos {
     private CatalogueDtos() {
     }
 
+    public record PartnerListingRequest(String id, String name, String categoryId, Double latitude, Double longitude) {
+    }
+
+    public record ListingStatusDto(String status) {
+    }
+
     public record CategoryDto(String id, String name) {
         public static CategoryDto from(Category category) {
             return new CategoryDto(category.getId(), category.getName());

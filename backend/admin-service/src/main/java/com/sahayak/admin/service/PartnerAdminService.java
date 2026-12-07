@@ -2,6 +2,7 @@ package com.sahayak.admin.service;
 
 import com.sahayak.admin.client.AuthPartnerClient;
 import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
+import com.sahayak.admin.client.CatalogueListingClient;
 import com.sahayak.admin.client.InternalCountClients;
 import com.sahayak.admin.domain.AdminActivity;
 import com.sahayak.admin.repository.AdminActivityRepository;
@@ -46,6 +47,7 @@ public class PartnerAdminService {
     }
 
     private final AuthPartnerClient partners;
+    private final CatalogueListingClient listings;
     private final AdminActivityRepository activity;
     private final InternalCountClients counts;
 
@@ -75,6 +77,11 @@ public class PartnerAdminService {
 
     @Transactional
     public PartnerDto approve(AdminPrincipal admin, UUID partnerId) {
+        // Publish first: a failure here leaves the partner PENDING so the admin can retry.
+        partners.list("PENDING").stream()
+                .filter(p -> partnerId.equals(p.id()))
+                .findFirst()
+                .ifPresent(listings::publish);
         PartnerDto partner = partners.approve(partnerId);
         record(admin, ACTION_APPROVED, partnerId, partner.name() + " (" + partner.email() + ")");
         return partner;

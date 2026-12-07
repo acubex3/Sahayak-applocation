@@ -24,4 +24,7 @@ public class Category {
 
     @Column(name = "is_active")
     private boolean active;
+
+    @Column(name = "default_visit_fee")
+    private int defaultVisitFee;
 }

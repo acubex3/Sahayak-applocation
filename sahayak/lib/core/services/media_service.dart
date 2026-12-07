@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -309,6 +310,34 @@ class MediaService {
       if (context.mounted) {
         showToast(context, 'Could not read that file. Please try another.');
       }
+      return null;
+    }
+  }
+
+  /// Turns GPS coordinates into a readable street address.
+  /// Returns null when the platform geocoder has no result or is unavailable.
+  static Future<String?> addressFromPosition(Position pos) async {
+    try {
+      final marks = await Geocoding().placemarkFromCoordinates(
+        pos.latitude,
+        pos.longitude,
+      );
+      if (marks.isEmpty) return null;
+      final p = marks.first;
+      final parts = [
+        p.street,
+        p.subLocality,
+        p.locality,
+        p.administrativeArea,
+        p.postalCode,
+      ]
+          .whereType<String>()
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList();
+      return parts.isEmpty ? null : parts.join(', ');
+    } catch (_) {
       return null;
     }
   }

@@ -90,4 +90,38 @@ public class Sahayak {
     @OneToMany(mappedBy = "sahayak", fetch = FetchType.LAZY)
     @OrderBy("createdAt DESC")
     private List<SahayakReview> reviews = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "listing_status")
+    private ListingStatus listingStatus;
+
+    public Sahayak(String id, String name, String categoryId, int visitFee, Double lat, Double lng) {
+        this.id = id;
+        this.listingStatus = ListingStatus.PENDING_ACCEPTANCE;
+        this.availability = Availability.available;
+        this.verified = true;
+        this.title = "Home service professional";
+        this.shortTitle = "Professional";
+        this.about = "";
+        this.rating = BigDecimal.ZERO;
+        this.distanceKm = BigDecimal.ZERO;
+        this.etaMinutes = 30;
+        applyPartnerDetails(name, categoryId, visitFee, lat, lng);
+    }
+
+    public void applyPartnerDetails(String name, String categoryId, int visitFee, Double lat, Double lng) {
+        this.name = name;
+        this.categoryId = categoryId;
+        this.visitFee = visitFee;
+        this.lat = lat;
+        this.lng = lng;
+    }
+
+    public void accept() {
+        this.listingStatus = ListingStatus.ACTIVE;
+    }
+
+    public boolean isListed() {
+        return listingStatus == ListingStatus.ACTIVE;
+    }
 }

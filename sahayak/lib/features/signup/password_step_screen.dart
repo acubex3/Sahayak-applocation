@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
@@ -54,11 +55,13 @@ class _PasswordStepScreenState extends ConsumerState<PasswordStepScreen> {
       _confirm.clear();
       ref.read(partnerSignupProvider.notifier).reset();
       context.go('/partner-signup/done', extra: result);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'We could not complete your registration. Check your connection and try again.';
+        _error = e is AppException
+            ? e.message
+            : 'We could not complete your registration. Please try again.';
       });
     }
   }

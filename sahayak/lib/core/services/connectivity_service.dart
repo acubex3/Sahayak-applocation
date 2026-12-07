@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
+import '../../app/config/app_config.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../theme/app_colors.dart';
@@ -65,20 +66,18 @@ class ConnectivityNotifier extends Notifier<bool> {
     return results.any((r) => r != ConnectivityResult.none);
   }
 
-  /// Checks both network interface AND actual internet reachability.
+  /// Checks both network interface AND reachability of our own API.
+  /// Any HTTP response (even 4xx/5xx) proves the device can reach the server.
   Future<bool> _hasActualInternet() async {
     try {
       final results = await Connectivity().checkConnectivity();
       if (!_hasNetworkInterface(results)) return false;
       // dart:io lookups are unsupported on web; rely on the browser's online status there.
       if (kIsWeb) return true;
-      final lookup = await InternetAddress.lookup('dns.google')
-          .timeout(const Duration(seconds: 3));
-      return lookup.isNotEmpty && lookup.first.rawAddress.isNotEmpty;
-    } on SocketException {
-      return false;
-    } on TimeoutException {
-      return false;
+      await http
+          .head(Uri.parse(AppConfig.apiBaseUrl))
+          .timeout(const Duration(seconds: 5));
+      return true;
     } catch (_) {
       return false;
     }

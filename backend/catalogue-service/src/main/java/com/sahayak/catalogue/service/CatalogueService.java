@@ -1,10 +1,14 @@
 package com.sahayak.catalogue.service;
 
 import com.sahayak.catalogue.domain.Availability;
+import com.sahayak.catalogue.domain.Category;
+import com.sahayak.catalogue.domain.ListingStatus;
 import com.sahayak.catalogue.domain.Sahayak;
 import com.sahayak.catalogue.repository.CategoryRepository;
 import com.sahayak.catalogue.repository.SahayakRepository;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.CategoryDto;
+import com.sahayak.catalogue.web.dto.CatalogueDtos.ListingStatusDto;
+import com.sahayak.catalogue.web.dto.CatalogueDtos.PartnerListingRequest;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakDetailDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakSummaryDto;
 import com.sahayak.common.error.ApiException;
@@ -52,8 +56,48 @@ public class CatalogueService {
     @Transactional(readOnly = true)
     public SahayakDetailDto sahayakDetails(String id) {
         Sahayak sahayak = sahayakRepository.findById(id)
+                .filter(Sahayak::isListed)
                 .orElseThrow(() -> ApiException.notFound("Sahayak not found"));
         return SahayakDetailDto.from(sahayak);
+    }
+
+    /** Called by admin-service on approval. Creates or refreshes a listing that stays hidden until accepted. */
+    @Transactional
+    public ListingStatusDto publishPartnerListing(PartnerListingRequest request) {
+        if (request.id() == null || request.id().isBlank()) {
+            throw ApiException.badRequest("Partner id is required");
+        }
+        if (request.name() == null || request.name().isBlank()) {
+            throw ApiException.badRequest("Partner name is required");
+        }
+        Category category = categoryRepository.findById(request.categoryId())
+                .filter(Category::isActive)
+                .orElseThrow(() -> ApiException.badRequest("Unknown category"));
+        Sahayak sahayak = sahayakRepository.findById(request.id()).orElse(null);
+        if (sahayak == null) {
+            sahayak = new Sahayak(request.id(), request.name().trim(), category.getId(),
+                    category.getDefaultVisitFee(), request.latitude(), request.longitude());
+            sahayakRepository.save(sahayak);
+        } else {
+            sahayak.applyPartnerDetails(request.name().trim(), category.getId(),
+                    category.getDefaultVisitFee(), request.latitude(), request.longitude());
+        }
+        return new ListingStatusDto(sahayak.getListingStatus().name());
+    }
+
+    @Transactional(readOnly = true)
+    public ListingStatusDto listingStatus(String sahayakId) {
+        return sahayakRepository.findById(sahayakId)
+                .map(s -> new ListingStatusDto(s.getListingStatus().name()))
+                .orElse(new ListingStatusDto("NONE"));
+    }
+
+    @Transactional
+    public ListingStatusDto acceptListing(String sahayakId) {
+        Sahayak sahayak = sahayakRepository.findById(sahayakId)
+                .orElseThrow(() -> ApiException.notFound("Listing not found"));
+        sahayak.accept();
+        return new ListingStatusDto(sahayak.getListingStatus().name());
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +121,7 @@ public class CatalogueService {
         String needle = normalise(query);
         return (root, criteria, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(listedPredicate(root, cb));
             if (categoryId != null && !categoryId.isBlank()) {
                 predicates.add(cb.equal(root.get("categoryId"), categoryId));
             }
@@ -91,7 +136,11 @@ public class CatalogueService {
     }
 
     private static Specification<Sahayak> matchesText(String needle) {
-        return (root, criteria, cb) -> textPredicate(root, cb, needle);
+        return (root, criteria, cb) -> cb.and(listedPredicate(root, cb), textPredicate(root, cb, needle));
+    }
+
+    private static Predicate listedPredicate(Root<Sahayak> root, CriteriaBuilder cb) {
+        return cb.equal(root.get("listingStatus"), ListingStatus.ACTIVE);
     }
 
     private static Predicate textPredicate(Root<Sahayak> root, CriteriaBuilder cb, String needle) {
