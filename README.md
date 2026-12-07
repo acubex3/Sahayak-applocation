@@ -27,3 +27,12 @@ Never commit credentials, keystores, or `.env` files. Config comes from environm
 - Backend: `mvn -f backend/<service>/pom.xml spring-boot:run` (needs `DB_PASSWORD`, `JWT_SECRET`, `INTERNAL_TOKEN`)
 - Admin portal: `cd admin-web && npm install && npm run dev`
 - Flutter app: `cd sahayak && flutter pub get && flutter run`
+
+## Hosting (Render)
+
+`render.yaml` is a Render Blueprint. It defines the backend services and four Postgres databases (one per service), plus the Flutter web and admin static sites. Only `sahayak-gateway` is public. The other services and databases use Render's private network.
+
+1. In Render, choose New > Blueprint and connect this repo on the branch for the environment (`QA` or `prod`).
+2. Fill in the `sync: false` values in the dashboard: `DB_URL` per service (`jdbc:postgresql://<internal-host>:5432/<db>`), `JWT_SECRET` and `INTERNAL_TOKEN` (the same value for every service that uses them), `ADMIN_BOOTSTRAP_*`, `CORS_ALLOWED_ORIGINS`, `VITE_API_BASE_URL`, and `API_BASE_URL`.
+3. Each service's `DB_USERNAME` and `DB_PASSWORD` come from its database automatically.
+4. Known gap for v1: partner photo uploads are stored on the local disk (`UPLOAD_DIR`). Render's container disks are ephemeral, so move uploads to object storage before relying on them.

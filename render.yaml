@@ -1,0 +1,188 @@
+# Render Blueprint for Sahayak v1 (QA and prod use separate blueprints or environments).
+# Only the API gateway and the two static sites are public. Services and databases are private.
+# Values marked `sync: false` must be entered in the Render dashboard, never committed here.
+# Render's internal hostnames are http://<service-name>:<SERVER_PORT>.
+
+services:
+  - type: pserv
+    name: sahayak-auth
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/auth-service/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_auth
+      - key: DB_USERNAME
+        fromDatabase: {name: sahayak-auth-db, property: user}
+      - key: DB_PASSWORD
+        fromDatabase: {name: sahayak-auth-db, property: password}
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+
+  - type: pserv
+    name: sahayak-catalogue
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/catalogue-service/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_catalogue
+      - key: DB_USERNAME
+        fromDatabase: {name: sahayak-catalogue-db, property: user}
+      - key: DB_PASSWORD
+        fromDatabase: {name: sahayak-catalogue-db, property: password}
+
+  - type: pserv
+    name: sahayak-notifications
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/notifications-service/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_notifications
+      - key: DB_USERNAME
+        fromDatabase: {name: sahayak-notifications-db, property: user}
+      - key: DB_PASSWORD
+        fromDatabase: {name: sahayak-notifications-db, property: password}
+
+  - type: pserv
+    name: sahayak-booking
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/booking-service/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_booking
+      - key: DB_USERNAME
+        fromDatabase: {name: sahayak-booking-db, property: user}
+      - key: DB_PASSWORD
+        fromDatabase: {name: sahayak-booking-db, property: password}
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: CATALOGUE_URL
+        value: http://sahayak-catalogue:10000
+      - key: NOTIFICATIONS_URL
+        value: http://sahayak-notifications:10000
+
+  - type: pserv
+    name: sahayak-admin
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/admin-service/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<internal-host>:5432/sahayak_auth?currentSchema=admin
+      - key: DB_USERNAME
+        fromDatabase: {name: sahayak-auth-db, property: user}
+      - key: DB_PASSWORD
+        fromDatabase: {name: sahayak-auth-db, property: password}
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_TOKEN
+        sync: false
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: AUTH_URL
+        value: http://sahayak-auth:10000
+      - key: BOOKING_URL
+        value: http://sahayak-booking:10000
+
+  - type: web
+    name: sahayak-gateway
+    runtime: docker
+    plan: starter
+    dockerContext: ./backend
+    dockerfilePath: ./backend/api-gateway/Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SERVER_PORT
+        value: "10000"
+      - key: AUTH_URL
+        value: http://sahayak-auth:10000
+      - key: CATALOGUE_URL
+        value: http://sahayak-catalogue:10000
+      - key: BOOKING_URL
+        value: http://sahayak-booking:10000
+      - key: NOTIFICATIONS_URL
+        value: http://sahayak-notifications:10000
+      - key: ADMIN_URL
+        value: http://sahayak-admin:10000
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # https://<flutter-web-site>.onrender.com,https://<admin-site>.onrender.com
+
+  - type: web
+    name: sahayak-admin-web
+    runtime: static
+    rootDir: admin-web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false # https://<sahayak-gateway>.onrender.com/api/v1/admin
+      - key: VITE_USE_MOCK_API
+        value: "false"
+      - key: VITE_USE_LIVE_ADMIN_API
+        value: "true"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: sahayak-web
+    runtime: static
+    rootDir: sahayak
+    buildCommand: >-
+      git clone https://github.com/flutter/flutter.git -b stable --depth 1 /opt/flutter &&
+      export PATH="$PATH:/opt/flutter/bin" &&
+      flutter config --no-analytics &&
+      flutter pub get &&
+      flutter build web --release --dart-define=APP_ENV=prod --dart-define=API_BASE_URL=$API_BASE_URL
+    staticPublishPath: ./build/web
+    envVars:
+      - key: API_BASE_URL
+        sync: false # https://<sahayak-gateway>.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: sahayak-auth-db
+    databaseName: sahayak_auth
+    plan: basic-256mb
+  - name: sahayak-booking-db
+    databaseName: sahayak_booking
+    plan: basic-256mb
+  - name: sahayak-catalogue-db
+    databaseName: sahayak_catalogue
+    plan: basic-256mb
+  - name: sahayak-notifications-db
+    databaseName: sahayak_notifications
+    plan: basic-256mb
