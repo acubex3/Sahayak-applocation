@@ -563,6 +563,8 @@ class UserProfileData {
     required this.email,
     required this.address,
     required this.locationLabel,
+    this.latitude,
+    this.longitude,
     this.photoPath,
     this.mobileVerified = true,
   });
@@ -573,6 +575,8 @@ class UserProfileData {
   final String email;
   final String address;
   final String locationLabel;
+  final double? latitude;
+  final double? longitude;
   final String? photoPath;
   final bool mobileVerified;
 
@@ -582,6 +586,8 @@ class UserProfileData {
     String? email,
     String? address,
     String? locationLabel,
+    double? latitude,
+    double? longitude,
     String? photoPath,
     bool clearPhoto = false,
     bool? mobileVerified,
@@ -592,6 +598,8 @@ class UserProfileData {
     email: email ?? this.email,
     address: address ?? this.address,
     locationLabel: locationLabel ?? this.locationLabel,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
     photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
     mobileVerified: mobileVerified ?? this.mobileVerified,
   );
@@ -610,6 +618,8 @@ class SahayakProfileData {
     required this.categoryIds,
     required this.upiId,
     required this.serviceRadiusKm,
+    this.latitude,
+    this.longitude,
     this.photoPath,
     this.mobileVerified = true,
   });
@@ -625,6 +635,8 @@ class SahayakProfileData {
   final List<String> categoryIds;
   final String upiId;
   final double serviceRadiusKm;
+  final double? latitude;
+  final double? longitude;
   final String? photoPath;
   final bool mobileVerified;
 
@@ -639,6 +651,8 @@ class SahayakProfileData {
     List<String>? categoryIds,
     String? upiId,
     double? serviceRadiusKm,
+    double? latitude,
+    double? longitude,
     String? photoPath,
     bool clearPhoto = false,
     bool? mobileVerified,
@@ -654,6 +668,8 @@ class SahayakProfileData {
     categoryIds: categoryIds ?? this.categoryIds,
     upiId: upiId ?? this.upiId,
     serviceRadiusKm: serviceRadiusKm ?? this.serviceRadiusKm,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
     photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
     mobileVerified: mobileVerified ?? this.mobileVerified,
   );

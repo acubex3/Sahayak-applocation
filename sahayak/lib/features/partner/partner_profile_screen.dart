@@ -17,9 +17,21 @@ class PartnerProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(sahayakProfileProvider);
+    final profileAsync = ref.watch(sahayakProfileProvider);
+    final profile = profileAsync.valueOrNull;
     final sub = ref.watch(activeSubscriptionProvider);
     final versionAsync = ref.watch(appVersionProvider);
+
+    if (profile == null) {
+      return Center(
+        child: profileAsync.hasError
+            ? TextButton(
+                onPressed: () => ref.invalidate(sahayakProfileProvider),
+                child: const Text('Could not load your profile. Retry'),
+              )
+            : const CircularProgressIndicator(),
+      );
+    }
 
     return ScrollPage(
       children: [
@@ -30,11 +42,7 @@ class PartnerProfileScreen extends ConsumerWidget {
           verifiedBadge: true,
           photoPath: profile.photoPath,
           onEdit: () => context.push('/p/edit-profile'),
-          stats: [
-            const ProfileStat('4.9 ★', 'Rating'),
-            const ProfileStat('148', 'Jobs Done'),
-            ProfileStat('${profile.serviceRadiusKm.round()} km', 'Radius'),
-          ],
+          stats: const [],
         ),
         const SectionHeader('Active Subscription'),
         SoftCard(
@@ -88,7 +96,7 @@ class PartnerProfileScreen extends ConsumerWidget {
             MenuRow(
               icon: Icons.edit_outlined,
               title: 'Edit Partner Profile',
-              subtitle: 'Shop name, categories, UPI & photo',
+              subtitle: 'Shop name, contact details & photo',
               onTap: () => context.push('/p/edit-profile'),
             ),
             MenuRow(
@@ -100,7 +108,7 @@ class PartnerProfileScreen extends ConsumerWidget {
             MenuRow(
               icon: Icons.receipt_long_outlined,
               title: 'Payment & Commission History',
-              subtitle: 'UPI: ${profile.upiId} · View transactions',
+              subtitle: 'View transactions',
               onTap: () => context.push('/payments'),
             ),
             MenuRow(
@@ -143,7 +151,9 @@ class PartnerProfileScreen extends ConsumerWidget {
           icon: Icons.swap_horiz,
           height: 46,
           onPressed: () {
-            ref.read(sessionProvider.notifier).signInCustomer();
+            ref
+                .read(sessionProvider.notifier)
+                .signInCustomer(id: profile.id, name: profile.fullName);
             context.go('/home');
           },
         ),

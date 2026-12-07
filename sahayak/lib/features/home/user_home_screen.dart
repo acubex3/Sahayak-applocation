@@ -8,8 +8,8 @@ import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
-import '../../data/mock_data.dart';
 import '../../data/models.dart';
+import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 
 class UserHomeScreen extends ConsumerWidget {
@@ -19,6 +19,9 @@ class UserHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final nearby = ref.watch(sahayaksProvider(null));
+    final popular = (ref.watch(categoriesProvider).valueOrNull ?? const <ServiceCategory>[])
+        .take(4)
+        .toList();
     final firstName = session.name.split(' ').first;
 
     return ScrollPage(
@@ -52,20 +55,21 @@ class UserHomeScreen extends ConsumerWidget {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => showComingSoon(context, 'Location picker'),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.location_on,
                         size: 13,
                         color: AppColors.success,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
-                        'Indiranagar',
-                        style: TextStyle(
+                        ref.watch(userProfileProvider).valueOrNull?.locationLabel ??
+                            'Set location',
+                        style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -93,15 +97,21 @@ class UserHomeScreen extends ConsumerWidget {
         ),
         Row(
           children: [
-            for (final id in MockData.popularCategoryIds) ...[
-              Expanded(
-                child: _PopularTile(
-                  category: MockData.categories.firstWhere((c) => c.id == id),
-                  onTap: () => context.go('/search/category/$id'),
+            if (popular.isEmpty)
+              const Expanded(
+                child: SizedBox(
+                  height: 64,
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                 ),
               ),
-              if (id != MockData.popularCategoryIds.last)
-                const SizedBox(width: 8),
+            for (var i = 0; i < popular.length; i++) ...[
+              Expanded(
+                child: _PopularTile(
+                  category: popular[i],
+                  onTap: () => context.go('/search/category/${popular[i].id}'),
+                ),
+              ),
+              if (i != popular.length - 1) const SizedBox(width: 8),
             ],
           ],
         ),

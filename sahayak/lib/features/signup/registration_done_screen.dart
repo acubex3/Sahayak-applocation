@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common.dart';
+import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../../data/signup.dart';
 
@@ -65,9 +67,17 @@ class RegistrationDoneScreen extends ConsumerWidget {
                   AppButton(
                     label: 'Go to dashboard',
                     height: 46,
-                    onPressed: () {
-                      ref.read(sessionProvider.notifier).signInPartner();
-                      context.go('/p/home');
+                    onPressed: () async {
+                      try {
+                        final p = await ref.read(sahayakProfileProvider.future);
+                        if (!context.mounted) return;
+                        ref
+                            .read(sessionProvider.notifier)
+                            .signInPartner(id: p.id, name: p.fullName);
+                        context.go('/p/home');
+                      } on AppException catch (e) {
+                        if (context.mounted) showToast(context, e.message);
+                      }
                     },
                   )
                 else

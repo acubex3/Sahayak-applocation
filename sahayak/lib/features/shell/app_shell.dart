@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/services/connectivity_service.dart';
@@ -51,10 +50,11 @@ class _AppShellState extends State<AppShell> {
       _setNavVisible(true);
       return false;
     }
-    if (notification is UserScrollNotification) {
-      if (notification.direction == ScrollDirection.reverse) {
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (delta > 0.5) {
         _setNavVisible(false);
-      } else if (notification.direction == ScrollDirection.forward) {
+      } else if (delta < -0.5) {
         _setNavVisible(true);
       }
     }

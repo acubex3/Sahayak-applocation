@@ -4,6 +4,8 @@ import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import com.sahayak.notifications.config.NotificationsProperties;
 import com.sahayak.notifications.service.NotificationService;
+import com.sahayak.notifications.web.dto.NotificationDtos.BroadcastDto;
+import com.sahayak.notifications.web.dto.NotificationDtos.BroadcastRequest;
 import com.sahayak.notifications.web.dto.NotificationDtos.CreateNotificationRequest;
 import com.sahayak.notifications.web.dto.NotificationDtos.NotificationDto;
 import jakarta.validation.Valid;
@@ -43,6 +45,14 @@ public class InternalNotificationController {
                                                @Valid @RequestBody CreateNotificationRequest request) {
         requireInternalToken(token);
         return ApiResponse.ok(service.create(request));
+    }
+
+    @PostMapping("/broadcast")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<BroadcastDto> broadcast(@RequestHeader(value = HEADER, required = false) String token,
+                                               @Valid @RequestBody BroadcastRequest request) {
+        requireInternalToken(token);
+        return ApiResponse.ok(service.broadcast(request));
     }
 
     private void requireInternalToken(String provided) {

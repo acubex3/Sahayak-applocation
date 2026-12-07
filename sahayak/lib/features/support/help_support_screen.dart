@@ -12,7 +12,7 @@ import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
-import '../../data/mock_data.dart';
+import '../../data/faq_content.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 
@@ -90,8 +90,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
     final role = ref.watch(sessionProvider).role;
     final tickets = ref.watch(supportTicketsProvider);
     final faqs = role == UserRole.partner
-        ? MockData.partnerFaqs
-        : MockData.customerFaqs;
+        ? FaqContent.partnerFaqs
+        : FaqContent.customerFaqs;
 
     return Scaffold(
       body: ScrollPage(

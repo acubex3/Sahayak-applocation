@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/network/api_endpoints.dart';
 import '../core/services/app_prefs.dart';
-import 'mock_data.dart';
 import 'models.dart';
 import 'providers.dart';
 
@@ -83,19 +82,7 @@ final subscriptionPlansProvider =
 
 class ActiveSubscriptionNotifier extends Notifier<SahayakSubscription?> {
   @override
-  SahayakSubscription? build() {
-    final plans = ref.read(subscriptionPlansProvider);
-    final now = DateTime.now();
-    return SahayakSubscription(
-      id: 'sub_init_1',
-      plan: plans.first,
-      status: SubscriptionStatus.active,
-      startsAt: now.subtract(const Duration(days: 12)),
-      expiresAt: now.add(const Duration(days: 18)),
-      autoRenew: true,
-      lastTransactionId: 'pay_seed_199',
-    );
-  }
+  SahayakSubscription? build() => null;
 
   /// Called ONLY after backend signature verification succeeds.
   /// Never activate solely from a client-side payment callback.
@@ -143,34 +130,7 @@ class PaymentHistoryNotifier extends Notifier<List<PaymentRecord>> {
   final Set<String> _processedPaymentIds = {};
 
   @override
-  List<PaymentRecord> build() {
-    final now = DateTime.now();
-    return [
-      PaymentRecord(
-        id: 'tx_1',
-        orderId: 'order_seed_001',
-        paymentId: 'pay_seed_001',
-        purpose: PaymentPurpose.booking,
-        title: 'Switchboard Repair · Ramesh Kumar',
-        amountInr: 450,
-        status: PaymentStatus.paid,
-        createdAt: now.subtract(const Duration(days: 2)),
-        referenceLabel: 'SHY-2026-0004',
-        commission: CommissionBreakdown.fromBookingAmount(450, rate: 0.10),
-      ),
-      PaymentRecord(
-        id: 'tx_2',
-        orderId: 'order_seed_002',
-        paymentId: 'pay_seed_199',
-        purpose: PaymentPurpose.subscription,
-        title: 'Starter Plan (1 Month)',
-        amountInr: 199,
-        status: PaymentStatus.paid,
-        createdAt: now.subtract(const Duration(days: 12)),
-        referenceLabel: 'STARTER_199',
-      ),
-    ];
-  }
+  List<PaymentRecord> build() => const [];
 
   /// Simulates backend `POST /payments/orders` with idempotency protection.
   String createBackendOrder({
@@ -261,76 +221,190 @@ final paymentHistoryProvider =
 
 // ------------------------------------------------- Favourite Sahayaks (Req 4)
 
-class FavouritesNotifier extends Notifier<Set<String>> {
+class FavouritesNotifier extends AsyncNotifier<Set<String>> {
   @override
-  Set<String> build() => {'ramesh', 'sunita'};
-
-  void toggle(String sahayakId) {
-    if (state.contains(sahayakId)) {
-      state = {...state}..remove(sahayakId);
-    } else {
-      state = {...state, sahayakId};
-    }
+  Future<Set<String>> build() async {
+    if (ref.read(sessionProvider).isGuest) return const {};
+    final res = await ref.read(apiClientProvider).get(ApiEndpoints.favourites);
+    return {
+      for (final f in res['data'] as List)
+        (f as Map<String, dynamic>)['id'] as String,
+    };
   }
 
-  void remove(String sahayakId) {
-    state = {...state}..remove(sahayakId);
+  /// Optimistically toggles a favourite and reverts if the backend call fails.
+  Future<void> toggle(String sahayakId) async {
+    final current = state.valueOrNull ?? const <String>{};
+    final client = ref.read(apiClientProvider);
+    final wasFavourite = current.contains(sahayakId);
+    state = AsyncData(
+      wasFavourite ? ({...current}..remove(sahayakId)) : {...current, sahayakId},
+    );
+    try {
+      if (wasFavourite) {
+        await client.delete(ApiEndpoints.favouriteById(sahayakId));
+      } else {
+        await client.put(ApiEndpoints.favouriteById(sahayakId));
+      }
+    } catch (_) {
+      state = AsyncData(current);
+    }
   }
 }
 
-final favouritesProvider = NotifierProvider<FavouritesNotifier, Set<String>>(
-  FavouritesNotifier.new,
-);
+final favouritesProvider =
+    AsyncNotifierProvider<FavouritesNotifier, Set<String>>(
+      FavouritesNotifier.new,
+    );
 
 // ------------------------------------------- User & Sahayak Profiles (Req 6)
 
-class UserProfileNotifier extends Notifier<UserProfileData> {
-  @override
-  UserProfileData build() => const UserProfileData(
-    id: MockData.customerId,
-    fullName: MockData.customerName,
-    mobile: MockData.customerPhone,
-    email: 'aarav.mehta@example.com',
-    address: '100ft Rd, Indiranagar, Bengaluru 560038',
-    locationLabel: 'Indiranagar, Bengaluru',
+UserProfileData _userProfileFromJson(Map<String, dynamic> j) {
+  final address = (j['address'] as String?) ?? '';
+  return UserProfileData(
+    id: j['id'] as String,
+    fullName: (j['name'] as String?) ?? '',
+    mobile: (j['mobile'] as String?) ?? '',
+    email: (j['email'] as String?) ?? '',
+    address: address,
+    locationLabel: address,
+    latitude: (j['latitude'] as num?)?.toDouble(),
+    longitude: (j['longitude'] as num?)?.toDouble(),
+    mobileVerified: (j['mobileVerified'] as bool?) ?? false,
   );
+}
 
-  void update(UserProfileData updated) {
-    state = updated;
-    ref.read(sessionProvider.notifier).signInCustomer(updated.fullName);
+SahayakProfileData _sahayakProfileFromJson(Map<String, dynamic> j) {
+  final user = _userProfileFromJson(j);
+  return SahayakProfileData(
+    id: user.id,
+    fullName: user.fullName,
+    mobile: user.mobile,
+    email: user.email,
+    shopName: (j['shopName'] as String?) ?? '',
+    serviceAddress: user.address,
+    locationLabel: user.locationLabel,
+    about: '',
+    categoryIds: const [],
+    upiId: '',
+    serviceRadiusKm: 0,
+    latitude: user.latitude,
+    longitude: user.longitude,
+    mobileVerified: user.mobileVerified,
+  );
+}
+
+Map<String, dynamic> _profileUpdateBody({
+  required String fullName,
+  required String email,
+  required String address,
+  String? shopName,
+  double? latitude,
+  double? longitude,
+}) => {
+  'name': fullName,
+  'email': email,
+  'address': address,
+  'shopName': shopName,
+  'latitude': latitude,
+  'longitude': longitude,
+};
+
+class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
+  @override
+  Future<UserProfileData> build() async {
+    ref.watch(sessionProvider.select((s) => s.isGuest));
+    final res = await ref.read(apiClientProvider).get(ApiEndpoints.profile);
+    return _userProfileFromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> save(UserProfileData updated) async {
+    final res = await ref
+        .read(apiClientProvider)
+        .put(
+          ApiEndpoints.profile,
+          body: _profileUpdateBody(
+            fullName: updated.fullName,
+            email: updated.email,
+            address: updated.address,
+            latitude: updated.latitude,
+            longitude: updated.longitude,
+          ),
+        );
+    final saved = _userProfileFromJson(res['data'] as Map<String, dynamic>);
+    state = AsyncData(
+      saved.copyWith(
+        photoPath: updated.photoPath,
+        clearPhoto: updated.photoPath == null,
+      ),
+    );
+    ref.read(sessionProvider.notifier).updateName(saved.fullName);
+  }
+
+  Future<void> requestMobileChangeOtp(String mobile) async {
+    await ref
+        .read(apiClientProvider)
+        .post(ApiEndpoints.mobileChangeOtp, body: {'mobile': mobile});
+  }
+
+  Future<void> verifyMobileChange(String mobile, String code) async {
+    final photo = state.valueOrNull?.photoPath;
+    final res = await ref
+        .read(apiClientProvider)
+        .post(
+          ApiEndpoints.mobileChangeVerify,
+          body: {'mobile': mobile, 'code': code},
+        );
+    state = AsyncData(
+      _userProfileFromJson(
+        res['data'] as Map<String, dynamic>,
+      ).copyWith(photoPath: photo),
+    );
   }
 }
 
 final userProfileProvider =
-    NotifierProvider<UserProfileNotifier, UserProfileData>(
+    AsyncNotifierProvider<UserProfileNotifier, UserProfileData>(
       UserProfileNotifier.new,
     );
 
-class SahayakProfileNotifier extends Notifier<SahayakProfileData> {
+class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
   @override
-  SahayakProfileData build() => const SahayakProfileData(
-    id: MockData.partnerId,
-    fullName: 'Ramesh Kumar',
-    mobile: '+91 98450 11223',
-    email: 'ramesh.kumar@example.com',
-    shopName: 'Kumar Electricals & Services',
-    serviceAddress: '12th Main, HAL 2nd Stage, Indiranagar, Bengaluru',
-    locationLabel: 'Indiranagar, Bengaluru',
-    about:
-        'Licensed residential electrician specializing in MCB trips, inverter wiring, ceiling fans, and emergency fault finding in Indiranagar.',
-    categoryIds: ['electrician', 'appliances'],
-    upiId: 'ramesh@okaxis',
-    serviceRadiusKm: 5.0,
-  );
+  Future<SahayakProfileData> build() async {
+    ref.watch(sessionProvider.select((s) => s.isGuest));
+    final res = await ref.read(apiClientProvider).get(ApiEndpoints.profile);
+    return _sahayakProfileFromJson(res['data'] as Map<String, dynamic>);
+  }
 
-  void update(SahayakProfileData updated) {
-    state = updated;
-    ref.read(sessionProvider.notifier).signInPartner(updated.fullName);
+  Future<void> save(SahayakProfileData updated) async {
+    final res = await ref
+        .read(apiClientProvider)
+        .put(
+          ApiEndpoints.profile,
+          body: _profileUpdateBody(
+            fullName: updated.fullName,
+            email: updated.email,
+            address: updated.serviceAddress,
+            shopName: updated.shopName,
+            latitude: updated.latitude,
+            longitude: updated.longitude,
+          ),
+        );
+    final saved = _sahayakProfileFromJson(
+      res['data'] as Map<String, dynamic>,
+    );
+    state = AsyncData(
+      saved.copyWith(
+        photoPath: updated.photoPath,
+        clearPhoto: updated.photoPath == null,
+      ),
+    );
+    ref.read(sessionProvider.notifier).updateName(saved.fullName);
   }
 }
 
 final sahayakProfileProvider =
-    NotifierProvider<SahayakProfileNotifier, SahayakProfileData>(
+    AsyncNotifierProvider<SahayakProfileNotifier, SahayakProfileData>(
       SahayakProfileNotifier.new,
     );
 
@@ -562,7 +636,7 @@ class RecentSearchesNotifier extends Notifier<List<String>> {
   @override
   List<String> build() {
     _load();
-    return const ['Electrician', 'AC Repair', 'Ramesh Kumar'];
+    return const [];
   }
 
   Future<void> _load() async {
@@ -595,17 +669,7 @@ final recentSearchesProvider =
 
 class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
   @override
-  List<SupportTicket> build() => [
-    SupportTicket(
-      id: 'tkt_1',
-      reference: 'SUP-2026-0104',
-      category: 'Commission & Payouts',
-      subject: 'UPI settlement confirmation',
-      description: 'Checking settlement status for last week.',
-      status: SupportTicketStatus.resolved,
-      createdAt: DateTime.now().subtract(const Duration(days: 4)),
-    ),
-  ];
+  List<SupportTicket> build() => const [];
 
   SupportTicket submit({
     required String category,

@@ -28,7 +28,12 @@ class _SubscriptionPlansScreenState
     if (_processingPlanId != null) return;
     setState(() => _processingPlanId = plan.id);
 
-    final profile = ref.read(sahayakProfileProvider);
+    final profile = ref.read(sahayakProfileProvider).valueOrNull;
+    if (profile == null) {
+      setState(() => _processingPlanId = null);
+      showToast(context, 'Your profile is still loading.');
+      return;
+    }
     final record = await showRazorpayCheckout(
       context,
       ref,

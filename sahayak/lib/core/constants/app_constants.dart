@@ -4,8 +4,6 @@ class AppConstants {
 
   static const String appName = 'SAHAYAK';
   static const String appTagline = 'Need Help! Find SAHAYAK';
-  static const String defaultCity = 'Bengaluru';
-  static const String defaultArea = 'Indiranagar, Bengaluru';
 
   // Support channels (override with verified production values when ready)
   static const String supportEmail = 'support@sahayak.app';

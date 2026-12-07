@@ -41,7 +41,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   DateTime? _selectedSlot;
   bool _submitting = false;
   bool _locating = false;
-  final _address = TextEditingController(text: '100ft Rd, Indiranagar');
+  late final _address = TextEditingController(
+    text: ref.read(userProfileProvider).valueOrNull?.address ?? '',
+  );
   final _requirements = TextEditingController();
 
   @override

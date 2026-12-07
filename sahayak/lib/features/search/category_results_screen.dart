@@ -9,7 +9,6 @@ import '../../core/widgets/auth_prompt.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
-import '../../data/mock_data.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
@@ -64,23 +63,27 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final category = MockData.categories.firstWhere(
-      (c) => c.id == widget.categoryId,
-      orElse: () => ServiceCategory(widget.categoryId, 'Service', Icons.build),
-    );
+    final categories =
+        ref.watch(categoriesProvider).valueOrNull ?? const <ServiceCategory>[];
+    ServiceCategory? category;
+    for (final c in categories) {
+      if (c.id == widget.categoryId) {
+        category = c;
+        break;
+      }
+    }
+    final categoryName = category?.name ?? 'Service';
     final value = ref.watch(sahayaksProvider(widget.categoryId));
     final count = value.valueOrNull?.length;
-    final favIds = ref.watch(favouritesProvider);
+    final favIds = ref.watch(favouritesProvider).valueOrNull ?? const <String>{};
 
     return ScrollPage(
       onRefresh: () async =>
           ref.invalidate(sahayaksProvider(widget.categoryId)),
       children: [
         PageHeader(
-          title: '${category.name} Sahayaks',
-          subtitle: count == null
-              ? 'Indiranagar'
-              : 'Indiranagar · $count verified helpers',
+          title: '$categoryName Sahayaks',
+          subtitle: count == null ? null : '$count verified helpers',
           fallback: widget.basePath,
           trailing: widget.isGuest
               ? null
@@ -169,7 +172,7 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
           isEmpty: (d) => _apply(d).isEmpty,
           emptyTitle: 'No Sahayaks found',
           emptyMessage:
-              'No ${category.name.toLowerCase()} helpers match right now. Try removing a filter.',
+              'No ${categoryName.toLowerCase()} helpers match right now. Try removing a filter.',
           builder: (all) {
             final list = _apply(all);
             final near = list.where((s) => s.distanceKm < 1).toList();

@@ -4,6 +4,8 @@ import com.sahayak.common.error.ApiException;
 import com.sahayak.notifications.domain.Notification;
 import com.sahayak.notifications.domain.NotificationKind;
 import com.sahayak.notifications.domain.NotificationRepository;
+import com.sahayak.notifications.web.dto.NotificationDtos.BroadcastDto;
+import com.sahayak.notifications.web.dto.NotificationDtos.BroadcastRequest;
 import com.sahayak.notifications.web.dto.NotificationDtos.CreateNotificationRequest;
 import com.sahayak.notifications.web.dto.NotificationDtos.NotificationDto;
 import com.sahayak.notifications.web.dto.NotificationDtos.PageDto;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -62,6 +65,16 @@ public class NotificationService {
                 request.bookingId(),
                 Instant.now());
         return toDto(repository.save(notification));
+    }
+
+    /** Fan-out: one row per recipient so per-user read state and listing work unchanged. */
+    @Transactional
+    public BroadcastDto broadcast(BroadcastRequest request) {
+        Instant now = Instant.now();
+        List<Notification> rows = request.userIds().stream()
+                .map(userId -> new Notification(userId, request.kind(), request.title(), request.body(), null, now))
+                .toList();
+        return new BroadcastDto(repository.saveAll(rows).size());
     }
 
     private static NotificationDto toDto(Notification n) {

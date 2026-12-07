@@ -8,10 +8,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * Called only by admin-service for dashboard counts. Not routed by the gateway; guarded by the X-Internal-Token header.
@@ -40,6 +43,13 @@ public class InternalUserController {
         return ApiResponse.ok(new UserSummary(
                 users.countByRole(UserRole.CUSTOMER),
                 users.countByRole(UserRole.SAHAYAK)));
+    }
+
+    @GetMapping("/ids")
+    public ApiResponse<List<UUID>> idsByRole(@RequestHeader(value = HEADER, required = false) String token,
+                                             @RequestParam UserRole role) {
+        requireInternalToken(token);
+        return ApiResponse.ok(users.findIdsByRole(role));
     }
 
     private void requireInternalToken(String provided) {

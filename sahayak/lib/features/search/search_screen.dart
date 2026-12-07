@@ -186,7 +186,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ],
             Expanded(
               child: AppTextField(
-                hint: 'Search electrician, AC repair, Ramesh...',
+                hint: 'Search electrician, AC repair, plumber...',
                 icon: Icons.search,
                 controller: _query,
                 focusNode: _focusNode,

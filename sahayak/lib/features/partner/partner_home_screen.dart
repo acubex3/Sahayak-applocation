@@ -10,6 +10,7 @@ import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
+import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
 import 'partner_widgets.dart';
@@ -89,9 +90,10 @@ class PartnerHomeScreen extends ConsumerWidget {
                             color: Colors.white,
                           ),
                         ),
-                        const Text(
-                          'Master Electrician · Indiranagar',
-                          style: TextStyle(
+                        Text(
+                          ref.watch(sahayakProfileProvider).valueOrNull?.locationLabel ??
+                              '',
+                          style: const TextStyle(
                             fontSize: 10.5,
                             color: Color(0xFFDDEFD8),
                           ),

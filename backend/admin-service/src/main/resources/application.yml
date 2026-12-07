@@ -36,6 +36,8 @@ sahayak:
     base-url: ${AUTH_URL:http://localhost:8081}
   booking:
     base-url: ${BOOKING_URL:http://localhost:8083}
+  notifications:
+    base-url: ${NOTIFICATIONS_URL:http://localhost:8084}
   bootstrap:
     # Optional: creates the first admin on startup when no admin exists.
     email: ${ADMIN_BOOTSTRAP_EMAIL:}

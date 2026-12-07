@@ -5,7 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
-import '../../data/mock_data.dart';
+import '../../data/faq_content.dart';
 
 class GuestProfileScreen extends StatelessWidget {
   const GuestProfileScreen({super.key});
@@ -75,10 +75,10 @@ class GuestProfileScreen extends StatelessWidget {
           ),
         ),
         const SectionHeader('Frequently Asked Questions'),
-        for (var i = 0; i < MockData.guestFaqs.length; i++)
+        for (var i = 0; i < FaqContent.guestFaqs.length; i++)
           FaqTile(
-            question: MockData.guestFaqs[i].question,
-            answer: MockData.guestFaqs[i].answer,
+            question: FaqContent.guestFaqs[i].question,
+            answer: FaqContent.guestFaqs[i].answer,
             initiallyExpanded: i == 0,
           ),
 

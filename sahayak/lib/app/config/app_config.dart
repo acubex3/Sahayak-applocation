@@ -38,12 +38,6 @@ class AppConfig {
     defaultValue: '',
   );
 
-  /// Toggle between local mock data and live Spring Boot API repository.
-  static const bool useMockBackend = bool.fromEnvironment(
-    'USE_MOCK_BACKEND',
-    defaultValue: true,
-  );
-
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 20);
   static const String defaultTimezone = 'Asia/Kolkata';

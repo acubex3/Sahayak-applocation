@@ -46,11 +46,11 @@ lib/
 │   └── widgets/                  # Reusable buttons, cards, dialogs, skeletons, nav bar
 ├── data/
 │   ├── models.dart               # Domain models (Booking, Sahayak, Subscription, etc.)
-│   ├── repository.dart           # SahayakRepository contract & MockSahayakRepository
+│   ├── repository.dart           # SahayakRepository contract
 │   ├── providers.dart            # Core Riverpod providers (session, API client, repos)
 │   ├── app_data_providers.dart   # Feature providers (subscriptions, payments, slots, etc.)
 │   ├── booking_store.dart          # Booking lifecycle state machine & OTP rules
-│   ├── mock_data.dart            # Local development seed data
+│   ├── faq_content.dart          # Static FAQ copy
 │   └── signup.dart               # 3-step Sahayak partner registration state
 └── features/                     # Feature modules (auth, booking, bookings, favourites,
                                   # home, notifications, onboarding, partner, payments,
@@ -68,14 +68,14 @@ python tool/configure_android.py
 flutter pub get
 ```
 
-### Run the App (Development / Mock Mode)
+### Run the App (Development)
 ```bash
 flutter run
 ```
 
 ### Run with Live Backend / Razorpay Public Key
 ```bash
-flutter run --dart-define=APP_ENV=staging --dart-define=API_BASE_URL=https://staging-api.sahayak.app/api/v1 --dart-define=RAZORPAY_KEY_ID=rzp_test_your_key --dart-define=USE_MOCK_BACKEND=false
+flutter run --dart-define=APP_ENV=staging --dart-define=API_BASE_URL=https://staging-api.sahayak.app/api/v1 --dart-define=RAZORPAY_KEY_ID=rzp_test_your_key
 ```
 
 ---

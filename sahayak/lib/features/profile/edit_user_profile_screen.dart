@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -10,6 +11,7 @@ import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
+import '../../data/models.dart';
 
 class EditUserProfileScreen extends ConsumerStatefulWidget {
   const EditUserProfileScreen({super.key});
@@ -21,29 +23,31 @@ class EditUserProfileScreen extends ConsumerStatefulWidget {
 
 class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  late final TextEditingController _mobile;
-  late final TextEditingController _email;
-  late final TextEditingController _address;
-  late final TextEditingController _location;
+  final _name = TextEditingController();
+  final _mobile = TextEditingController();
+  final _email = TextEditingController();
+  final _address = TextEditingController();
+  final _location = TextEditingController();
   String? _photoPath;
   bool _clearPhoto = false;
   bool _saving = false;
-  bool _uploadingPhoto = false;
   bool _locating = false;
-  late String _originalMobile;
+  bool _seeded = false;
+  String _originalMobile = '';
+  double? _latitude;
+  double? _longitude;
 
-  @override
-  void initState() {
-    super.initState();
-    final p = ref.read(userProfileProvider);
+  void _seed(UserProfileData p) {
+    _seeded = true;
     _originalMobile = p.mobile;
-    _name = TextEditingController(text: p.fullName);
-    _mobile = TextEditingController(text: p.mobile);
-    _email = TextEditingController(text: p.email);
-    _address = TextEditingController(text: p.address);
-    _location = TextEditingController(text: p.locationLabel);
+    _name.text = p.fullName;
+    _mobile.text = p.mobile;
+    _email.text = p.email;
+    _address.text = p.address;
+    _location.text = p.locationLabel;
     _photoPath = p.photoPath;
+    _latitude = p.latitude;
+    _longitude = p.longitude;
   }
 
   @override
@@ -57,18 +61,13 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    if (_uploadingPhoto) return;
     final res = await MediaService.pickCropAndPreviewProfilePhoto(
       context,
       hasExisting: _photoPath != null && !_clearPhoto,
       circular: true,
     );
     if (res == null || !mounted) return;
-    setState(() => _uploadingPhoto = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (!mounted) return;
     setState(() {
-      _uploadingPhoto = false;
       if (res.removed) {
         _photoPath = null;
         _clearPhoto = true;
@@ -77,13 +76,11 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
         _clearPhoto = false;
       }
     });
-    final cur = ref.read(userProfileProvider);
-    ref.read(userProfileProvider.notifier).update(
-      cur.copyWith(photoPath: _photoPath, clearPhoto: _clearPhoto),
-    );
     showToast(
       context,
-      res.removed ? 'Profile photo removed.' : 'Profile photo updated.',
+      res.removed
+          ? 'Profile photo removed. Save changes to apply.'
+          : 'Profile photo selected. Save changes to apply.',
     );
   }
 
@@ -94,14 +91,15 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
     if (!mounted) return;
     setState(() => _locating = false);
     if (pos != null) {
-      _location.text =
-          'Bengaluru (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
+      _latitude = pos.latitude;
+      _longitude = pos.longitude;
+      showToast(context, 'Location captured. Save changes to apply.');
     }
   }
 
-  Future<bool> _verifyMobileOtp(String newMobile) async {
+  Future<String?> _enterMobileOtp(String newMobile) async {
     final otpController = TextEditingController();
-    final verified = await showDialog<bool>(
+    final code = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
@@ -118,12 +116,12 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
               const Text('Verify New Mobile Number', style: AppText.h2),
               const SizedBox(height: 6),
               Text(
-                'Enter the 4-digit OTP sent to $newMobile to confirm your number change.',
+                'Enter the OTP sent to $newMobile to confirm your number change.',
                 style: AppText.body,
               ),
               const SizedBox(height: 12),
               AppTextField(
-                hint: 'Enter 4-digit OTP (e.g. 1234)',
+                hint: 'Enter OTP',
                 controller: otpController,
                 keyboardType: TextInputType.number,
               ),
@@ -134,7 +132,7 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
                     child: AppButton(
                       label: 'Cancel',
                       variant: AppButtonVariant.outline,
-                      onPressed: () => Navigator.pop(ctx, false),
+                      onPressed: () => Navigator.pop(ctx),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -142,10 +140,11 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
                     child: AppButton(
                       label: 'Verify',
                       onPressed: () {
-                        if (otpController.text.trim().length == 4) {
-                          Navigator.pop(ctx, true);
+                        final code = otpController.text.trim();
+                        if (code.isEmpty) {
+                          showToast(ctx, 'Enter the OTP.');
                         } else {
-                          showToast(ctx, 'Enter a valid 4-digit OTP.');
+                          Navigator.pop(ctx, code);
                         }
                       },
                     ),
@@ -158,34 +157,49 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
       ),
     );
     otpController.dispose();
-    return verified == true;
+    return code;
   }
 
   Future<void> _save() async {
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
+    final notifier = ref.read(userProfileProvider.notifier);
+    final mobile = _mobile.text.trim();
 
-    final newMobileNorm = Validators.normalizeIndianMobile(_mobile.text);
+    final newMobileNorm = Validators.normalizeIndianMobile(mobile);
     final oldMobileNorm = Validators.normalizeIndianMobile(_originalMobile);
     if (newMobileNorm != oldMobileNorm) {
-      final ok = await _verifyMobileOtp(_mobile.text.trim());
-      if (!ok || !mounted) return;
+      try {
+        await notifier.requestMobileChangeOtp(mobile);
+      } on AppException catch (e) {
+        if (mounted) showToast(context, e.message);
+        return;
+      }
+      if (!mounted) return;
+      final code = await _enterMobileOtp(mobile);
+      if (code == null || !mounted) return;
+      try {
+        await notifier.verifyMobileChange(mobile, code);
+      } on AppException catch (e) {
+        if (mounted) showToast(context, e.message);
+        return;
+      }
     }
 
     setState(() => _saving = true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      final cur = ref.read(userProfileProvider);
-      ref.read(userProfileProvider.notifier).update(
+      final cur = ref.read(userProfileProvider).requireValue;
+      await notifier.save(
         cur.copyWith(
           fullName: _name.text.trim(),
-          mobile: _mobile.text.trim(),
+          mobile: mobile,
           email: _email.text.trim(),
           address: _address.text.trim(),
           locationLabel: _location.text.trim(),
+          latitude: _latitude,
+          longitude: _longitude,
           photoPath: _photoPath,
           clearPhoto: _clearPhoto,
-          mobileVerified: true,
         ),
       );
       if (!mounted) return;
@@ -196,18 +210,30 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
         message: 'Your profile details have been saved.',
       );
       if (mounted && context.canPop()) context.pop();
-    } catch (_) {
+    } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showToast(
-        context,
-        'Could not save changes. Your form data has been preserved.',
-      );
+      showToast(context, e.message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final async = ref.watch(userProfileProvider);
+    final profile = async.valueOrNull;
+    if (profile == null) {
+      return Scaffold(
+        body: Center(
+          child: async.hasError
+              ? TextButton(
+                  onPressed: () => ref.invalidate(userProfileProvider),
+                  child: const Text('Could not load your profile. Retry'),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (!_seeded) _seed(profile);
     final name = _name.text.trim().isEmpty ? 'User' : _name.text.trim();
     return Scaffold(
       body: ScrollPage(
@@ -227,25 +253,6 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
                         ring: true,
                         photoPath: _clearPhoto ? null : _photoPath,
                       ),
-                      if (_uploadingPhoto)
-                        Container(
-                          width: 88,
-                          height: 88,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
                       Positioned(
                         right: 0,
                         bottom: 0,

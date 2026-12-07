@@ -182,11 +182,17 @@ class MediaService {
             aspectRatioLockEnabled: true,
             resetAspectRatioEnabled: false,
           ),
+          WebUiSettings(
+            context: context,
+            presentStyle: WebPresentStyle.dialog,
+            initialAspectRatio: 1,
+            checkOrientation: true,
+          ),
         ],
       );
     } catch (_) {
       if (context.mounted) {
-        showToast(context, 'Could not open image cropper.');
+        showToast(context, 'Could not open image cropper. Please try another photo.');
       }
       return null;
     }

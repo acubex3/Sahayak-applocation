@@ -2,6 +2,7 @@ package com.sahayak.notifications.web.dto;
 
 import com.sahayak.notifications.domain.NotificationKind;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -36,5 +37,15 @@ public final class NotificationDtos {
             @NotBlank @Size(max = 160) String title,
             @NotBlank @Size(max = 1000) String body,
             UUID bookingId) {
+    }
+
+    public record BroadcastRequest(
+            @NotEmpty @Size(max = 500) List<@NotNull UUID> userIds,
+            @NotNull NotificationKind kind,
+            @NotBlank @Size(max = 160) String title,
+            @NotBlank @Size(max = 1000) String body) {
+    }
+
+    public record BroadcastDto(int created) {
     }
 }

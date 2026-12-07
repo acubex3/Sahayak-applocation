@@ -185,7 +185,11 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                     onPressed: _fee(earnings) <= 0
                         ? () => showToast(context, 'No commission due for this period.')
                         : () async {
-                            final profile = ref.read(sahayakProfileProvider);
+                            final profile = ref.read(sahayakProfileProvider).valueOrNull;
+                            if (profile == null) {
+                              showToast(context, 'Your profile is still loading.');
+                              return;
+                            }
                             final due = _fee(earnings);
                             final rec = await showRazorpayCheckout(
                               context,

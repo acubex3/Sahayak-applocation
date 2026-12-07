@@ -37,6 +37,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   void _open(AppNotification n) {
+    if (n.unread) ref.read(notificationsProvider.notifier).markRead(n.id);
     final id = n.bookingId;
     if (id == null) return;
     context.push(widget.partner ? '/p/booking/$id' : '/booking/$id');
@@ -44,10 +45,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = widget.partner
-        ? partnerNotificationsProvider
-        : customerNotificationsProvider;
-    final all = ref.watch(provider);
+    final async = ref.watch(notificationsProvider);
+    final all = async.value ?? const <AppNotification>[];
     final kind = _tabKind;
     final list = kind == null ? all : all.where((n) => n.kind == kind).toList();
 
@@ -58,7 +57,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             title: 'Notifications',
             fallback: widget.partner ? '/p/home' : '/home',
             trailing: GestureDetector(
-              onTap: () => ref.read(provider.notifier).markAllRead(),
+              onTap: () =>
+                  ref.read(notificationsProvider.notifier).markAllRead(),
               child: const Text(
                 'Mark all read',
                 style: TextStyle(
@@ -76,7 +76,18 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             onChanged: (i) => setState(() => _tab = i),
           ),
           const SizedBox(height: 12),
-          if (list.isEmpty)
+          if (async.isLoading && !async.hasValue)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (async.hasError && !async.hasValue)
+            const EmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: 'Could not load notifications',
+              message: 'Check your connection and try again.',
+            ),
+          if (async.hasValue && list.isEmpty)
             const EmptyState(
               icon: Icons.notifications_off_outlined,
               title: 'No notifications',

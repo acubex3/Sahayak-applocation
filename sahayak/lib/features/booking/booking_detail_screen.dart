@@ -12,7 +12,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
-import '../../data/mock_data.dart';
+import '../../data/providers.dart';
 import '../../data/models.dart';
 import '../payments/razorpay_checkout_sheet.dart';
 import 'booking_widgets.dart';
@@ -123,7 +123,11 @@ class BookingDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     Booking b,
   ) async {
-    final user = ref.read(userProfileProvider);
+    final user = ref.read(userProfileProvider).valueOrNull;
+    if (user == null) {
+      showToast(context, 'Your profile is still loading. Please try again.');
+      return;
+    }
     final record = await showRazorpayCheckout(
       context,
       ref,
@@ -322,11 +326,14 @@ class BookingDetailScreen extends ConsumerWidget {
                   AppButton(
                     label: 'Find another Sahayak',
                     onPressed: () {
-                      final cat = MockData.categories.firstWhere(
-                        (c) => c.name == b.categoryName,
-                        orElse: () => MockData.categories.first,
-                      );
-                      context.go('/search/category/${cat.id}');
+                      final cats =
+                          ref.read(categoriesProvider).valueOrNull ?? const [];
+                      final matches = cats.where((c) => c.name == b.categoryName);
+                      if (matches.isEmpty) {
+                        context.go('/search');
+                      } else {
+                        context.go('/search/category/${matches.first.id}');
+                      }
                     },
                   ),
                 ],

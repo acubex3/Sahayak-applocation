@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/category_style.dart';
 import '../../core/widgets/common.dart';
-import '../../data/mock_data.dart';
+import '../../data/faq_content.dart';
+import '../../data/providers.dart';
 
 class _Step {
   const _Step(this.title, this.body, this.icon);
@@ -99,23 +101,14 @@ class HowItWorksSection extends StatelessWidget {
 
 // -------------------------------------------------------- Popular services
 
-class PopularServicesSection extends StatelessWidget {
+class PopularServicesSection extends ConsumerWidget {
   const PopularServicesSection({super.key, required this.onTap});
   final ValueChanged<String> onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final cats = MockData.categories
-        .where(
-          (c) => const [
-            'electrician',
-            'plumber',
-            'cleaner',
-            'carpenter',
-            'ac-repair',
-            'painter',
-          ].contains(c.id),
-        )
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cats = (ref.watch(categoriesProvider).valueOrNull ?? const [])
+        .take(4)
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,49 +121,51 @@ class PopularServicesSection extends StatelessWidget {
         SizedBox(
           height:
               96 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: cats.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) {
-              final c = cats[i];
-              final st = CategoryStyle.of(c.id);
-              return SizedBox(
-                width: 92,
-                child: SoftCard(
-                  radius: AppRadius.md,
-                  borderColor: st.tint,
-                  padding: const EdgeInsets.all(8),
-                  onTap: () => onTap(c.id),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: st.tint,
-                          shape: BoxShape.circle,
+          child: cats.isEmpty
+              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+              : ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: cats.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (_, i) {
+                    final c = cats[i];
+                    final st = CategoryStyle.of(c.id);
+                    return SizedBox(
+                      width: 92,
+                      child: SoftCard(
+                        radius: AppRadius.md,
+                        borderColor: st.tint,
+                        padding: const EdgeInsets.all(8),
+                        onTap: () => onTap(c.id),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: st.tint,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(c.icon, size: 19, color: st.color),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              c.name,
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Icon(c.icon, size: 19, color: st.color),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        c.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );
@@ -396,7 +391,7 @@ class HomeFaqSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader('Frequently Asked Questions'),
-        for (final f in MockData.homeFaqs)
+        for (final f in FaqContent.homeFaqs)
           FaqTile(question: f.question, answer: f.answer),
       ],
     );

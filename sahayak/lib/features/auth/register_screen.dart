@@ -37,9 +37,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   void _detect() {
-    // Real GPS + permission handling is added with the location feature.
-    _location.text = 'Indiranagar, Bengaluru';
-    showToast(context, 'Location detected (demo).');
+    showComingSoon(context, 'Location detection');
   }
 
   Future<void> _submit() async {

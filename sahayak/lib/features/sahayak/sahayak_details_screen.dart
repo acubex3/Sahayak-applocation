@@ -8,7 +8,6 @@ import '../../core/widgets/async_states.dart';
 import '../../core/widgets/auth_prompt.dart';
 import '../../core/widgets/common.dart';
 import '../../data/models.dart';
-import '../../core/services/calling_service.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 
@@ -51,8 +50,8 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
                 title: 'Sahayak Details',
                 trailing: Consumer(
                   builder: (context, ref, _) {
-                    final isFav = ref
-                        .watch(favouritesProvider)
+                    final isFav = (ref.watch(favouritesProvider).valueOrNull ??
+                            const <String>{})
                         .contains(widget.sahayakId);
                     return CircleIconButton(
                       icon: isFav ? Icons.favorite : Icons.favorite_border,
@@ -126,26 +125,6 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
                       ],
                     ),
                     const Spacer(),
-                    CircleIconButton(
-                      icon: Icons.phone_outlined,
-                      size: 44,
-                      semanticLabel: 'Call ${sahayak.name}',
-                      onTap: () {
-                        if (ref.read(sessionProvider).isGuest) {
-                          showAuthPrompt(
-                            context,
-                            message:
-                                'Sign in and book a service to call ${sahayak.name}.',
-                          );
-                          return;
-                        }
-                        CallingService.callPhone(
-                          context,
-                          rawPhone: '+91 98450 11223',
-                          recipientName: sahayak.name,
-                        );
-                      },
-                    ),
                     const SizedBox(width: 10),
                     SizedBox(
                       width: 150,

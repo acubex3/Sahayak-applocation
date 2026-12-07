@@ -16,7 +16,7 @@ class FavouritesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final favIds = ref.watch(favouritesProvider);
+    final favIds = ref.watch(favouritesProvider).valueOrNull ?? const <String>{};
     final sahayaksAsync = ref.watch(sahayaksProvider(null));
 
     return Scaffold(
@@ -105,7 +105,7 @@ class FavouritesScreen extends ConsumerWidget {
                               onPressed: () {
                                 ref
                                     .read(favouritesProvider.notifier)
-                                    .remove(s.id);
+                                    .toggle(s.id);
                                 showToast(
                                   context,
                                   '${s.name} removed from favourites.',

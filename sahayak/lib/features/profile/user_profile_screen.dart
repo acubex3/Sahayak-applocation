@@ -36,9 +36,20 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ref.watch(userProfileProvider);
+    final profileAsync = ref.watch(userProfileProvider);
+    final profile = profileAsync.valueOrNull;
+    if (profile == null) {
+      return Center(
+        child: profileAsync.hasError
+            ? TextButton(
+                onPressed: () => ref.invalidate(userProfileProvider),
+                child: const Text('Could not load your profile. Retry'),
+              )
+            : const CircularProgressIndicator(),
+      );
+    }
     final bookingCount = ref.watch(customerBookingsProvider).length;
-    final favCount = ref.watch(favouritesProvider).length;
+    final favCount = ref.watch(favouritesProvider).valueOrNull?.length ?? 0;
     final txCount = ref.watch(paymentHistoryProvider).length;
     final versionAsync = ref.watch(appVersionProvider);
 
@@ -153,7 +164,9 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           icon: Icons.swap_horiz,
           height: 46,
           onPressed: () {
-            ref.read(sessionProvider.notifier).signInPartner();
+            ref
+                .read(sessionProvider.notifier)
+                .signInPartner(id: profile.id, name: profile.fullName);
             context.go('/p/home');
           },
         ),

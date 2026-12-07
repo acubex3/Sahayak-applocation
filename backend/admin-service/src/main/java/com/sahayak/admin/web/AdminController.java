@@ -1,13 +1,18 @@
 package com.sahayak.admin.web;
 
 import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
+import com.sahayak.admin.domain.AdminActivity;
 import com.sahayak.admin.domain.AdminWorkspace;
+import com.sahayak.admin.domain.NotificationAudience;
+import com.sahayak.admin.repository.AdminActivityRepository;
 import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
 import com.sahayak.admin.service.AdminAccess;
+import com.sahayak.admin.service.AdminNotificationService;
 import com.sahayak.admin.service.PartnerAdminService;
 import com.sahayak.common.api.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,11 +35,19 @@ public class AdminController {
     public record RejectRequest(@NotBlank @Size(max = 500) String reason) {
     }
 
+    public record NotificationBroadcastRequest(
+            @NotNull NotificationAudience audience,
+            @NotBlank @Size(max = 160) String title,
+            @NotBlank @Size(max = 1000) String body) {
+    }
+
     private static final AdminWorkspace[] PARTNER_WORKSPACES = {
             AdminWorkspace.SUPER_ADMIN, AdminWorkspace.VERIFICATION_EXEC};
 
     private final PartnerAdminService service;
     private final AdminAccess access;
+    private final AdminNotificationService notifications;
+    private final AdminActivityRepository activity;
 
     @GetMapping("/dashboard")
     public ApiResponse<PartnerAdminService.Dashboard> dashboard(@AuthenticationPrincipal AdminPrincipal admin) {
@@ -70,6 +83,18 @@ public class AdminController {
             @RequestParam(defaultValue = "20") int size) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         return ApiResponse.ok(service.activity(page, size));
+    }
+
+    @PostMapping("/notifications")
+    public ApiResponse<AdminNotificationService.BroadcastSummary> sendNotification(
+            @AuthenticationPrincipal AdminPrincipal admin,
+            @Valid @RequestBody NotificationBroadcastRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        AdminNotificationService.BroadcastSummary summary =
+                notifications.send(request.audience(), request.title(), request.body());
+        activity.save(new AdminActivity(admin.id(), admin.email(), "NOTIFICATION_SENT", "NOTIFICATION", "",
+                "audience=" + request.audience() + ", recipients=" + summary.recipients()));
+        return ApiResponse.ok(summary, "Notification sent");
     }
 }
 

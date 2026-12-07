@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -10,7 +11,7 @@ import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
-import '../../data/mock_data.dart';
+import '../../data/models.dart';
 
 class EditPartnerProfileScreen extends ConsumerStatefulWidget {
   const EditPartnerProfileScreen({super.key});
@@ -23,39 +24,33 @@ class EditPartnerProfileScreen extends ConsumerStatefulWidget {
 class _EditPartnerProfileScreenState
     extends ConsumerState<EditPartnerProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  late final TextEditingController _mobile;
-  late final TextEditingController _email;
-  late final TextEditingController _shopName;
-  late final TextEditingController _serviceAddress;
-  late final TextEditingController _location;
-  late final TextEditingController _about;
-  late final TextEditingController _upiId;
-  late List<String> _selectedCategories;
-  late double _radiusKm;
+  final _name = TextEditingController();
+  final _mobile = TextEditingController();
+  final _email = TextEditingController();
+  final _shopName = TextEditingController();
+  final _serviceAddress = TextEditingController();
+  final _location = TextEditingController();
   String? _photoPath;
   bool _clearPhoto = false;
   bool _saving = false;
-  bool _uploadingPhoto = false;
   bool _locating = false;
-  late String _originalMobile;
+  bool _seeded = false;
+  String _originalMobile = '';
+  double? _latitude;
+  double? _longitude;
 
-  @override
-  void initState() {
-    super.initState();
-    final p = ref.read(sahayakProfileProvider);
+  void _seed(SahayakProfileData p) {
+    _seeded = true;
     _originalMobile = p.mobile;
-    _name = TextEditingController(text: p.fullName);
-    _mobile = TextEditingController(text: p.mobile);
-    _email = TextEditingController(text: p.email);
-    _shopName = TextEditingController(text: p.shopName);
-    _serviceAddress = TextEditingController(text: p.serviceAddress);
-    _location = TextEditingController(text: p.locationLabel);
-    _about = TextEditingController(text: p.about);
-    _upiId = TextEditingController(text: p.upiId);
-    _selectedCategories = [...p.categoryIds];
-    _radiusKm = p.serviceRadiusKm;
+    _name.text = p.fullName;
+    _mobile.text = p.mobile;
+    _email.text = p.email;
+    _shopName.text = p.shopName;
+    _serviceAddress.text = p.serviceAddress;
+    _location.text = p.locationLabel;
     _photoPath = p.photoPath;
+    _latitude = p.latitude;
+    _longitude = p.longitude;
   }
 
   @override
@@ -66,24 +61,17 @@ class _EditPartnerProfileScreenState
     _shopName.dispose();
     _serviceAddress.dispose();
     _location.dispose();
-    _about.dispose();
-    _upiId.dispose();
     super.dispose();
   }
 
   Future<void> _pickPhoto() async {
-    if (_uploadingPhoto) return;
     final res = await MediaService.pickCropAndPreviewProfilePhoto(
       context,
       hasExisting: _photoPath != null && !_clearPhoto,
       circular: true,
     );
     if (res == null || !mounted) return;
-    setState(() => _uploadingPhoto = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (!mounted) return;
     setState(() {
-      _uploadingPhoto = false;
       if (res.removed) {
         _photoPath = null;
         _clearPhoto = true;
@@ -92,13 +80,11 @@ class _EditPartnerProfileScreenState
         _clearPhoto = false;
       }
     });
-    final cur = ref.read(sahayakProfileProvider);
-    ref.read(sahayakProfileProvider.notifier).update(
-      cur.copyWith(photoPath: _photoPath, clearPhoto: _clearPhoto),
-    );
     showToast(
       context,
-      res.removed ? 'Profile photo removed.' : 'Profile photo updated.',
+      res.removed
+          ? 'Profile photo removed. Save changes to apply.'
+          : 'Profile photo selected. Save changes to apply.',
     );
   }
 
@@ -109,14 +95,15 @@ class _EditPartnerProfileScreenState
     if (!mounted) return;
     setState(() => _locating = false);
     if (pos != null) {
-      _location.text =
-          'Bengaluru (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
+      _latitude = pos.latitude;
+      _longitude = pos.longitude;
+      showToast(context, 'Location captured. Save changes to apply.');
     }
   }
 
-  Future<bool> _verifyMobileOtp(String newMobile) async {
+  Future<String?> _enterMobileOtp(String newMobile) async {
     final otpController = TextEditingController();
-    final verified = await showDialog<bool>(
+    final code = await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
@@ -133,12 +120,12 @@ class _EditPartnerProfileScreenState
               const Text('Verify New Mobile Number', style: AppText.h2),
               const SizedBox(height: 6),
               Text(
-                'Enter the 4-digit OTP sent to $newMobile to confirm your number change.',
+                'Enter the OTP sent to $newMobile to confirm your number change.',
                 style: AppText.body,
               ),
               const SizedBox(height: 12),
               AppTextField(
-                hint: 'Enter 4-digit OTP',
+                hint: 'Enter OTP',
                 controller: otpController,
                 keyboardType: TextInputType.number,
               ),
@@ -149,7 +136,7 @@ class _EditPartnerProfileScreenState
                     child: AppButton(
                       label: 'Cancel',
                       variant: AppButtonVariant.outline,
-                      onPressed: () => Navigator.pop(ctx, false),
+                      onPressed: () => Navigator.pop(ctx),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -157,10 +144,11 @@ class _EditPartnerProfileScreenState
                     child: AppButton(
                       label: 'Verify',
                       onPressed: () {
-                        if (otpController.text.trim().length == 4) {
-                          Navigator.pop(ctx, true);
+                        final code = otpController.text.trim();
+                        if (code.isEmpty) {
+                          showToast(ctx, 'Enter the OTP.');
                         } else {
-                          showToast(ctx, 'Enter a valid 4-digit OTP.');
+                          Navigator.pop(ctx, code);
                         }
                       },
                     ),
@@ -173,43 +161,54 @@ class _EditPartnerProfileScreenState
       ),
     );
     otpController.dispose();
-    return verified == true;
+    return code;
   }
 
   Future<void> _save() async {
     if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedCategories.isEmpty) {
-      showToast(context, 'Select at least one service category.');
-      return;
-    }
+    final notifier = ref.read(sahayakProfileProvider.notifier);
+    final mobile = _mobile.text.trim();
 
-    final newMobileNorm = Validators.normalizeIndianMobile(_mobile.text);
+    final newMobileNorm = Validators.normalizeIndianMobile(mobile);
     final oldMobileNorm = Validators.normalizeIndianMobile(_originalMobile);
     if (newMobileNorm != oldMobileNorm) {
-      final ok = await _verifyMobileOtp(_mobile.text.trim());
-      if (!ok || !mounted) return;
+      try {
+        await ref
+            .read(userProfileProvider.notifier)
+            .requestMobileChangeOtp(mobile);
+      } on AppException catch (e) {
+        if (mounted) showToast(context, e.message);
+        return;
+      }
+      if (!mounted) return;
+      final code = await _enterMobileOtp(mobile);
+      if (code == null || !mounted) return;
+      try {
+        await ref
+            .read(userProfileProvider.notifier)
+            .verifyMobileChange(mobile, code);
+      } on AppException catch (e) {
+        if (mounted) showToast(context, e.message);
+        return;
+      }
     }
 
     setState(() => _saving = true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      final cur = ref.read(sahayakProfileProvider);
-      ref.read(sahayakProfileProvider.notifier).update(
+      final cur = ref.read(sahayakProfileProvider).requireValue;
+      await notifier.save(
         cur.copyWith(
           fullName: _name.text.trim(),
-          mobile: _mobile.text.trim(),
+          mobile: mobile,
           email: _email.text.trim(),
           shopName: _shopName.text.trim(),
           serviceAddress: _serviceAddress.text.trim(),
           locationLabel: _location.text.trim(),
-          about: _about.text.trim(),
-          categoryIds: _selectedCategories,
-          upiId: _upiId.text.trim(),
-          serviceRadiusKm: _radiusKm,
+          latitude: _latitude,
+          longitude: _longitude,
           photoPath: _photoPath,
           clearPhoto: _clearPhoto,
-          mobileVerified: true,
         ),
       );
       if (!mounted) return;
@@ -220,18 +219,30 @@ class _EditPartnerProfileScreenState
         message: 'Your business and personal details have been saved.',
       );
       if (mounted && context.canPop()) context.pop();
-    } catch (_) {
+    } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showToast(
-        context,
-        'Could not save changes. Your form data has been preserved.',
-      );
+      showToast(context, e.message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final async = ref.watch(sahayakProfileProvider);
+    final profile = async.valueOrNull;
+    if (profile == null) {
+      return Scaffold(
+        body: Center(
+          child: async.hasError
+              ? TextButton(
+                  onPressed: () => ref.invalidate(sahayakProfileProvider),
+                  child: const Text('Could not load your profile. Retry'),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (!_seeded) _seed(profile);
     final name = _name.text.trim().isEmpty ? 'Sahayak' : _name.text.trim();
     return Scaffold(
       body: ScrollPage(
@@ -251,25 +262,6 @@ class _EditPartnerProfileScreenState
                         ring: true,
                         photoPath: _clearPhoto ? null : _photoPath,
                       ),
-                      if (_uploadingPhoto)
-                        Container(
-                          width: 88,
-                          height: 88,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Center(
-                            child: SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
                       Positioned(
                         right: 0,
                         bottom: 0,
@@ -364,55 +356,6 @@ class _EditPartnerProfileScreenState
                           ),
                         )
                       : DetectPill(onTap: _detectLocation),
-                ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  hint: 'About your business & experience',
-                  icon: Icons.description_outlined,
-                  controller: _about,
-                  maxLines: 3,
-                  validator: (v) => Validators.required(v, 'Business details'),
-                ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  hint: 'UPI ID for settlements (e.g. name@okaxis)',
-                  icon: Icons.payments_outlined,
-                  controller: _upiId,
-                  validator: (v) => Validators.required(v, 'UPI ID'),
-                ),
-                const SectionHeader('Service Categories'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final c in MockData.categories)
-                      FilterChipPill(
-                        label: c.name,
-                        selected: _selectedCategories.contains(c.id),
-                        onTap: () => setState(() {
-                          if (_selectedCategories.contains(c.id)) {
-                            _selectedCategories.remove(c.id);
-                          } else {
-                            _selectedCategories.add(c.id);
-                          }
-                        }),
-                      ),
-                  ],
-                ),
-                SectionHeader(
-                  'Service Radius',
-                  trailing: Text(
-                    '${_radiusKm.round()} km',
-                    style: AppText.mono(size: 13),
-                  ),
-                ),
-                Slider(
-                  value: _radiusKm,
-                  min: 1,
-                  max: 25,
-                  divisions: 24,
-                  activeColor: AppColors.primary,
-                  onChanged: (v) => setState(() => _radiusKm = v),
                 ),
                 const SizedBox(height: 8),
                 MenuCard(

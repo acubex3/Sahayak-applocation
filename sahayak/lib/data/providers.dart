@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import '../core/network/api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_repository.dart';
 import 'auth_repository.dart';
-import 'mock_data.dart';
 import 'models.dart';
+import 'notifications_repository.dart';
 import 'repository.dart';
 
 final authTokenManagerProvider = Provider<AuthTokenManager>(
@@ -48,19 +50,18 @@ class SessionNotifier extends Notifier<Session> {
   @override
   Session build() => const Session(role: UserRole.guest);
 
-  void signInCustomer([String name = MockData.customerName]) => state = Session(
-    role: UserRole.customer,
-    name: name,
-    id: MockData.customerId,
-  );
+  void signInCustomer({required String id, required String name}) =>
+      state = Session(role: UserRole.customer, name: name, id: id);
 
-  void signInPartner([String name = 'Ramesh Kumar']) => state = Session(
-    role: UserRole.partner,
-    name: name,
-    id: MockData.partnerId,
-  );
+  void signInPartner({required String id, required String name}) =>
+      state = Session(role: UserRole.partner, name: name, id: id);
 
   void setSession(Session session) => state = session;
+
+  void updateName(String name) {
+    if (state.isGuest) return;
+    state = Session(role: state.role, name: name, id: state.id);
+  }
 
   void signOut() => state = const Session(role: UserRole.guest);
 }
@@ -71,27 +72,36 @@ final sessionProvider = NotifierProvider<SessionNotifier, Session>(
 
 // ---------------------------------------------------------- Notifications
 
-class NotificationsNotifier extends Notifier<List<AppNotification>> {
-  NotificationsNotifier(this._seed);
-  final List<AppNotification> _seed;
+/// Loads the signed-in user's notifications and re-polls while the app is open,
+/// so admin broadcasts appear without a restart.
+class NotificationsNotifier extends AsyncNotifier<List<AppNotification>> {
+  static const Duration pollInterval = Duration(seconds: 45);
+
+  NotificationsRepository get _repo =>
+      NotificationsRepository(ref.watch(apiClientProvider));
 
   @override
-  List<AppNotification> build() => _seed;
+  Future<List<AppNotification>> build() async {
+    if (ref.watch(sessionProvider).isGuest) return const [];
+    final timer = Timer.periodic(pollInterval, (_) => ref.invalidateSelf());
+    ref.onDispose(timer.cancel);
+    return _repo.list();
+  }
 
-  void markAllRead() =>
-      state = [for (final n in state) n.copyWith(unread: false)];
+  Future<void> markRead(String id) async {
+    await _repo.markRead(id);
+    ref.invalidateSelf();
+  }
 
-  void push(AppNotification n) => state = [n, ...state];
+  Future<void> markAllRead() async {
+    await _repo.markAllRead();
+    ref.invalidateSelf();
+  }
 }
 
-final customerNotificationsProvider =
-    NotifierProvider<NotificationsNotifier, List<AppNotification>>(
-      () => NotificationsNotifier(MockData.customerNotifications),
-    );
-
-final partnerNotificationsProvider =
-    NotifierProvider<NotificationsNotifier, List<AppNotification>>(
-      () => NotificationsNotifier(MockData.partnerNotifications),
+final notificationsProvider =
+    AsyncNotifierProvider<NotificationsNotifier, List<AppNotification>>(
+      NotificationsNotifier.new,
     );
 
 /// Partner online/offline toggle.
