@@ -38,3 +38,15 @@ Free-tier limits: free web services sleep after 15 minutes idle, the free databa
 2. Fill in the `sync: false` values in the dashboard: `DB_URL` per service (`jdbc:postgresql://<db-internal-host>:5432/sahayak?currentSchema=<schema>`), `JWT_SECRET` and `INTERNAL_TOKEN` (the same value for every service that uses them), `ADMIN_BOOTSTRAP_*`, `CORS_ALLOWED_ORIGINS`.
 3. Each service's `DB_USERNAME` and `DB_PASSWORD` come from `sahayak-db` automatically. The frontend API URLs are set in `render.yaml` and assume the default service names. If Render adds a suffix to a name, update the URLs.
 4. Known gap for v1: partner photo uploads are stored on the local disk (`UPLOAD_DIR`). Render's container disks are ephemeral, so move uploads to object storage before relying on them.
+
+## Data protection (DPDP Act 2023)
+
+Implemented in code: consent and policy version recorded at sign-up (`terms_accepted_at`, `policy_version`), 18+ age gate, account data export, nominee, privacy requests and grievances (7-day response), account erasure after a 7-day grace period (auth, booking and notifications), OTP purge after one day, and 8-year retention of completed or cancelled bookings without personal contact data.
+
+Before launch, the operator must still do the following:
+
+- **Breach runbook.** When a personal data breach is found: contain the incident and preserve logs; assess the affected users and data; notify the Data Protection Board of India without delay and within the time set by the Rules (currently 72 hours, to be confirmed by counsel); notify affected users; record the breach and actions taken.
+- **Vendor agreements.** Put a data processing agreement or equivalent terms in place with the hosting provider, SMS and email providers, Google (sign-in), and Razorpay (payments). Confirm the hosting region.
+- **Grievance officer.** Publish a named contact and keep the `privacy@sahayak.app` mailbox monitored.
+- **Secrets.** Rotate the database password and Google client secrets before hosting. Never commit them.
+- **Legal review.** Have counsel confirm the interpretation of the Act and Rules. The DPDP practical guide is a secondary source.

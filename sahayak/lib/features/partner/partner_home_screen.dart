@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -15,6 +16,33 @@ import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
 import 'partner_widgets.dart';
+
+/// Going offline is always allowed. Going online re-checks admin approval on
+/// the server first, so a Sahayak whose verification is still pending stays offline.
+Future<void> _toggleOnline(
+  BuildContext context,
+  WidgetRef ref,
+  bool online,
+) async {
+  if (online) {
+    ref.read(partnerOnlineProvider.notifier).toggle();
+    return;
+  }
+  try {
+    final session = await ref.read(sessionProvider.notifier).refreshAccount();
+    if (!context.mounted) return;
+    if (!session.approved) {
+      showToast(
+        context,
+        'Complete verification to go online. Admin approval is pending.',
+      );
+      return;
+    }
+    ref.read(partnerOnlineProvider.notifier).toggle();
+  } on AppException catch (e) {
+    if (context.mounted) showToast(context, e.message);
+  }
+}
 
 class PartnerListingBanner extends ConsumerWidget {
   const PartnerListingBanner({super.key});
@@ -100,7 +128,7 @@ class PartnerHomeScreen extends ConsumerWidget {
               const SizedBox(width: 8),
               CircleIconButton(
                 icon: Icons.notifications_none,
-                showDot: true,
+                showDot: ref.watch(unreadNotificationsCountProvider) > 0,
                 semanticLabel: 'Notifications',
                 onTap: () => context.push('/partner/notifications'),
               ),
@@ -153,8 +181,7 @@ class PartnerHomeScreen extends ConsumerWidget {
                     toggled: online,
                     label: online ? 'Online' : 'Offline',
                     child: GestureDetector(
-                      onTap: () =>
-                          ref.read(partnerOnlineProvider.notifier).toggle(),
+                      onTap: () => _toggleOnline(context, ref, online),
                       child: Tag(
                         online ? 'Online' : 'Offline',
                         dot: true,

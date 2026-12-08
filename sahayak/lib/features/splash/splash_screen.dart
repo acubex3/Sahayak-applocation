@@ -46,11 +46,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       AppPrefs.onboardingSeen(),
       Future<void>.delayed(const Duration(milliseconds: 1100)),
     ]);
+    final seen = results[0] as bool;
+    if (!mounted || _navigated) return;
+    // Wait for the saved session so a returning user lands on their home screen.
+    final session = await ref.read(sessionProvider.notifier).restore();
     if (!mounted || _navigated) return;
     _navigated = true;
-
-    final seen = results[0] as bool;
-    final session = ref.read(sessionProvider);
 
     final target = switch (session.role) {
       UserRole.customer => RouteNames.customerHome,

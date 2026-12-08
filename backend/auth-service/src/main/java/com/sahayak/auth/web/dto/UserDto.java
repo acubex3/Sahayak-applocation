@@ -1,9 +1,11 @@
 package com.sahayak.auth.web.dto;
 
+import com.sahayak.auth.domain.ApprovalStatus;
 import com.sahayak.auth.domain.User;
 import com.sahayak.auth.domain.UserRole;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public record UserDto(
@@ -19,7 +21,14 @@ public record UserDto(
         Double latitude,
         Double longitude,
         String idProofUrl,
-        Instant deletionRequestedAt) {
+        Instant deletionRequestedAt,
+        boolean profileComplete,
+        boolean googleLinked,
+        ApprovalStatus approvalStatus,
+        LocalDate dateOfBirth,
+        String nomineeName,
+        String nomineeRelation,
+        String nomineeMobile) {
 
     public static UserDto from(User user) {
         return new UserDto(
@@ -35,6 +44,13 @@ public record UserDto(
                 user.getLatitude(),
                 user.getLongitude(),
                 user.getIdProofUrl(),
-                user.getDeletionRequestedAt());
+                user.getDeletionRequestedAt(),
+                user.isProfileComplete(),
+                user.isGoogleLinked(),
+                user.getApprovalStatus(),
+                user.getDateOfBirth(),
+                user.getNomineeName(),
+                user.getNomineeRelation(),
+                user.getNomineeMobile());
     }
 }

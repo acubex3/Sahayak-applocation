@@ -68,7 +68,7 @@ public class JwtService {
         Claims claims = parse(token, TYPE_ACCESS);
         UserRole role = UserRole.valueOf(claims.get(CLAIM_ROLE, String.class));
         if (role == UserRole.SAHAYAK
-                && !ApprovalStatus.APPROVED.name().equals(claims.get(CLAIM_APPROVAL, String.class))) {
+                && ApprovalStatus.REJECTED.name().equals(claims.get(CLAIM_APPROVAL, String.class))) {
             throw ApiException.unauthorized("Partner account is not approved");
         }
         return new AccessClaims(UUID.fromString(claims.getSubject()), role);

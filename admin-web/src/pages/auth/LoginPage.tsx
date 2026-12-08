@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { Eye, EyeOff, Lock, ShieldCheck, User, UserCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { DEMO_ACCOUNTS, WORKSPACE_META } from '@/services/mock/auth.mock';
+import { WORKSPACE_META } from '@/services/mock/auth.mock';
+import { ApiError } from '@/services/api/httpClient';
 import { Button } from '@/components/ui/Button';
 
 const loginSchema = z.object({
@@ -18,7 +19,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
-  const { login, loginDemo } = useAuth();
+  const { login } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
@@ -27,13 +28,12 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: 'vikram.rao@sahayak.app',
-      password: 'demo-password',
+      email: '',
+      password: '',
       remember: true,
     },
   });
@@ -44,20 +44,12 @@ export function LoginPage() {
       const session = await login(values.email, values.password);
       toast({ title: `Welcome back, ${session.user.name}`, description: `Redirected to ${WORKSPACE_META[session.activeWorkspace].label}` });
       navigate(WORKSPACE_META[session.activeWorkspace].defaultPath);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = async (userId: string) => {
-    setLoading(true);
-    try {
-      const session = await loginDemo(userId);
-      toast({
-        title: `Demo session: ${session.user.primaryRole}`,
-        description: `Signed in as ${session.user.name}`,
-      });
-      navigate(WORKSPACE_META[session.activeWorkspace].defaultPath);
+    } catch (err) {
+      const message =
+        err instanceof ApiError && err.status === 401
+          ? 'Invalid email or password.'
+          : 'Unable to sign in right now. Please try again.';
+      toast({ title: 'Sign in failed', description: message, variant: 'error' });
     } finally {
       setLoading(false);
     }
@@ -103,7 +95,7 @@ export function LoginPage() {
         </div>
       </div>
 
-      {/* Right Login Form + Demo Switcher */}
+      {/* Right Login Form */}
       <div className="flex-1 bg-[#F6F8F5] flex flex-col items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md bg-white border border-[#E5E8E3] rounded-2xl shadow-sm p-6 sm:p-8">
           <h2 className="text-xl font-bold text-gray-900">Sign in to Admin Portal</h2>
@@ -117,7 +109,7 @@ export function LoginPage() {
                 <input
                   {...register('email')}
                   className="w-full h-10 pl-10 pr-3.5 text-sm bg-[#F3F5F2] border border-[#E2E6E0] rounded-xl focus:outline-none focus:bg-white focus:border-[#0B4619]"
-                  placeholder="vikram.rao@sahayak.app"
+                  placeholder="Enter your email"
                 />
               </div>
               {errors.email && <p className="text-xs text-red-600 mt-1">{errors.email.message}</p>}
@@ -152,8 +144,8 @@ export function LoginPage() {
                 type="button"
                 onClick={() =>
                   toast({
-                    title: 'Demo Authentication Mode',
-                    description: 'Select any demo role below to sign in without a backend password reset.',
+                    title: 'Password reset',
+                    description: 'Contact your administrator to reset your password.',
                     variant: 'info',
                   })
                 }
@@ -171,44 +163,6 @@ export function LoginPage() {
           <div className="mt-4 p-3 rounded-xl bg-[#F6F8F5] border border-[#E5E8E3] flex items-center gap-2 text-[11px] text-gray-600">
             <Lock className="h-3.5 w-3.5 text-[#0B4619] shrink-0" />
             <span>All login attempts and role actions are recorded in Audit Logs.</span>
-          </div>
-        </div>
-
-        {/* Frontend Demo Accounts Panel */}
-        <div className="w-full max-w-2xl mt-6 bg-white border border-[#E5E8E3] rounded-2xl p-4 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B4619]">
-                Demo Accounts (Frontend Simulation Only)
-              </h3>
-              <p className="text-[11px] text-gray-500">
-                Click any role to auto-login and preview its dedicated workspace &amp; permissions.
-              </p>
-            </div>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-medium self-start">
-              8 Roles Ready
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.id}
-                type="button"
-                onClick={() => {
-                  setValue('email', acc.email);
-                  handleQuickDemo(acc.id);
-                }}
-                className="text-left p-2.5 rounded-xl border border-[#E5E8E3] hover:border-[#0B4619] hover:bg-[#F6F8F5] transition-colors"
-              >
-                <p className="text-xs font-semibold text-gray-900 truncate">{acc.primaryRole}</p>
-                <p className="text-[11px] text-gray-500 truncate">{acc.name}</p>
-                <p className="text-[10px] text-[#0B4619] mt-1 font-medium">
-                  {acc.assignedWorkspaces.length > 1
-                    ? `${acc.assignedWorkspaces.length} workspaces`
-                    : '1 workspace'}
-                </p>
-              </button>
-            ))}
           </div>
         </div>
       </div>

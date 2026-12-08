@@ -1,6 +1,7 @@
 package com.sahayak.notifications.service;
 
 import com.sahayak.common.error.ApiException;
+import com.sahayak.notifications.domain.DeviceTokenRepository;
 import com.sahayak.notifications.domain.Notification;
 import com.sahayak.notifications.domain.NotificationKind;
 import com.sahayak.notifications.domain.NotificationRepository;
@@ -23,11 +24,21 @@ import java.util.UUID;
 public class NotificationService {
 
     private final NotificationRepository repository;
+    private final DeviceTokenRepository deviceTokens;
     private final PushService pushService;
 
-    public NotificationService(NotificationRepository repository, PushService pushService) {
+    public NotificationService(NotificationRepository repository, DeviceTokenRepository deviceTokens,
+                               PushService pushService) {
         this.repository = repository;
+        this.deviceTokens = deviceTokens;
         this.pushService = pushService;
+    }
+
+    /** Removes a user's notifications and push tokens once their account is erased. Safe to repeat. */
+    @Transactional
+    public void eraseUser(UUID userId) {
+        repository.deleteByUserId(userId);
+        deviceTokens.deleteByUserId(userId);
     }
 
     @Transactional(readOnly = true)

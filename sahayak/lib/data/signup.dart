@@ -25,6 +25,7 @@ class PartnerSignupDraft {
     this.idProofPath,
     this.idProofName,
     this.idProofSize,
+    this.dateOfBirth,
     this.termsAccepted = false,
   });
 
@@ -41,6 +42,7 @@ class PartnerSignupDraft {
   final String? idProofPath;
   final String? idProofName;
   final int? idProofSize;
+  final DateTime? dateOfBirth;
   final bool termsAccepted;
 
   bool get isEmpty =>
@@ -71,6 +73,7 @@ class PartnerSignupDraft {
     String? idProofName,
     int? idProofSize,
     bool clearIdProof = false,
+    DateTime? dateOfBirth,
     bool? termsAccepted,
   }) => PartnerSignupDraft(
     fullName: fullName ?? this.fullName,
@@ -86,6 +89,7 @@ class PartnerSignupDraft {
     idProofPath: clearIdProof ? null : (idProofPath ?? this.idProofPath),
     idProofName: clearIdProof ? null : (idProofName ?? this.idProofName),
     idProofSize: clearIdProof ? null : (idProofSize ?? this.idProofSize),
+    dateOfBirth: dateOfBirth ?? this.dateOfBirth,
     termsAccepted: termsAccepted ?? this.termsAccepted,
   );
 }
@@ -140,6 +144,10 @@ class ApiSignupRepository implements SignupRepository {
     if (draft.latitude == null || draft.longitude == null) {
       throw const ValidationException('Please detect your shop location.');
     }
+    final dob = draft.dateOfBirth;
+    if (dob == null) {
+      throw const ValidationException('Please enter your date of birth.');
+    }
     onProgress?.call(0.3);
     final res = await _api.post(
       ApiEndpoints.registerSahayak,
@@ -148,11 +156,12 @@ class ApiSignupRepository implements SignupRepository {
         'mobile': draft.normalizedMobile ?? draft.mobile.trim(),
         'email': draft.email.trim(),
         'password': password,
-          'categoryId': draft.categoryId,
+        'categoryId': draft.categoryId,
         'shopName': draft.shopName.trim(),
         'address': draft.businessAddress.trim(),
         'latitude': draft.latitude,
         'longitude': draft.longitude,
+        'dateOfBirth': Validators.formatDate(dob),
         'termsAccepted': draft.termsAccepted,
       },
     );

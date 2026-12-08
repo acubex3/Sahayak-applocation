@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_dialogs.dart';
@@ -35,7 +39,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     final newPw = TextEditingController();
     final confirmPw = TextEditingController();
 
-    final ok = await showDialog<bool>(
+    final values = await showDialog<(String, String)>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
@@ -111,7 +115,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                           child: AppButton(
                             label: 'Cancel',
                             variant: AppButtonVariant.outline,
-                            onPressed: () => Navigator.pop(ctx, false),
+                            onPressed: () => Navigator.pop(ctx, null),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -120,7 +124,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                             label: 'Update',
                             onPressed: () {
                               if (formKey.currentState!.validate()) {
-                                Navigator.pop(ctx, true);
+                                Navigator.pop(ctx, (
+                                  currentPw.text,
+                                  newPw.text,
+                                ));
                               }
                             },
                           ),
@@ -138,12 +145,91 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     currentPw.dispose();
     newPw.dispose();
     confirmPw.dispose();
-    if (ok == true && mounted) {
+    if (values == null || !mounted) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .changePassword(
+            currentPassword: values.$1,
+            newPassword: values.$2,
+          );
+      if (!mounted) return;
       await showSuccessDialog(
         context,
         title: 'Password Updated',
         message: 'Your password has been updated securely.',
       );
+    } on AppException catch (e) {
+      _showError(e.message);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _editNominee() async {
+    final result = await showDialog<(String, String, String)>(
+      context: context,
+      builder: (_) => const _NomineeDialog(),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .updateNominee(
+            name: result.$1,
+            relation: result.$2,
+            mobile: result.$3,
+          );
+      if (!mounted) return;
+      await showSuccessDialog(
+        context,
+        title: 'Nominee saved',
+        message: 'Your nominee has been updated.',
+      );
+    } on AppException catch (e) {
+      _showError(e.message);
+    }
+  }
+
+  Future<void> _copyMyData() async {
+    try {
+      final data = await ref.read(authRepositoryProvider).exportMyData();
+      await Clipboard.setData(
+        ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
+      );
+      if (!mounted) return;
+      await showSuccessDialog(
+        context,
+        title: 'Data copied',
+        message:
+            'Your personal data has been copied as JSON. Paste it into a file to keep a copy.',
+      );
+    } on AppException catch (e) {
+      _showError(e.message);
+    }
+  }
+
+  Future<void> _raisePrivacyRequest() async {
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const _PrivacyRequestDialog(),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .submitPrivacyRequest(type: result.$1, message: result.$2);
+      if (!mounted) return;
+      await showSuccessDialog(
+        context,
+        title: 'Request received',
+        message: 'We will respond within 7 days.',
+      );
+    } on AppException catch (e) {
+      _showError(e.message);
     }
   }
 
@@ -153,18 +239,26 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
       builder: (_) => const _DeleteAccountDialog(),
     );
     if (confirmed != true || !mounted) return;
-    // Mock request. The backend must queue the deletion, revoke sessions and
-    // apply the data-retention policy (see docs/BACKEND_REQUIREMENTS.md).
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final auth = ref.read(authRepositoryProvider);
+    try {
+      final scheduledFor = await auth.requestAccountDeletion();
+      if (!mounted) return;
+      final when = scheduledFor == null
+          ? 'after processing'
+          : 'on ${DateTime.parse(scheduledFor).toLocal().toString().split(' ').first}';
+      await showSuccessDialog(
+        context,
+        title: 'Deletion requested',
+        message:
+            'Your account will be removed $when. You have been signed out.',
+      );
+    } on AppException catch (e) {
+      _showError(e.message);
+      return;
+    }
     if (!mounted) return;
-    await showSuccessDialog(
-      context,
-      title: 'Deletion requested',
-      message: 'We received your request. Your account will be removed after processing. You have been signed out.',
-    );
-    if (!mounted) return;
-    ref.read(sessionProvider.notifier).signOut();
-    context.go('/g/home');
+    await ref.read(sessionProvider.notifier).signOut();
+    if (mounted) context.go('/g/home');
   }
 
   @override
@@ -223,6 +317,30 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               ),
             ),
           ),
+          const SectionHeader('Your Data Rights'),
+          MenuCard(
+            children: [
+              MenuRow(
+                icon: Icons.family_restroom_outlined,
+                title: 'Nominee',
+                subtitle: 'Person who can act for you if you are unable to',
+                onTap: _editNominee,
+              ),
+              MenuRow(
+                icon: Icons.download_outlined,
+                title: 'Copy My Data',
+                subtitle: 'Copy a JSON copy of your personal data',
+                onTap: _copyMyData,
+              ),
+              MenuRow(
+                icon: Icons.support_agent_outlined,
+                title: 'Privacy Request or Grievance',
+                subtitle: 'Access, correction or complaint. We reply within 7 days',
+                showDivider: false,
+                onTap: _raisePrivacyRequest,
+              ),
+            ],
+          ),
           // Deliberately low-key: lives under Account Settings, not on Profile.
           const SectionHeader('Account Settings'),
           MenuCard(
@@ -249,6 +367,201 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NomineeDialog extends StatefulWidget {
+  const _NomineeDialog();
+
+  @override
+  State<_NomineeDialog> createState() => _NomineeDialogState();
+}
+
+class _NomineeDialogState extends State<_NomineeDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _relation = TextEditingController();
+  final _mobile = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _relation.dispose();
+    _mobile.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Nominee', style: AppText.h2),
+              const SizedBox(height: 4),
+              const Text(
+                'Add a trusted person who can exercise your data rights if you cannot.',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                hint: 'Nominee full name',
+                controller: _name,
+                validator: (v) => Validators.required(v, 'Name'),
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Relation (e.g. Brother)',
+                controller: _relation,
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Nominee mobile (optional)',
+                controller: _mobile,
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Cancel',
+                      variant: AppButtonVariant.outline,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppButton(
+                      label: 'Save',
+                      onPressed: () {
+                        if (_formKey.currentState!.validate()) {
+                          Navigator.pop(context, (
+                            _name.text.trim(),
+                            _relation.text.trim(),
+                            _mobile.text.trim(),
+                          ));
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PrivacyRequestDialog extends StatefulWidget {
+  const _PrivacyRequestDialog();
+
+  @override
+  State<_PrivacyRequestDialog> createState() => _PrivacyRequestDialogState();
+}
+
+class _PrivacyRequestDialogState extends State<_PrivacyRequestDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _message = TextEditingController();
+  String _type = 'ACCESS';
+
+  static const _types = <String, String>{
+    'ACCESS': 'Access my data',
+    'CORRECTION': 'Correct my data',
+    'GRIEVANCE': 'Complaint about my data',
+    'OTHER': 'Other',
+  };
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Privacy Request', style: AppText.h2),
+              const SizedBox(height: 4),
+              const Text(
+                'We reply within 7 days. You can also write to our grievance officer.',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _type,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  for (final e in _types.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setState(() => _type = v ?? _type),
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Describe your request',
+                controller: _message,
+                maxLines: 4,
+                validator: (v) => Validators.required(v, 'Message'),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Cancel',
+                      variant: AppButtonVariant.outline,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppButton(
+                      label: 'Submit',
+                      onPressed: () {
+                        if (_formKey.currentState!.validate()) {
+                          Navigator.pop(context, (_type, _message.text.trim()));
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

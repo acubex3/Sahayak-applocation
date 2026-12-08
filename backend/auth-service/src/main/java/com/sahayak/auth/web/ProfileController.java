@@ -2,6 +2,8 @@ package com.sahayak.auth.web;
 
 import com.sahayak.auth.security.SecurityUtils;
 import com.sahayak.auth.service.ProfileService;
+import com.sahayak.auth.web.dto.AuthDtos.CompleteProfileRequest;
+import com.sahayak.auth.web.dto.AuthDtos.DocumentResponse;
 import com.sahayak.auth.web.dto.AuthDtos.MobileChangeVerifyRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSendRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSentResponse;
@@ -45,6 +47,20 @@ public class ProfileController {
     public ApiResponse<PhotoResponse> uploadPhoto(Authentication authentication,
                                                   @RequestParam("file") MultipartFile file) {
         return ApiResponse.ok(profileService.uploadPhoto(SecurityUtils.currentUserId(authentication), file));
+    }
+
+    @PostMapping("/complete")
+    public ApiResponse<UserDto> completeProfile(Authentication authentication,
+                                                @Valid @RequestBody CompleteProfileRequest request) {
+        return ApiResponse.ok(
+                profileService.completeProfile(SecurityUtils.currentUserId(authentication), request),
+                "Profile completed");
+    }
+
+    @PostMapping(value = "/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<DocumentResponse> uploadDocument(Authentication authentication,
+                                                        @RequestParam("file") MultipartFile file) {
+        return ApiResponse.ok(profileService.uploadDocument(SecurityUtils.currentUserId(authentication), file));
     }
 
     @PostMapping("/mobile-change/otp")

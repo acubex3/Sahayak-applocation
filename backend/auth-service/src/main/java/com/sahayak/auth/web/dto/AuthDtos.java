@@ -3,8 +3,12 @@ package com.sahayak.auth.web.dto;
 import com.sahayak.auth.domain.UserRole;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 /** Request and response payloads for the auth and profile endpoints. */
 public final class AuthDtos {
@@ -17,6 +21,8 @@ public final class AuthDtos {
             @NotBlank(message = "Mobile number is required") String mobile,
             @NotBlank(message = "Email is required") String email,
             @NotBlank(message = "Password is required") String password,
+            @NotNull(message = "Date of birth is required") LocalDate dateOfBirth,
+            boolean termsAccepted,
             String address,
             Double latitude,
             Double longitude) {
@@ -27,6 +33,7 @@ public final class AuthDtos {
             @NotBlank(message = "Mobile number is required") String mobile,
             @NotBlank(message = "Email is required") String email,
             @NotBlank(message = "Password is required") String password,
+            @NotNull(message = "Date of birth is required") LocalDate dateOfBirth,
             @NotBlank(message = "Please choose the service category you offer") String categoryId,
             String shopName,
             String address,
@@ -39,6 +46,11 @@ public final class AuthDtos {
     public record LoginRequest(
             @NotBlank(message = "Email is required") String email,
             @NotBlank(message = "Password is required") String password,
+            @NotNull(message = "Role is required") UserRole role) {
+    }
+
+    public record GoogleSignInRequest(
+            @NotBlank(message = "Google sign-in token is required") String idToken,
             @NotNull(message = "Role is required") UserRole role) {
     }
 
@@ -80,6 +92,58 @@ public final class AuthDtos {
     public record PhotoResponse(String photoUrl) {
     }
 
+    public record DocumentResponse(String reference) {
+    }
+
+    public record CompleteProfileRequest(
+            @NotBlank(message = "Mobile number is required") String mobile,
+            @NotBlank(message = "OTP is required") String code,
+            @NotNull(message = "Date of birth is required") LocalDate dateOfBirth,
+            String address,
+            Double latitude,
+            Double longitude,
+            String categoryId,
+            String shopName,
+            String idProofUrl,
+            boolean termsAccepted) {
+    }
+
     public record DeletionResponse(Instant scheduledFor) {
+    }
+
+    public record ChangePasswordRequest(
+            @NotBlank(message = "Current password is required") String currentPassword,
+            @NotBlank(message = "New password is required") String newPassword) {
+    }
+
+    /** An empty name clears the nominee. */
+    public record NomineeRequest(
+            @Size(max = 120, message = "Nominee name must be at most 120 characters") String name,
+            @Size(max = 40, message = "Relation must be at most 40 characters") String relation,
+            String mobile) {
+    }
+
+    public record PrivacyRequestCreate(
+            @NotBlank(message = "Please choose a request type") String type,
+            @NotBlank(message = "Please describe your request")
+            @Size(max = 2000, message = "Message must be at most 2000 characters") String message) {
+    }
+
+    public record PrivacyRequestDto(
+            UUID id,
+            String type,
+            String message,
+            String status,
+            Instant dueAt,
+            Instant createdAt,
+            Instant resolvedAt) {
+    }
+
+    public record AccountExport(
+            UserDto profile,
+            String policyVersion,
+            Instant termsAcceptedAt,
+            List<PrivacyRequestDto> privacyRequests,
+            String notice) {
     }
 }

@@ -5,8 +5,11 @@ import com.sahayak.auth.domain.OtpPurpose;
 import com.sahayak.auth.domain.User;
 import com.sahayak.auth.domain.UserRole;
 import com.sahayak.auth.repository.UserRepository;
+import com.sahayak.auth.security.GoogleTokenVerifier;
+import com.sahayak.auth.security.GoogleTokenVerifier.GoogleIdentity;
 import com.sahayak.auth.security.JwtService;
 import com.sahayak.auth.web.dto.AuthDtos.AuthResponse;
+import com.sahayak.auth.web.dto.AuthDtos.GoogleSignInRequest;
 import com.sahayak.auth.web.dto.AuthDtos.LoginRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSentResponse;
 import com.sahayak.auth.web.dto.AuthDtos.RegisterCustomerRequest;
@@ -20,6 +23,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.LocalDate;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -31,6 +36,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final OtpService otpService;
     private final SahayakProperties properties;
+    private final GoogleTokenVerifier googleTokenVerifier;
 
     @Transactional
     public AuthResponse registerCustomer(RegisterCustomerRequest request) {
@@ -38,6 +44,8 @@ public class AuthService {
         String mobile = Validation.requireIndianMobile(request.mobile());
         String email = Validation.requireEmail(request.email());
         Validation.requirePassword(request.password());
+        LocalDate dateOfBirth = PrivacyRules.requireAdult(request.dateOfBirth());
+        requireTerms(request.termsAccepted());
         boolean hasLocation = request.latitude() != null || request.longitude() != null;
         if (hasLocation) {
             validateCoordinates(request.latitude(), request.longitude());
@@ -45,6 +53,7 @@ public class AuthService {
         ensureAvailable(mobile, email);
 
         User user = new User(UserRole.CUSTOMER, name, mobile, email, passwordEncoder.encode(request.password()));
+        user.recordConsent(dateOfBirth, Instant.now(), PrivacyRules.POLICY_VERSION);
         if (hasLocation) {
             user.setCustomerLocation(trimOrNull(request.address()), request.latitude(), request.longitude());
         }
@@ -58,18 +67,24 @@ public class AuthService {
         String mobile = Validation.requireIndianMobile(request.mobile());
         String email = Validation.requireEmail(request.email());
         Validation.requirePassword(request.password());
+        LocalDate dateOfBirth = PrivacyRules.requireAdult(request.dateOfBirth());
         validateCoordinates(request.latitude(), request.longitude());
-        if (!request.termsAccepted()) {
-            throw ApiException.badRequest("Please accept the terms to continue");
-        }
+        requireTerms(request.termsAccepted());
         ensureAvailable(mobile, email);
 
         User user = new User(UserRole.SAHAYAK, name, mobile, email, passwordEncoder.encode(request.password()));
+        user.recordConsent(dateOfBirth, Instant.now(), PrivacyRules.POLICY_VERSION);
         user.setPartnerDetails(request.categoryId().trim(), trimOrNull(request.shopName()),
                 trimOrNull(request.address()), request.latitude(), request.longitude(), request.idProofUrl());
         user.awaitApproval();
         users.save(user);
         return issueTokens(user);
+    }
+
+    private static void requireTerms(boolean termsAccepted) {
+        if (!termsAccepted) {
+            throw ApiException.badRequest("Please accept the terms and privacy policy to continue");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -89,8 +104,43 @@ public class AuthService {
     public AuthResponse refresh(String refreshToken) {
         User user = users.findById(jwtService.parseRefreshToken(refreshToken))
                 .orElseThrow(() -> ApiException.unauthorized("Session is no longer valid"));
-        requireApprovedPartner(user);
+        requireApprovedPartner(user, user.isGoogleLinked());
         return issueTokens(user);
+    }
+
+    /**
+     * Signs in with a Google ID token. Creates the account on first use. Partners can sign in while
+     * pending approval; they only see the dashboard and cannot go online until approved.
+     */
+    @Transactional
+    public AuthResponse googleSignIn(GoogleSignInRequest request) {
+        GoogleIdentity identity = googleTokenVerifier.verify(request.idToken());
+        User user = users.findByGoogleSub(identity.sub())
+                .or(() -> users.findByEmail(identity.email()))
+                .orElse(null);
+        if (user == null) {
+            user = createGoogleUser(request.role(), identity);
+        } else {
+            if (user.getRole() != request.role()) {
+                throw ApiException.unauthorized("No account found for this role");
+            }
+            if (!user.isGoogleLinked()) {
+                user.linkGoogle(identity.sub());
+            }
+        }
+        requireApprovedPartner(user, true);
+        users.save(user);
+        return issueTokens(user);
+    }
+
+    private User createGoogleUser(UserRole role, GoogleIdentity identity) {
+        String name = identity.name() == null || identity.name().isBlank()
+                ? identity.email() : requireName(identity.name());
+        User user = User.fromGoogle(role, name, identity.email(), identity.sub());
+        if (role == UserRole.SAHAYAK) {
+            user.awaitApproval();
+        }
+        return user;
     }
 
     @Transactional(readOnly = true)
@@ -114,13 +164,20 @@ public class AuthService {
     }
 
     private void requireApprovedPartner(User user) {
+        requireApprovedPartner(user, false);
+    }
+
+    private void requireApprovedPartner(User user, boolean allowPending) {
         if (user.getRole() != UserRole.SAHAYAK) {
             return;
         }
         switch (user.getApprovalStatus()) {
             case APPROVED -> { }
-            case PENDING -> throw new ApiException(HttpStatus.FORBIDDEN,
-                    "Your partner account is awaiting admin approval");
+            case PENDING -> {
+                if (!allowPending) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "Your partner account is awaiting admin approval");
+                }
+            }
             case REJECTED -> throw new ApiException(HttpStatus.FORBIDDEN,
                     "Your partner application was not approved");
         }

@@ -2,6 +2,7 @@ package com.sahayak.auth.web;
 
 import com.sahayak.auth.service.AuthService;
 import com.sahayak.auth.web.dto.AuthDtos.AuthResponse;
+import com.sahayak.auth.web.dto.AuthDtos.GoogleSignInRequest;
 import com.sahayak.auth.web.dto.AuthDtos.LoginRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSendRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSentResponse;
@@ -48,6 +49,11 @@ public class AuthController {
     @PostMapping("/refresh")
     public ApiResponse<AuthResponse> refresh(@Valid @RequestBody RefreshRequest request) {
         return ApiResponse.ok(authService.refresh(request.refreshToken()));
+    }
+
+    @PostMapping("/google")
+    public ApiResponse<AuthResponse> googleSignIn(@Valid @RequestBody GoogleSignInRequest request) {
+        return ApiResponse.ok(authService.googleSignIn(request));
     }
 
     @PostMapping("/otp/send")

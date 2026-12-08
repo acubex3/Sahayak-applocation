@@ -45,7 +45,7 @@ class HttpClient {
       }
       if (response.status === 401 && !path.startsWith('/auth/login')) {
         localStorage.removeItem('sahayak_admin_token');
-        localStorage.removeItem('sahayak_demo_auth_session');
+        localStorage.removeItem('sahayak_admin_session');
         if (window.location.pathname !== '/login') window.location.assign('/login');
       }
       throw new ApiError(message, response.status);

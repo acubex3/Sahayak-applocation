@@ -416,12 +416,26 @@ class AppNotification {
 }
 
 class Session {
-  const Session({required this.role, this.name = 'Guest', this.id = ''});
+  const Session({
+    required this.role,
+    this.name = 'Guest',
+    this.id = '',
+    this.profileComplete = true,
+    this.approved = true,
+  });
   final UserRole role;
   final String name;
 
   /// Customer id or Sahayak id of the signed-in account.
   final String id;
+
+  /// False for accounts (e.g. Google sign-in) that still need mobile, OTP and
+  /// the remaining details before they can use the app.
+  final bool profileComplete;
+
+  /// False for a Sahayak whose admin approval is still pending or was rejected.
+  final bool approved;
+
   bool get isGuest => role == UserRole.guest;
 }
 

@@ -3,5 +3,6 @@ target/
 .idea/
 .vscode/
 uploads/
+private-documents/
 .env
 application-local.yml

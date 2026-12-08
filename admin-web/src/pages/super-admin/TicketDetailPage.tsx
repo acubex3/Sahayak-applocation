@@ -10,7 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { SupportTicket, TicketPriority, TicketStatus } from '@/types';
 
-const STAFF_LIST = ['Neha Joshi', 'Vikram Rao', 'Arjun Mehta', 'Priya Menon', 'Karan Verma'];
+const STAFF_LIST = ['Neha Joshi', 'Arjun Mehta', 'Priya Menon', 'Karan Verma'];
 
 export function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -300,9 +300,9 @@ export function TicketDetailPage() {
             <Button
               variant="danger-outline"
               className="w-full"
-              onClick={() => handleUpdate({ status: 'Escalated', assignedStaff: 'Vikram Rao' })}
+              onClick={() => handleUpdate({ status: 'Escalated' })}
             >
-              Escalate to Super Admin
+              Escalate for Review
             </Button>
             <Button
               className="w-full"

@@ -72,6 +72,27 @@ class Validators {
     return PasswordStrength.fair;
   }
 
+  /// Must match PrivacyRules.MINIMUM_AGE on the backend.
+  static const int minimumAge = 18;
+
+  /// Formats a date as yyyy-MM-dd, the format the backend expects.
+  static String formatDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static String? dateOfBirth(DateTime? dob, {DateTime? today}) {
+    if (dob == null) return 'Date of birth is required';
+    final now = today ?? DateTime.now();
+    var age = now.year - dob.year;
+    if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
+      age--;
+    }
+    return age >= minimumAge
+        ? null
+        : 'You must be $minimumAge or older to use Sahayak';
+  }
+
   static String? Function(String?) confirmPassword(
     String Function() original,
   ) => (v) {

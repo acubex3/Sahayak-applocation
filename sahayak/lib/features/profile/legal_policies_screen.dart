@@ -26,20 +26,28 @@ class LegalPoliciesScreen extends StatelessWidget {
                 initialSection == null || initialSection == 'privacy',
             body: '''
 1. Information We Collect
-- Account details: Full name, Indian mobile number, and email address for authentication, OTP verification, and booking communication.
+- Account details: Full name, date of birth, Indian mobile number, and email address for authentication, OTP verification, age check and booking communication. Only users aged 18 and above may use SAHAYAK.
 - Profile & verification media: Profile photos (cropped and compressed) and Sahayak identity documents stored securely in private storage.
 - Service & booking records: Service addresses, booking history, completion bills, and support requests.
 - Device & notification tokens: Used solely to deliver booking status alerts and OTP notifications.
+- We collect only what we need for these purposes. Consent and the policy version you accepted are recorded with your account.
 
 2. How We Share Data
 - Customer name, service address, and masked/stage-gated phone number are shared with the assigned Sahayak only after booking acceptance.
 - Sahayak name, verified badge, business profile, ratings, and stage-gated contact details are shown to customers.
-- We do not sell your personal information to third parties.
+- We do not sell your personal information to third parties. Service providers (hosting, SMS, email, payments) process data only on our instructions.
 
-3. Data Retention & Account Deletion
-- You may request permanent account deletion at any time from Security & Privacy > Account Settings.
-- Transaction and invoice records required by applicable tax or audit laws are retained only for the legally mandated period.
-- Privacy queries: privacy@sahayak.app''',
+3. Your Rights
+- Access & copy: Copy a full JSON copy of your personal data from Security & Privacy > Your Data Rights.
+- Correction: Update your profile details in the app, or raise a Correction request.
+- Nominee: Name a nominee who can exercise your rights if you cannot.
+- Grievance: Raise a complaint or privacy request from Security & Privacy. We reply within 7 days.
+- Erasure: Request account deletion from Security & Privacy > Account Settings. Your account and personal data are erased after a 7-day grace period from the request date.
+
+4. Data Retention & Account Deletion
+- Personal details are erased when your account is deleted. Booking and payment records are kept for 8 years for tax and audit obligations, without your personal contact details.
+- Unused one-time codes are removed after one day.
+- Privacy queries and grievances: privacy@sahayak.app''',
           ),
           _PolicySection(
             icon: Icons.gavel_outlined,

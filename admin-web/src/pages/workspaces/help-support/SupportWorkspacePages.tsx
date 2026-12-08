@@ -127,12 +127,12 @@ export function SupportWorkspacePage({ view }: { view: SupportView }) {
     if (!selected || !user) return;
     await ticketRepository.updateAssignmentAndStatus(
       selected.id,
-      { status: 'Escalated', assignedStaff: 'Vikram Rao' },
+      { status: 'Escalated' },
       user.name,
       user.roleBadge
     );
     await load();
-    toast({ title: `${selected.id} Escalated`, description: 'Forwarded to Super Admin.' });
+    toast({ title: `${selected.id} Escalated`, description: 'Sent for management review.' });
   };
 
   if (view === 'assigned' || view === 'conversations') {

@@ -1,5 +1,6 @@
 package com.sahayak.notifications.service;
 
+import com.sahayak.notifications.domain.DeviceTokenRepository;
 import com.sahayak.notifications.domain.Notification;
 import com.sahayak.notifications.domain.NotificationKind;
 import com.sahayak.notifications.domain.NotificationRepository;
@@ -28,6 +29,9 @@ class NotificationServiceTest {
     private NotificationRepository repository;
 
     @Mock
+    private DeviceTokenRepository deviceTokens;
+
+    @Mock
     private PushService pushService;
 
     @Test
@@ -35,7 +39,7 @@ class NotificationServiceTest {
         List<UUID> userIds = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         when(repository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        BroadcastDto result = new NotificationService(repository, pushService).broadcast(
+        BroadcastDto result = new NotificationService(repository, deviceTokens, pushService).broadcast(
                 new BroadcastRequest(userIds, NotificationKind.UPDATE, "Maintenance", "Tonight 10pm"));
 
         assertEquals(3, result.created());

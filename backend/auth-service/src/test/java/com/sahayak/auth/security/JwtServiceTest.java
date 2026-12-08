@@ -29,10 +29,18 @@ class JwtServiceTest {
     }
 
     @Test
-    void pendingPartnerAccessTokenIsRejected() {
-        String pending = jwt.issueAccessToken(UUID.randomUUID(), UserRole.SAHAYAK, ApprovalStatus.PENDING);
+    void pendingPartnerCanReachOnboardingWithAccessToken() {
+        UUID userId = UUID.randomUUID();
+        String pending = jwt.issueAccessToken(userId, UserRole.SAHAYAK, ApprovalStatus.PENDING);
 
-        assertThatThrownBy(() -> jwt.parseAccessToken(pending)).isInstanceOf(ApiException.class);
+        assertThat(jwt.parseAccessToken(pending).userId()).isEqualTo(userId);
+    }
+
+    @Test
+    void rejectedPartnerAccessTokenIsRejected() {
+        String rejected = jwt.issueAccessToken(UUID.randomUUID(), UserRole.SAHAYAK, ApprovalStatus.REJECTED);
+
+        assertThatThrownBy(() -> jwt.parseAccessToken(rejected)).isInstanceOf(ApiException.class);
     }
 
     @Test
@@ -70,8 +78,10 @@ class JwtServiceTest {
     private static SahayakProperties properties(String secret, Duration accessTtl) {
         return new SahayakProperties(
                 new SahayakProperties.Jwt(secret, accessTtl, Duration.ofDays(30)),
-                new SahayakProperties.Otp(Duration.ofMinutes(5), 5),
+                new SahayakProperties.Otp(Duration.ofMinutes(5), 5, false),
                 new SahayakProperties.Account(Duration.ofDays(30)),
-                new SahayakProperties.Storage("./uploads"));
+                new SahayakProperties.Storage("./uploads"),
+                new SahayakProperties.Google("test-client.apps.googleusercontent.com"),
+                new SahayakProperties.Downstream("http://localhost:8083", "http://localhost:8084"));
     }
 }

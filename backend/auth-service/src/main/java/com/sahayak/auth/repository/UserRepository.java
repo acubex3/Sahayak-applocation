@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,8 @@ import java.util.UUID;
 public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByEmail(String email);
+
+    Optional<User> findByGoogleSub(String googleSub);
 
     Optional<User> findByMobile(String mobile);
 
@@ -26,6 +29,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByMobileAndIdNot(String mobile, UUID id);
 
     long countByRole(UserRole role);
+
+    List<User> findByDeletionRequestedAtBeforeAndErasedAtIsNull(Instant cutoff);
 
     @Query("select u.id from User u where u.role = :role")
     List<UUID> findIdsByRole(@Param("role") UserRole role);

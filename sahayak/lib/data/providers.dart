@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import '../core/auth/google_sign_in_service.dart';
 import '../core/network/api_client.dart';
 import '../core/services/push_service.dart';
+import '../core/storage/session_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_repository.dart';
@@ -14,6 +16,8 @@ final authTokenManagerProvider = Provider<AuthTokenManager>(
   (ref) => AuthTokenManager(),
 );
 
+final sessionStoreProvider = Provider<SessionStore>((ref) => SessionStore());
+
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient(tokenManager: ref.watch(authTokenManagerProvider));
   ref.onDispose(client.close);
@@ -24,12 +28,21 @@ final repositoryProvider = Provider<SahayakRepository>(
   (ref) => ApiSahayakRepository(ref.watch(apiClientProvider)),
 );
 
-final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => AuthRepository(
-    ref.watch(apiClientProvider),
-    ref.watch(authTokenManagerProvider),
-  ),
+final googleSignInServiceProvider = Provider<GoogleSignInService>(
+  (ref) => GoogleSignInService(),
 );
+
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final client = ref.watch(apiClientProvider);
+  final repository = AuthRepository(
+    client,
+    ref.watch(authTokenManagerProvider),
+    ref.watch(sessionStoreProvider),
+  );
+  // On a 401, refresh once through this repository and retry the request.
+  client.onUnauthorized = repository.refreshAccessToken;
+  return repository;
+});
 
 final categoriesProvider = FutureProvider<List<ServiceCategory>>(
   (ref) => ref.watch(repositoryProvider).getCategories(),
@@ -61,12 +74,46 @@ class SessionNotifier extends Notifier<Session> {
 
   void updateName(String name) {
     if (state.isGuest) return;
-    state = Session(role: state.role, name: name, id: state.id);
+    state = Session(
+      role: state.role,
+      name: name,
+      id: state.id,
+      profileComplete: state.profileComplete,
+      approved: state.approved,
+    );
   }
 
-  void signOut() {
-    unawaited(ref.read(pushServiceProvider).unregisterDevice());
+  /// Applies a session produced by the profile flow without re-registering the device.
+  void applyAccountStatus(Session session) {
+    state = session;
+  }
+
+  /// Re-reads profile completion and partner approval from the server.
+  Future<Session> refreshAccount() async {
+    if (state.isGuest) return state;
+    state = await ref.read(authRepositoryProvider).refreshAccountStatus(state);
+    return state;
+  }
+
+  /// Restores the saved session at launch. Resolves to the restored session, or a guest session.
+  Future<Session> restore() async {
+    final session = await ref.read(authRepositoryProvider).restoreSession();
+    if (session == null) {
+      state = const Session(role: UserRole.guest);
+    } else {
+      _set(session);
+    }
+    return state;
+  }
+
+  Future<void> signOut() async {
     state = const Session(role: UserRole.guest);
+    try {
+      await ref.read(pushServiceProvider).unregisterDevice();
+    } catch (_) {
+      // Sign-out must succeed even when the device is offline.
+    }
+    await ref.read(authRepositoryProvider).clearSession();
   }
 
   void _set(Session session) {
@@ -118,6 +165,12 @@ final notificationsProvider =
     AsyncNotifierProvider<NotificationsNotifier, List<AppNotification>>(
       NotificationsNotifier.new,
     );
+
+/// Number of unread notifications. Drives the header bell dot.
+final unreadNotificationsCountProvider = Provider<int>((ref) {
+  final items = ref.watch(notificationsProvider).valueOrNull ?? const [];
+  return items.where((n) => n.unread).length;
+});
 
 /// Partner online/offline toggle.
 class OnlineNotifier extends Notifier<bool> {

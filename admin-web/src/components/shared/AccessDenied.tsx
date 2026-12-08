@@ -22,7 +22,7 @@ export function AccessDenied() {
           permission to open this workspace or module.
         </p>
         <p className="text-xs text-gray-400 mt-2">
-          Frontend RBAC demonstration — backend @PreAuthorize enforcement will apply in production.
+          You don't have access to this area. Contact your administrator if you need it.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <Button onClick={() => navigate(fallback)}>Return to My Workspace</Button>

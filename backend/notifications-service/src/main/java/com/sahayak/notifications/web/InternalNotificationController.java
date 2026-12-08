@@ -10,6 +10,8 @@ import com.sahayak.notifications.web.dto.NotificationDtos.CreateNotificationRequ
 import com.sahayak.notifications.web.dto.NotificationDtos.NotificationDto;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.UUID;
 
 /**
  * Service-to-service entry point. Other backend services call this with the shared
@@ -53,6 +56,14 @@ public class InternalNotificationController {
                                                @Valid @RequestBody BroadcastRequest request) {
         requireInternalToken(token);
         return ApiResponse.ok(service.broadcast(request));
+    }
+
+    @PostMapping("/users/{userId}/erase")
+    public ResponseEntity<Void> eraseUser(@RequestHeader(value = HEADER, required = false) String token,
+                                          @PathVariable UUID userId) {
+        requireInternalToken(token);
+        service.eraseUser(userId);
+        return ResponseEntity.noContent().build();
     }
 
     private void requireInternalToken(String provided) {

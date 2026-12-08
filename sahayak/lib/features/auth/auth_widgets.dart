@@ -1,7 +1,97 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+
+/// Opens a date picker that only allows dates for users aged [Validators.minimumAge] or older.
+Future<DateTime?> pickDateOfBirth(BuildContext context, DateTime? current) {
+  final now = DateTime.now();
+  final latest = DateTime(
+    now.year - Validators.minimumAge,
+    now.month,
+    now.day,
+  );
+  return showDatePicker(
+    context: context,
+    initialDate: current ?? latest,
+    firstDate: DateTime(1900),
+    lastDate: latest,
+    helpText: 'Date of birth',
+  );
+}
+
+/// Required terms acceptance. Starts unchecked and links to the policy screen.
+class TermsCheckbox extends StatelessWidget {
+  const TermsCheckbox({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.showError = false,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool showError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: value,
+                onChanged: (v) => onChanged(v ?? false),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Wrap(
+                  children: [
+                    const Text(
+                      'I agree to the ',
+                      style: TextStyle(fontSize: 12.5, color: AppColors.text),
+                    ),
+                    GestureDetector(
+                      onTap: () => context.push('/legal'),
+                      child: const Text(
+                        'Terms & Privacy Policy',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (showError)
+          const Padding(
+            padding: EdgeInsets.only(top: 4, left: 32),
+            child: Text(
+              'Please accept the terms to continue',
+              style: TextStyle(fontSize: 11.5, color: AppColors.error),
+            ),
+          ),
+      ],
+    );
+  }
+}
 
 /// Scaffold shared by Login, Create Account, Partner details, Forgot password.
 class AuthScaffold extends StatelessWidget {
@@ -99,7 +189,9 @@ class OrDivider extends StatelessWidget {
 /// Google button only (Apple and Facebook were removed from the UI). Real sign-in needs backend + provider
 /// setup, so for now they show a "coming soon" message.
 class SocialButtons extends StatelessWidget {
-  const SocialButtons({super.key});
+  const SocialButtons({super.key, this.onGoogle});
+
+  final VoidCallback? onGoogle;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +206,7 @@ class SocialButtons extends StatelessWidget {
           shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => showComingSoon(context, '$label sign-in'),
+            onTap: onGoogle ?? () => showComingSoon(context, '$label sign-in'),
             child: Center(child: icon),
           ),
         ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -141,7 +143,7 @@ class PartnerProfileScreen extends ConsumerWidget {
         const SizedBox(height: 14),
         LogoutButton(
           onPressed: () {
-            ref.read(sessionProvider.notifier).signOut();
+            unawaited(ref.read(sessionProvider.notifier).signOut());
             context.go('/g/home');
           },
         ),

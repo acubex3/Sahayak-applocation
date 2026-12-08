@@ -24,6 +24,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _location = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _dob = TextEditingController();
+  DateTime? _dobValue;
+  bool _terms = false;
+  bool _termsError = false;
   int _tab = 0; // 0 = customer, 1 = partner
   double? _lat;
   double? _lng;
@@ -37,7 +41,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _location.dispose();
     _password.dispose();
     _confirm.dispose();
+    _dob.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDob() async {
+    final picked = await pickDateOfBirth(context, _dobValue);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dobValue = picked;
+      _dob.text = Validators.formatDate(picked);
+    });
   }
 
   Future<void> _detect() async {
@@ -62,7 +76,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final valid = _formKey.currentState!.validate();
+    setState(() => _termsError = !_terms);
+    if (!valid || !_terms || _dobValue == null) return;
     try {
       final session = await ref
           .read(authRepositoryProvider)
@@ -71,6 +87,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             mobile: _phone.text.trim(),
             email: _email.text.trim(),
             password: _password.text,
+            dateOfBirth: Validators.formatDate(_dobValue!),
+            termsAccepted: _terms,
             address: _location.text.trim(),
             latitude: _lat,
             longitude: _lng,
@@ -169,6 +187,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 hint: 'Confirm Password',
                 controller: _confirm,
                 validator: Validators.confirmPassword(() => _password.text),
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Date of birth (18+ only)',
+                icon: Icons.cake_outlined,
+                controller: _dob,
+                readOnly: true,
+                onTap: _pickDob,
+                validator: (_) => Validators.dateOfBirth(_dobValue),
+              ),
+              const SizedBox(height: 12),
+              TermsCheckbox(
+                value: _terms,
+                showError: _termsError,
+                onChanged: (v) => setState(() {
+                  _terms = v;
+                  _termsError = false;
+                }),
               ),
             ],
           ),

@@ -89,7 +89,7 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
               ? null
               : CircleIconButton(
                   icon: Icons.notifications_none,
-                  showDot: true,
+                  showDot: ref.watch(unreadNotificationsCountProvider) > 0,
                   semanticLabel: 'Notifications',
                   onTap: () => context.push('/notifications'),
                 ),

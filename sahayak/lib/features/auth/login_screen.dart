@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,9 +25,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _remember = false;
   int _role = 0; // 0 = user, 1 = Sahayak
+  StreamSubscription<String>? _webGoogleSub;
+  Widget? _webGoogleButton;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      final google = ref.read(googleSignInServiceProvider);
+      _webGoogleButton = google.webButton();
+      _webGoogleSub = google.webIdTokens().listen(
+        _completeGoogleSignIn,
+        onError: (_) {},
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _webGoogleSub?.cancel();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -49,6 +68,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _completeGoogleSignIn(String idToken) async {
+    final isSahayak = _role == 1;
+    try {
+      final session = await ref
+          .read(authRepositoryProvider)
+          .signInWithGoogle(idToken: idToken, isSahayak: isSahayak);
+      if (!mounted) return;
+      ref.read(sessionProvider.notifier).setSession(session);
+      context.go(isSahayak ? '/p/home' : '/home');
+    } on AppException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    try {
+      final idToken = await ref
+          .read(googleSignInServiceProvider)
+          .signInForIdToken();
+      if (idToken == null) return;
+      await _completeGoogleSignIn(idToken);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google sign-in was cancelled or failed.')),
+      );
     }
   }
 
@@ -151,7 +202,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 14),
         const OrDivider(),
         const SizedBox(height: 14),
-        const SocialButtons(),
+        if (kIsWeb && _webGoogleButton != null)
+          Center(child: _webGoogleButton)
+        else
+          SocialButtons(onGoogle: _signInWithGoogle),
       ],
     );
   }

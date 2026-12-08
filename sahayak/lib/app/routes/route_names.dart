@@ -8,6 +8,7 @@ class RouteNames {
   static const String onboardingReplay = '/onboarding?replay=1';
   static const String login = '/login';
   static const String register = '/register';
+  static const String completeProfile = '/complete-profile';
   static const String forgotPassword = '/forgot-password';
 
   // Partner signup flow

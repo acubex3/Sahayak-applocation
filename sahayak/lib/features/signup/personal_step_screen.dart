@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
 import '../../data/signup.dart';
+import '../auth/auth_widgets.dart';
 import 'signup_widgets.dart';
 
 class PersonalStepScreen extends ConsumerStatefulWidget {
@@ -24,6 +25,8 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
   late final TextEditingController _name;
   late final TextEditingController _mobile;
   late final TextEditingController _email;
+  late final TextEditingController _dob;
+  DateTime? _dobValue;
   String? _photoPath;
   bool _photoError = false;
 
@@ -34,6 +37,10 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
     _name = TextEditingController(text: d.fullName);
     _mobile = TextEditingController(text: d.mobile);
     _email = TextEditingController(text: d.email);
+    _dobValue = d.dateOfBirth;
+    _dob = TextEditingController(
+      text: d.dateOfBirth == null ? '' : Validators.formatDate(d.dateOfBirth!),
+    );
     _photoPath = d.photoPath;
   }
 
@@ -42,7 +49,17 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
     _name.dispose();
     _mobile.dispose();
     _email.dispose();
+    _dob.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDob() async {
+    final picked = await pickDateOfBirth(context, _dobValue);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dobValue = picked;
+      _dob.text = Validators.formatDate(picked);
+    });
   }
 
   void _save() => ref
@@ -52,6 +69,7 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
           fullName: _name.text.trim(),
           mobile: _mobile.text.trim(),
           email: _email.text.trim(),
+          dateOfBirth: _dobValue,
           photoPath: _photoPath,
           clearPhoto: _photoPath == null,
         ),
@@ -215,6 +233,15 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 validator: Validators.email,
+              ),
+              const SizedBox(height: 10),
+              AppTextField(
+                hint: 'Date of birth (18+ only)',
+                icon: Icons.cake_outlined,
+                controller: _dob,
+                readOnly: true,
+                onTap: _pickDob,
+                validator: (_) => Validators.dateOfBirth(_dobValue),
               ),
             ],
           ),

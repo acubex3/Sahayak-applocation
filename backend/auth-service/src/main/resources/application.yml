@@ -36,10 +36,19 @@ sahayak:
   otp:
     ttl: 5m
     max-attempts: 5
+    # Print OTP codes to the log. Enable only for local development (OTP_LOG_CODES=true).
+    log-codes: ${OTP_LOG_CODES:false}
   account:
-    deletion-grace-period: 30d
+    # DPDP: a deletion request can be cancelled within this window; after it, personal data is erased.
+    deletion-grace-period: 7d
+  downstream:
+    booking-url: ${BOOKING_SERVICE_URL:http://localhost:8083}
+    notifications-url: ${NOTIFICATIONS_SERVICE_URL:http://localhost:8084}
   storage:
     upload-dir: ${UPLOAD_DIR:./uploads}
+  google:
+    # Public OAuth client ID (not a secret). Override per environment with GOOGLE_CLIENT_ID.
+    client-id: ${GOOGLE_CLIENT_ID:918331602240-62rn5d0jrj5lgeb64305sokr57ln86rv.apps.googleusercontent.com}
   internal:
     # Shared secret for admin-service calls to /internal/** (must match admin-service).
     token: ${INTERNAL_TOKEN}

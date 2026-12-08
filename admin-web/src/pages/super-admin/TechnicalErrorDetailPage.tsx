@@ -137,7 +137,6 @@ export function TechnicalErrorDetailPage() {
           <Select className="w-full" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option>Arjun Mehta (Tech Lead)</option>
             <option>Deepak Joshi (Tech Support)</option>
-            <option>Vikram Rao (Super Admin)</option>
           </Select>
           <Select
             className="w-full"

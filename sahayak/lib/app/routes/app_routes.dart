@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/signup.dart';
+import '../../features/auth/complete_profile_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/register_screen.dart';
@@ -80,6 +81,15 @@ bool _isCustomerOnly(String loc) =>
 /// same rules on every API call).
 String? _guard(Session s, String loc) {
   final role = s.role;
+  if (role != UserRole.guest && !s.profileComplete) {
+    return loc == RouteNames.completeProfile ? null : RouteNames.completeProfile;
+  }
+  if (loc == RouteNames.completeProfile) {
+    if (role == UserRole.guest) return RouteNames.login;
+    return role == UserRole.partner
+        ? RouteNames.partnerHome
+        : RouteNames.customerHome;
+  }
   if (_isPartnerOnly(loc) && role != UserRole.partner) {
     return role == UserRole.guest ? RouteNames.login : RouteNames.customerHome;
   }
@@ -128,6 +138,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.register,
         builder: (_, __) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.completeProfile,
+        builder: (_, __) => const CompleteProfileScreen(),
       ),
       GoRoute(
         path: RouteNames.forgotPassword,

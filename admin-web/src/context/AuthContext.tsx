@@ -9,13 +9,12 @@ interface AuthContextValue {
   activeWorkspace: WorkspaceId | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<AuthSession>;
-  loginDemo: (userId: string) => Promise<AuthSession>;
   switchWorkspace: (workspace: WorkspaceId) => string;
   hasWorkspaceAccess: (workspace: WorkspaceId) => boolean;
   logout: () => void;
 }
 
-const STORAGE_KEY = 'sahayak_demo_auth_session';
+const STORAGE_KEY = 'sahayak_admin_session';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -46,12 +45,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return next;
   };
 
-  const loginDemo = async (userId: string) => {
-    const next = await authRepository.loginWithDemoAccount(userId);
-    persistSession(next);
-    return next;
-  };
-
   const switchWorkspace = (workspace: WorkspaceId): string => {
     if (!session) return '/login';
     if (!session.user.assignedWorkspaces.includes(workspace)) {
@@ -77,7 +70,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         activeWorkspace: session?.activeWorkspace ?? null,
         isAuthenticated: Boolean(session),
         login,
-        loginDemo,
         switchWorkspace,
         hasWorkspaceAccess,
         logout,

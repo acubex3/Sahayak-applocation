@@ -7,15 +7,22 @@ class ApiEndpoints {
   static const String registerCustomer = '/auth/customer/register';
   static const String registerSahayak = '/auth/sahayak/register';
   static const String refreshToken = '/auth/refresh';
+  static const String googleSignIn = '/auth/google';
   static const String sendOtp = '/auth/otp/send';
   static const String verifyOtp = '/auth/otp/verify';
 
   // Profile
   static const String profile = '/profile';
   static const String profilePhoto = '/profile/photo';
+  static const String profileComplete = '/profile/complete';
+  static const String profileDocuments = '/profile/documents';
   static const String mobileChangeOtp = '/profile/mobile-change/otp';
   static const String mobileChangeVerify = '/profile/mobile-change/verify';
   static const String accountDeletion = '/account/deletion-request';
+  static const String changePassword = '/account/change-password';
+  static const String accountExport = '/account/export';
+  static const String accountNominee = '/account/nominee';
+  static const String privacyRequests = '/account/privacy-requests';
 
   // Categories & Search
   static const String categories = '/categories';
