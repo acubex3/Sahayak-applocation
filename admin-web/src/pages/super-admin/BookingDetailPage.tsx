@@ -14,23 +14,26 @@ import { Booking } from '@/types';
 export function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, activeWorkspace } = useAuth();
+  const bookingPath = activeWorkspace === 'booking_manager' ? '/booking-mgr/list' : activeWorkspace === 'operations_manager' ? '/ops/bookings' : '/admin/bookings';
   const { toast } = useToast();
 
   const [booking, setBooking] = useState<Booking | null>(null);
   const [interventionType, setInterventionType] = useState('Investigate Booking');
   const [note, setNote] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!id) return;
-    bookingRepository.getById(id).then((b) => setBooking(b || null));
+    bookingRepository.getById(id).then((b) => setBooking(b || null)).catch((err: unknown) =>
+      setLoadError(err instanceof Error ? err.message : 'Unable to load booking'));
   }, [id]);
 
   if (!booking) {
     return (
       <div className="p-8 text-center text-sm text-gray-500">
-        Booking not found.{' '}
-        <button onClick={() => navigate('/admin/bookings')} className="text-[#0B4619] underline">
+        {loadError || 'Loading booking...'}{' '}
+        <button onClick={() => navigate(bookingPath)} className="text-[#0B4619] underline">
           Back to Bookings
         </button>
       </div>
@@ -42,22 +45,22 @@ export function BookingDetailPage() {
       toast({ title: 'Note required', description: 'Please enter an audit reason or note.', variant: 'error' });
       return;
     }
-    const updated = await bookingRepository.addIntervention(
-      booking.id,
-      interventionType,
-      note.trim(),
-      user.name,
-      user.roleBadge
-    );
-    setBooking(updated);
-    setNote('');
-    toast({ title: 'Intervention recorded', description: `${interventionType} logged for ${booking.id}.` });
+    try {
+      const updated = await bookingRepository.addIntervention(
+        booking.id, interventionType, note.trim(), user.name, user.roleBadge
+      );
+      setBooking(updated);
+      setNote('');
+      toast({ title: 'Intervention recorded', description: `${interventionType} logged for ${booking.id}.` });
+    } catch (err) {
+      toast({ title: 'Intervention failed', description: err instanceof Error ? err.message : 'Unable to record intervention', variant: 'error' });
+    }
   };
 
   return (
     <div className="space-y-5">
       <button
-        onClick={() => navigate('/admin/bookings')}
+        onClick={() => navigate(bookingPath)}
         className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0B4619] hover:underline"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
@@ -87,7 +90,7 @@ export function BookingDetailPage() {
               <p className="text-[11px] text-gray-400">Assigned Sahayak</p>
               <p className="text-sm font-bold text-gray-900 mt-1">{booking.sahayakName || 'Unassigned'}</p>
               <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
-                {booking.sahayakPhone ? `${booking.sahayakPhone} • ${booking.sahayakId}` : 'Awaiting dispatch'}
+                {booking.sahayakId || 'Awaiting dispatch'}
                 {booking.sahayakRating && (
                   <span className="inline-flex items-center gap-0.5 text-amber-600 font-semibold ml-1">
                     <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -120,20 +123,7 @@ export function BookingDetailPage() {
 
           <Card className="p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900">Booking Timeline &amp; OTP Verification</h3>
-              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#F3F5F2] text-gray-600 font-medium">
-                OTP Values Masked by Policy
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-              <div className="p-3 rounded-xl bg-[#DCFCE7] text-[#15803D]">
-                <p className="text-[11px] font-medium">Start Job OTP Status</p>
-                <p className="text-xs font-bold mt-0.5">{booking.startOtpStatus}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-[#F3F5F2] text-gray-800">
-                <p className="text-[11px] text-gray-500 font-medium">Completion OTP Status</p>
-                <p className="text-xs font-bold mt-0.5">{booking.completionOtpStatus}</p>
-              </div>
+              <h3 className="text-sm font-semibold text-gray-900">Booking Timeline</h3>
             </div>
             <ul className="space-y-1.5 text-xs text-gray-700">
               {booking.timeline.map((t) => (
@@ -144,25 +134,7 @@ export function BookingDetailPage() {
             </ul>
           </Card>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Card className="p-4">
-              <h4 className="text-xs font-semibold text-gray-900">Invoice &amp; Payment</h4>
-              <p className="text-xs text-gray-600 mt-1.5">Invoice: {booking.invoiceId}</p>
-              <p className="text-xs text-gray-600 mt-0.5">
-                Final Amount: <span className="font-bold text-gray-900">{formatINR(booking.amount)}</span> ({booking.paymentMethod})
-              </p>
-            </Card>
-            <Card className="p-4">
-              <h4 className="text-xs font-semibold text-gray-900">Reschedule &amp; Complaints</h4>
-              <p className="text-xs text-gray-600 mt-1.5">
-                {booking.cancellationRequested
-                  ? `Cancellation flagged: ${booking.cancellationReason}`
-                  : booking.rescheduleRequested
-                  ? `Reschedule requested to ${booking.requestedSlot}`
-                  : 'No reschedules or cancellations recorded.'}
-              </p>
-            </Card>
-          </div>
+          <Card className="p-4 text-xs">Booking amount: {formatINR(booking.amount)}</Card>
         </div>
 
         {/* Right 1/3: Booking Intervention */}

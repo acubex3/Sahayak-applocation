@@ -10,8 +10,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { SupportTicket, TicketPriority, TicketStatus } from '@/types';
 
-const STAFF_LIST = ['Neha Joshi', 'Arjun Mehta', 'Priya Menon', 'Karan Verma'];
-
 export function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -21,16 +19,18 @@ export function TicketDetailPage() {
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [replyMode, setReplyMode] = useState<'customer' | 'internal'>('customer');
   const [messageText, setMessageText] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!id) return;
-    ticketRepository.getById(id).then((t) => setTicket(t || null));
+    ticketRepository.getById(id).then((t) => setTicket(t || null)).catch((err: unknown) =>
+      setLoadError(err instanceof Error ? err.message : 'Unable to load ticket'));
   }, [id]);
 
   if (!ticket) {
     return (
       <div className="p-8 text-center text-sm text-gray-500">
-        Ticket not found.{' '}
+        {loadError || 'Loading ticket...'}{' '}
         <button onClick={() => navigate(-1)} className="text-[#0B4619] underline">
           Go Back
         </button>
@@ -41,16 +41,16 @@ export function TicketDetailPage() {
   const handleSendMessage = async () => {
     if (!messageText.trim() || !user) return;
     const isInternal = replyMode === 'internal';
-    const updated = await ticketRepository.addMessage(
-      ticket.id,
-      messageText.trim(),
-      isInternal,
-      user.name,
-      user.roleBadge
-    );
-    setTicket(updated);
-    setMessageText('');
-    toast({ title: isInternal ? 'Internal note added' : 'Reply sent to customer' });
+    try {
+      const updated = await ticketRepository.addMessage(
+        ticket.id, messageText.trim(), isInternal, user.name, user.roleBadge
+      );
+      setTicket(updated);
+      setMessageText('');
+      toast({ title: isInternal ? 'Internal note added' : 'Reply sent to customer' });
+    } catch (err) {
+      toast({ title: 'Message failed', description: err instanceof Error ? err.message : 'Unable to send message', variant: 'error' });
+    }
   };
 
   const handleUpdate = async (updates: {
@@ -59,9 +59,13 @@ export function TicketDetailPage() {
     status?: TicketStatus;
   }) => {
     if (!user) return;
-    const updated = await ticketRepository.updateAssignmentAndStatus(ticket.id, updates, user.name, user.roleBadge);
-    setTicket(updated);
-    toast({ title: 'Ticket updated' });
+    try {
+      const updated = await ticketRepository.updateAssignmentAndStatus(ticket.id, updates, user.name, user.roleBadge);
+      setTicket(updated);
+      toast({ title: 'Ticket updated' });
+    } catch (err) {
+      toast({ title: 'Update failed', description: err instanceof Error ? err.message : 'Unable to update ticket', variant: 'error' });
+    }
   };
 
   return (
@@ -195,15 +199,7 @@ export function TicketDetailPage() {
                 }
               />
               <div className="flex items-center justify-between">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => toast({ title: 'Attachment ready', description: 'Mock attachment selector simulated.' })}
-                >
-                  <Paperclip className="h-3.5 w-3.5" />
-                  Attach File
-                </Button>
+                <span className="text-xs text-gray-500">Attachments are not available.</span>
                 <Button onClick={handleSendMessage} disabled={!messageText.trim()}>
                   {replyMode === 'customer' ? 'Send Customer Reply' : 'Save Internal Note'}
                 </Button>
@@ -227,12 +223,7 @@ export function TicketDetailPage() {
               {ticket.bookingId && (
                 <div className="pt-2 border-t border-[#EEF0EC]">
                   <p className="text-gray-400">Related Booking</p>
-                  <button
-                    onClick={() => navigate(`/admin/bookings/${ticket.bookingId}`)}
-                    className="font-semibold text-[#0B4619] hover:underline mt-0.5 text-left"
-                  >
-                    {ticket.bookingSummary || ticket.bookingId}
-                  </button>
+                  <p className="font-semibold text-gray-900 mt-0.5">{ticket.bookingSummary || ticket.bookingId}</p>
                 </div>
               )}
             </div>
@@ -243,18 +234,8 @@ export function TicketDetailPage() {
             <div>
               <label className="block text-[11px] text-gray-500 mb-1">Assigned Staff</label>
               <div className="flex gap-2">
-                <Select
-                  className="flex-1 text-xs"
-                  value={ticket.assignedStaff || ''}
-                  onChange={(e) => handleUpdate({ assignedStaff: e.target.value })}
-                >
-                  <option value="">Unassigned</option>
-                  {STAFF_LIST.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
+                <span className="flex-1 text-xs">{ticket.assignedStaff || 'Unassigned'}</span>
+                {ticket.assignedStaff && <Button variant="outline" size="sm" onClick={() => void handleUpdate({ assignedStaff: '' })}>Unassign</Button>}
                 <Button
                   variant="outline"
                   size="sm"

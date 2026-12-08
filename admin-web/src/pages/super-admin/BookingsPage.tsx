@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { bookingRepository } from '@/services/repositories/bookingRepository';
 import { formatINR } from '@/lib/utils';
 import { Booking } from '@/types';
+import { useAuth } from '@/context/AuthContext';
 
 const STATUS_PILLS = [
   'All',
@@ -23,12 +24,16 @@ const STATUS_PILLS = [
 
 export function BookingsPage() {
   const navigate = useNavigate();
+  const { activeWorkspace } = useAuth();
+  const bookingPath = activeWorkspace === 'booking_manager' ? '/booking-mgr/bookings' : activeWorkspace === 'operations_manager' ? '/ops/bookings' : '/admin/bookings';
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_PILLS)[number]>('All');
 
   useEffect(() => {
-    bookingRepository.list().then(setBookings);
+    bookingRepository.list().then(setBookings).catch((err: unknown) =>
+      setError(err instanceof Error ? err.message : 'Unable to load bookings'));
   }, []);
 
   const filtered = useMemo(() => {
@@ -53,6 +58,7 @@ export function BookingsPage() {
           Monitor live service bookings across all lifecycle states and inspect or intervene on escalated jobs
         </p>
       </div>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
       <Card className="p-4 space-y-3">
         <div className="relative max-w-md">
@@ -113,13 +119,13 @@ export function BookingsPage() {
                   </td>
                   <td className="py-3.5 px-3 text-gray-500 whitespace-nowrap">{b.createdAt}</td>
                   <td className="py-3.5 px-4 text-right">
-                    <Button size="sm" onClick={() => navigate(`/admin/bookings/${b.id}`)}>
+                    <Button size="sm" onClick={() => navigate(`${bookingPath}/${b.id}`)}>
                       Inspect
                     </Button>
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && (
+              {!error && filtered.length === 0 && (
                 <tr>
                   <td colSpan={10} className="py-8 text-center text-gray-500">
                     No bookings match the selected filters.

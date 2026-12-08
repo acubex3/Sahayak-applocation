@@ -9,19 +9,9 @@ npm install
 npm run dev
 ```
 
-## Demo Accounts (Frontend Simulation Only)
-On the `/login` screen, you can sign in with any of the 8 pre-configured demo accounts:
-- **Super Admin** (`vikram.rao@sahayak.app`) — Full access + multi-workspace switcher
-- **Help & Support** (`neha.support@sahayak.app`)
-- **Booking Manager** (`rohan.bookings@sahayak.app`)
-- **Verification Executive** (`kavita.verify@sahayak.app`)
-- **Refund Manager** (`karan.finance@sahayak.app`)
-- **Technical Manager** (`arjun.tech@sahayak.app`)
-- **Customer Relationship Manager** (`priya.crm@sahayak.app`)
-- **Operations Manager** (`siddharth.ops@sahayak.app`)
-
-## Future Spring Boot Integration
+## Backend integration
 1. Copy `.env.example` to `.env`
-2. Set `VITE_API_BASE_URL` to your Spring Boot backend URL (e.g., `http://localhost:8080/api/admin`)
-3. Set `VITE_USE_MOCK_API=false`
-4. All UI screens consume data through `src/services/repositories/*`, which delegate to `src/services/api/httpClient.ts` when `USE_MOCK_API` is `false`.
+2. Set `VITE_API_BASE_URL` to the admin API URL (e.g., `http://localhost:8080/api/v1/admin`).
+3. Sign in with an administrator or staff account created by the backend.
+
+The dashboard, partner verification, bookings, support tickets, staff, audit log and notification broadcast use the admin API. Screens without backend support are marked unavailable; demo roles and simulated records are not shown. Custom role policies and notification history are not supported. Use HTTPS for deployed portals and APIs.

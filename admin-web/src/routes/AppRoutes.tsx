@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, matchPath } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { WORKSPACE_META } from '@/services/mock/auth.mock';
 import { WorkspaceId } from '@/types';
@@ -53,8 +53,19 @@ function RequireWorkspace({
   children: React.ReactNode;
 }) {
   const { hasWorkspaceAccess } = useAuth();
+  const { pathname } = useLocation();
   if (!hasWorkspaceAccess(workspace)) {
     return <AccessDenied />;
+  }
+  const livePaths: Partial<Record<WorkspaceId, string[]>> = {
+    super_admin: ['/admin/dashboard', '/admin/sahayaks', '/admin/bookings', '/admin/bookings/:id', '/admin/tickets', '/admin/tickets/:id', '/admin/staff', '/admin/roles', '/admin/audit-logs', '/admin/notifications'],
+    help_support: ['/support/assigned', '/support/tickets/:id'],
+    booking_manager: ['/booking-mgr/overview', '/booking-mgr/list', '/booking-mgr/bookings/:id'],
+    verification_exec: ['/verification/applications'],
+    operations_manager: ['/ops/dashboard', '/ops/bookings', '/ops/bookings/:id'],
+  };
+  if (!livePaths[workspace]?.some((path) => matchPath({ path, end: true }, pathname))) {
+    return <div className="p-6 text-sm text-gray-700">This feature is unavailable until its backend integration is ready.</div>;
   }
   return <>{children}</>;
 }
@@ -104,7 +115,7 @@ export function AppRoutes() {
         <Route path="/admin/settings" element={<RequireWorkspace workspace="super_admin"><SettingsPage /></RequireWorkspace>} />
 
         {/* Help & Support Workspace */}
-        <Route path="/support/assigned" element={<RequireWorkspace workspace="help_support"><SupportWorkspacePage view="assigned" /></RequireWorkspace>} />
+        <Route path="/support/assigned" element={<RequireWorkspace workspace="help_support"><TicketsPage /></RequireWorkspace>} />
         <Route path="/support/new" element={<RequireWorkspace workspace="help_support"><SupportWorkspacePage view="new" /></RequireWorkspace>} />
         <Route path="/support/customer-complaints" element={<RequireWorkspace workspace="help_support"><SupportWorkspacePage view="customer-complaints" /></RequireWorkspace>} />
         <Route path="/support/sahayak-complaints" element={<RequireWorkspace workspace="help_support"><SupportWorkspacePage view="sahayak-complaints" /></RequireWorkspace>} />
@@ -115,8 +126,8 @@ export function AppRoutes() {
         <Route path="/support/tickets/:id" element={<RequireWorkspace workspace="help_support"><TicketDetailPage /></RequireWorkspace>} />
 
         {/* Booking Manager Workspace */}
-        <Route path="/booking-mgr/overview" element={<RequireWorkspace workspace="booking_manager"><BookingWorkspacePage view="overview" /></RequireWorkspace>} />
-        <Route path="/booking-mgr/list" element={<RequireWorkspace workspace="booking_manager"><BookingWorkspacePage view="list" /></RequireWorkspace>} />
+        <Route path="/booking-mgr/overview" element={<RequireWorkspace workspace="booking_manager"><BookingsPage /></RequireWorkspace>} />
+        <Route path="/booking-mgr/list" element={<RequireWorkspace workspace="booking_manager"><BookingsPage /></RequireWorkspace>} />
         <Route path="/booking-mgr/calendar" element={<RequireWorkspace workspace="booking_manager"><BookingWorkspacePage view="calendar" /></RequireWorkspace>} />
         <Route path="/booking-mgr/active" element={<RequireWorkspace workspace="booking_manager"><BookingWorkspacePage view="active" /></RequireWorkspace>} />
         <Route path="/booking-mgr/cancellations" element={<RequireWorkspace workspace="booking_manager"><BookingWorkspacePage view="cancellations" /></RequireWorkspace>} />
@@ -125,7 +136,7 @@ export function AppRoutes() {
         <Route path="/booking-mgr/bookings/:id" element={<RequireWorkspace workspace="booking_manager"><BookingDetailPage /></RequireWorkspace>} />
 
         {/* Verification Executive Workspace */}
-        <Route path="/verification/applications" element={<RequireWorkspace workspace="verification_exec"><VerificationWorkspacePage view="applications" /></RequireWorkspace>} />
+        <Route path="/verification/applications" element={<RequireWorkspace workspace="verification_exec"><SahayaksPage /></RequireWorkspace>} />
         <Route path="/verification/pending" element={<RequireWorkspace workspace="verification_exec"><VerificationWorkspacePage view="pending" /></RequireWorkspace>} />
         <Route path="/verification/documents" element={<RequireWorkspace workspace="verification_exec"><VerificationWorkspacePage view="documents" /></RequireWorkspace>} />
         <Route path="/verification/decisions" element={<RequireWorkspace workspace="verification_exec"><VerificationWorkspacePage view="decisions" /></RequireWorkspace>} />
@@ -163,8 +174,8 @@ export function AppRoutes() {
         <Route path="/crm/follow-ups" element={<RequireWorkspace workspace="crm"><CrmWorkspacePage view="follow-ups" /></RequireWorkspace>} />
 
         {/* Operations Manager Workspace */}
-        <Route path="/ops/dashboard" element={<RequireWorkspace workspace="operations_manager"><OpsWorkspacePage view="dashboard" /></RequireWorkspace>} />
-        <Route path="/ops/bookings" element={<RequireWorkspace workspace="operations_manager"><OpsWorkspacePage view="bookings" /></RequireWorkspace>} />
+        <Route path="/ops/dashboard" element={<RequireWorkspace workspace="operations_manager"><BookingsPage /></RequireWorkspace>} />
+        <Route path="/ops/bookings" element={<RequireWorkspace workspace="operations_manager"><BookingsPage /></RequireWorkspace>} />
         <Route path="/ops/bookings/:id" element={<RequireWorkspace workspace="operations_manager"><BookingDetailPage /></RequireWorkspace>} />
         <Route path="/ops/sahayak-activity" element={<RequireWorkspace workspace="operations_manager"><OpsWorkspacePage view="sahayak-activity" /></RequireWorkspace>} />
         <Route path="/ops/category-performance" element={<RequireWorkspace workspace="operations_manager"><OpsWorkspacePage view="category-performance" /></RequireWorkspace>} />

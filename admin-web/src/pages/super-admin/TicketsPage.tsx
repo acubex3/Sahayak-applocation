@@ -29,7 +29,8 @@ type CreateTicketForm = z.infer<typeof createTicketSchema>;
 
 export function TicketsPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, activeWorkspace } = useAuth();
+  const ticketPath = activeWorkspace === 'help_support' ? '/support/tickets' : '/admin/tickets';
   const { toast } = useToast();
 
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -39,8 +40,10 @@ export function TicketsPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [requesterFilter, setRequesterFilter] = useState('All');
   const [showCreate, setShowCreate] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
-  const load = () => ticketRepository.list().then(setTickets);
+  const load = () => ticketRepository.list().then((items) => { setLoadError(''); setTickets(items); }).catch((err: unknown) =>
+    setLoadError(err instanceof Error ? err.message : 'Unable to load tickets'));
   useEffect(() => {
     load();
   }, []);
@@ -61,23 +64,27 @@ export function TicketsPage() {
 
   const onCreateSubmit = async (values: CreateTicketForm) => {
     if (!user) return;
-    const created = await ticketRepository.create(
-      {
-        subject: values.subject,
-        category: values.category,
-        description: values.description,
-        requesterName: values.requesterName,
-        requesterType: values.requesterType,
-        priority: values.priority as TicketPriority,
-        bookingId: values.bookingId,
-      },
-      user.name,
-      user.roleBadge
-    );
-    reset();
-    setShowCreate(false);
-    await load();
-    toast({ title: 'Ticket Created', description: `${created.id} assigned to ${user.name}.` });
+    try {
+      const created = await ticketRepository.create(
+        {
+          subject: values.subject,
+          category: values.category,
+          description: values.description,
+          requesterName: values.requesterName,
+          requesterType: values.requesterType,
+          priority: values.priority as TicketPriority,
+          bookingId: values.bookingId,
+        },
+        user.name,
+        user.roleBadge
+      );
+      reset();
+      setShowCreate(false);
+      await load();
+      toast({ title: 'Ticket Created', description: `${created.id} created.` });
+    } catch (err) {
+      toast({ title: 'Ticket creation failed', description: err instanceof Error ? err.message : 'Unable to create ticket', variant: 'error' });
+    }
   };
 
   const filtered = useMemo(() => {
@@ -106,6 +113,7 @@ export function TicketsPage() {
             Manage customer and Sahayak support requests, assignments, escalations, and SLA resolution
           </p>
         </div>
+        {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
         <Button onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4" />
           Create Ticket
@@ -206,7 +214,7 @@ export function TicketsPage() {
                     <StatusBadge status={t.status} />
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <Button size="sm" onClick={() => navigate(`/admin/tickets/${t.id}`)}>
+                    <Button size="sm" onClick={() => navigate(`${ticketPath}/${t.id}`)}>
                       Open
                     </Button>
                   </td>

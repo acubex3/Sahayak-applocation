@@ -161,7 +161,7 @@ export function toAuditLog(a: ActivityDto): AuditLogEntry {
     id: a.id,
     timestamp: new Date(a.createdAt).toLocaleString('en-IN', { ...DATE_OPTIONS, hour: '2-digit', minute: '2-digit' }),
     actorName: a.adminEmail,
-    actorRole: 'Super Admin',
+    actorRole: '',
     action: a.action,
     module: a.targetType,
     targetId: a.targetId ?? '',
