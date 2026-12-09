@@ -22,7 +22,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as AuthSession) : null;
+      if (!saved) return null;
+      const restored = JSON.parse(saved) as AuthSession;
+      if (restored.token?.startsWith('mock-jwt-')) {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem('sahayak_admin_token');
+        return null;
+      }
+      return restored;
     } catch {
       return null;
     }
