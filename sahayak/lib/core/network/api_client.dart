@@ -36,8 +36,8 @@ class ApiClient {
     required this.tokenManager,
     String? baseUrl,
     http.Client? httpClient,
-  }) : baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
-       _http = httpClient ?? http.Client();
+  })  : baseUrl = baseUrl ?? AppConfig.apiBaseUrl,
+        _http = httpClient ?? http.Client();
 
   final AuthTokenManager tokenManager;
   final String baseUrl;
@@ -50,18 +50,21 @@ class ApiClient {
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, String>? queryParams,
-  }) => _request('GET', path, queryParams: queryParams);
+  }) =>
+      _request('GET', path, queryParams: queryParams);
 
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
     String? idempotencyKey,
-  }) => _request('POST', path, body: body, idempotencyKey: idempotencyKey);
+  }) =>
+      _request('POST', path, body: body, idempotencyKey: idempotencyKey);
 
   Future<Map<String, dynamic>> put(
     String path, {
     Map<String, dynamic>? body,
-  }) => _request('PUT', path, body: body);
+  }) =>
+      _request('PUT', path, body: body);
 
   Future<Map<String, dynamic>> delete(String path) => _request('DELETE', path);
 
@@ -74,9 +77,8 @@ class ApiClient {
     bool retried = false,
   }) async {
     final uri = Uri.parse('$baseUrl$path').replace(
-      queryParameters: (queryParams == null || queryParams.isEmpty)
-          ? null
-          : queryParams,
+      queryParameters:
+          (queryParams == null || queryParams.isEmpty) ? null : queryParams,
     );
     try {
       final req = http.Request(method, uri)
@@ -92,10 +94,9 @@ class ApiClient {
         req.body = jsonEncode(body);
       }
 
-      final streamed = await _http
-          .send(req)
+      final streamed = await _http.send(req).timeout(AppConfig.receiveTimeout);
+      final res = await http.Response.fromStream(streamed)
           .timeout(AppConfig.receiveTimeout);
-      final res = await http.Response.fromStream(streamed);
       final map = _decode(res);
       if (map != null) return map;
 
@@ -109,13 +110,18 @@ class ApiClient {
           retried: true,
         );
       }
-      throw _error(res, _decodeMap(res));
+      throw _error(res, method);
     } on http.ClientException {
-      throw const NetworkException();
+      throw NetworkException(method == 'GET'
+          ? 'Could not connect. Please check your internet and try again.'
+          : 'Connection lost. We could not confirm if your request completed. Please check before trying again.');
     } on TimeoutException {
-      throw const NetworkException('Connection timed out. Please try again.');
+      throw NetworkException(method == 'GET'
+          ? 'The request took too long. Please check your connection and try again.'
+          : 'The request took too long. We could not confirm if it completed. Please check before trying again.');
     } on FormatException {
-      throw const ServerException('Unexpected server response format.');
+      throw const ServerException(
+          'We could not process the response. Please try again.');
     }
   }
 
@@ -138,10 +144,9 @@ class ApiClient {
         ..fields.addAll(fields)
         ..files.add(await http.MultipartFile.fromPath(fileField, filePath));
 
-      final streamed = await _http
-          .send(req)
+      final streamed = await _http.send(req).timeout(AppConfig.receiveTimeout);
+      final res = await http.Response.fromStream(streamed)
           .timeout(AppConfig.receiveTimeout);
-      final res = await http.Response.fromStream(streamed);
       final map = _decode(res);
       if (map != null) return map;
 
@@ -154,13 +159,16 @@ class ApiClient {
           retried: true,
         );
       }
-      throw _error(res, _decodeMap(res));
+      throw _error(res, 'POST');
     } on http.ClientException {
-      throw const NetworkException();
+      throw const NetworkException(
+          'Connection lost. We could not confirm if the upload completed. Please check before trying again.');
     } on TimeoutException {
-      throw const NetworkException('Connection timed out. Please try again.');
+      throw const NetworkException(
+          'The upload took too long. We could not confirm if it completed. Please check before trying again.');
     } on FormatException {
-      throw const ServerException('Unexpected server response format.');
+      throw const ServerException(
+          'We could not process the response. Please try again.');
     }
   }
 
@@ -187,19 +195,48 @@ class ApiClient {
         await onUnauthorized!();
   }
 
-  AppException _error(http.Response res, Map<String, dynamic> map) {
-    final msg = map['message'] as String? ?? 'Request failed';
+  AppException _error(http.Response res, String method) {
+    String? message;
+    if (res.statusCode < 500) {
+      try {
+        final map = _decodeMap(res);
+        final candidate = map['message'];
+        if (map['success'] == false &&
+            candidate is String &&
+            candidate.trim().isNotEmpty &&
+            candidate.length <= 200 &&
+            !RegExp(r'[<>\r\n]').hasMatch(candidate)) {
+          message = candidate;
+        }
+      } on FormatException {
+        // Proxies can return HTML or empty bodies instead of an API envelope.
+      }
+    }
     switch (res.statusCode) {
       case 400:
-        return ValidationException(msg);
+        return ValidationException(
+            message ?? 'Please check your details and try again.');
       case 401:
-        return AuthException(msg);
+        return AuthException(message ?? 'Please sign in again to continue.');
+      case 403:
+        return AppException(message ?? 'You do not have permission to do this.',
+            statusCode: 403);
       case 404:
-        return NotFoundException(msg);
+        return NotFoundException(
+            message ?? 'We could not find what you requested.');
       case 409:
-        return BookingException(msg);
+        return BookingException(message ??
+            'This request could not be completed. Please refresh and try again.');
+      case 429:
+        return const AppException(
+            'Too many requests. Please wait a moment and try again.',
+            statusCode: 429);
       default:
-        return ServerException(msg, res.statusCode);
+        return ServerException(
+            method == 'GET'
+                ? 'Something went wrong on our end. Please try again later.'
+                : 'We could not confirm if your request completed. Please check before trying again.',
+            res.statusCode);
     }
   }
 

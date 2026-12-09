@@ -30,7 +30,18 @@ public final class BookingDtos {
             @NotBlank @Size(max = 1000) String requirements,
             @NotBlank @Size(max = 255) String address,
             @NotNull Instant scheduledAt,
-            boolean urgent) {
+            boolean urgent,
+            boolean priceAgreementEnabled,
+            @Min(0) @Max(50000) Integer expectedServiceAmount) {
+    }
+
+    public record PriceOfferRequest(@NotNull @Min(0) @Max(50000) Integer amount, @NotNull Long version) {
+    }
+
+    public record AcceptPriceOfferRequest(@NotNull UUID offerId) {
+    }
+
+    public record AcceptBookingRequest(@NotNull Long version) {
     }
 
     public record RescheduleRequest(@NotNull Instant scheduledAt) {
@@ -54,8 +65,8 @@ public final class BookingDtos {
 
     public record CompletionRequest(
             @NotBlank @Size(max = 1000) String workDescription,
-            @Min(1) int serviceAmount,
-            @Valid List<LineItemDto> materials,
+            @Min(0) int serviceAmount,
+            List<@NotNull @Valid LineItemDto> materials,
             @Size(max = 1000) String additionalWork,
             @Min(0) int additionalCharges) {
     }
@@ -113,6 +124,10 @@ public final class BookingDtos {
             String address,
             Instant scheduledAt,
             int baseAmount,
+            boolean priceAgreementEnabled,
+            UUID offerId,
+            Integer offerAmount,
+            String offerBy,
             BookingStatus status,
             Instant createdAt,
             boolean urgent,
@@ -140,6 +155,10 @@ public final class BookingDtos {
                     b.getAddress(),
                     b.getScheduledAt(),
                     b.getBaseAmount(),
+                    b.isPriceAgreementEnabled(),
+                    b.getOfferId(),
+                    b.getOfferAmount(),
+                    b.getOfferBy(),
                     b.getStatus(),
                     b.getCreatedAt(),
                     b.isUrgent(),

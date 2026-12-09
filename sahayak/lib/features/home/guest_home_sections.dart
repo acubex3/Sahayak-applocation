@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/category_style.dart';
+import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../data/faq_content.dart';
 import '../../data/providers.dart';
@@ -107,9 +108,8 @@ class PopularServicesSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cats = (ref.watch(categoriesProvider).valueOrNull ?? const [])
-        .take(4)
-        .toList();
+    final categories = ref.watch(categoriesProvider);
+    final cats = (categories.valueOrNull ?? const []).take(4).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -118,55 +118,62 @@ class PopularServicesSection extends ConsumerWidget {
           action: 'See all',
           onAction: () => context.go('/g/search'),
         ),
-        SizedBox(
-          height:
-              96 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
-          child: cats.isEmpty
-              ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-              : ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: cats.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) {
-                    final c = cats[i];
-                    final st = CategoryStyle.of(c.id);
-                    return SizedBox(
-                      width: 92,
-                      child: SoftCard(
-                        radius: AppRadius.md,
-                        borderColor: st.tint,
-                        padding: const EdgeInsets.all(8),
-                        onTap: () => onTap(c.id),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: st.tint,
-                                shape: BoxShape.circle,
+        if (categories.hasError && !categories.hasValue)
+          ErrorState(
+              error: categories.error!,
+              onRetry: () => ref.invalidate(categoriesProvider))
+        else if (!categories.isLoading && cats.isEmpty)
+          const Text('No services available right now.', style: AppText.body)
+        else
+          SizedBox(
+            height:
+                96 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
+            child: cats.isEmpty
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: cats.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (_, i) {
+                      final c = cats[i];
+                      final st = CategoryStyle.of(c.id);
+                      return SizedBox(
+                        width: 92,
+                        child: SoftCard(
+                          radius: AppRadius.md,
+                          borderColor: st.tint,
+                          padding: const EdgeInsets.all(8),
+                          onTap: () => onTap(c.id),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: st.tint,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(c.icon, size: 19, color: st.color),
                               ),
-                              child: Icon(c.icon, size: 19, color: st.color),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              c.name,
-                              maxLines: 2,
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
+                              const SizedBox(height: 6),
+                              Text(
+                                c.name,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-        ),
+                      );
+                    },
+                  ),
+          ),
       ],
     );
   }
@@ -252,30 +259,30 @@ class BenefitsSection extends StatelessWidget {
   ];
 
   Widget _col(String title, List<String> items) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: AppText.title),
-        const SizedBox(height: 8),
-        for (final i in items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.check_circle,
-                  size: 14,
-                  color: AppColors.success,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: AppText.title),
+            const SizedBox(height: 8),
+            for (final i in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      size: 14,
+                      color: AppColors.success,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(i, style: AppText.caption)),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Expanded(child: Text(i, style: AppText.caption)),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
+              ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {

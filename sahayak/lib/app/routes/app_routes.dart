@@ -25,6 +25,7 @@ import '../../features/partner/partner_earnings_screen.dart';
 import '../../features/partner/partner_home_screen.dart';
 import '../../features/partner/partner_jobs_screen.dart';
 import '../../features/partner/partner_profile_screen.dart';
+import '../../features/partner/partner_rates_screen.dart';
 import '../../features/partner/subscription_plans_screen.dart';
 import '../../features/partner/working_hours_screen.dart';
 import '../../features/payments/payment_history_screen.dart';
@@ -248,6 +249,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.partnerWorkingHours,
         builder: (_, __) => const WorkingHoursScreen(),
+      ),
+      GoRoute(
+        path: '/p/services-rates',
+        builder: (_, __) => const PartnerRatesScreen(),
       ),
 
       // ---- Guest shell

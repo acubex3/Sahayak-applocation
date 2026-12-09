@@ -1,12 +1,18 @@
 package com.sahayak.catalogue.web;
 
 import com.sahayak.catalogue.service.CatalogueService;
+import com.sahayak.catalogue.service.PartnerRateService;
+import com.sahayak.catalogue.service.PartnerRateService.ProposalDto;
+import com.sahayak.catalogue.service.PartnerRateService.ProposalRequest;
+import com.sahayak.catalogue.service.PartnerRateService.RatesDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.ListingStatusDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.PartnerListingRequest;
 import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import jakarta.validation.Valid;
 
 /** Called by admin-service only. Not routed through the gateway. */
 @RestController
@@ -24,11 +31,28 @@ public class InternalListingController {
 
     private final CatalogueService catalogueService;
     private final String internalToken;
+    private final PartnerRateService rates;
 
     public InternalListingController(CatalogueService catalogueService,
-                                     @Value("${sahayak.internal.token}") String internalToken) {
+                                     @Value("${sahayak.internal.token}") String internalToken,
+                                     PartnerRateService rates) {
         this.catalogueService = catalogueService;
         this.internalToken = internalToken;
+        this.rates = rates;
+    }
+
+    @GetMapping("/{id}/rates")
+    public ApiResponse<RatesDto> rates(@RequestHeader(value = TOKEN_HEADER, required = false) String token,
+                                      @PathVariable String id) {
+        requireInternalToken(token);
+        return ApiResponse.ok(rates.list(id));
+    }
+
+    @PostMapping("/{id}/rates")
+    public ApiResponse<ProposalDto> propose(@RequestHeader(value = TOKEN_HEADER, required = false) String token,
+                                             @PathVariable String id, @Valid @RequestBody ProposalRequest request) {
+        requireInternalToken(token);
+        return ApiResponse.ok(rates.propose(id, request));
     }
 
     @PostMapping

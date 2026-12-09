@@ -37,24 +37,22 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
   late ResultFilters _filters = widget.initialFilters;
 
   List<Sahayak> _apply(List<Sahayak> list) => list.where((s) {
-    if (_filters.availableNow && !s.isAvailable) return false;
-    if (_filters.minRating != null && s.rating < _filters.minRating!) {
-      return false;
-    }
-    if (_filters.maxKm != null && s.distanceKm > _filters.maxKm!) {
-      return false;
-    }
-    if (_filters.maxFee != null && s.visitFee > _filters.maxFee!) {
-      return false;
-    }
-    return true;
-  }).toList();
+        if (_filters.availableNow && !s.isAvailable) return false;
+        if (_filters.minRating != null && s.rating < _filters.minRating!) {
+          return false;
+        }
+        if (_filters.maxKm != null && s.distanceKm > _filters.maxKm!) {
+          return false;
+        }
+        return true;
+      }).toList();
 
   void _book(Sahayak s) {
     if (ref.read(sessionProvider).isGuest) {
       showAuthPrompt(
         context,
-        message: 'Sign in or register to book a Sahayak. You can keep browsing without an account.',
+        message:
+            'Sign in or register to book a Sahayak. You can keep browsing without an account.',
       );
     } else {
       context.push('/book/${s.id}');
@@ -75,7 +73,8 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
     final categoryName = category?.name ?? 'Service';
     final value = ref.watch(sahayaksProvider(widget.categoryId));
     final count = value.valueOrNull?.length;
-    final favIds = ref.watch(favouritesProvider).valueOrNull ?? const <String>{};
+    final favIds =
+        ref.watch(favouritesProvider).valueOrNull ?? const <String>{};
 
     return ScrollPage(
       onRefresh: () async =>
@@ -151,17 +150,6 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              FilterChipPill(
-                label: 'Under ₹250',
-                selected: _filters.maxFee == 250,
-                onTap: () => setState(
-                  () => _filters = _filters.copyWith(
-                    maxFee: 250,
-                    clearMaxFee: _filters.maxFee == 250,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -178,17 +166,21 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
             final near = list.where((s) => s.distanceKm < 1).toList();
             final others = list.where((s) => s.distanceKm >= 1).toList();
             Widget card(Sahayak s) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SahayakCard(
-                sahayak: s,
-                isFavourite: favIds.contains(s.id),
-                onToggleFavourite: widget.isGuest
-                    ? null
-                    : () => ref.read(favouritesProvider.notifier).toggle(s.id),
-                onOpen: () => context.push('/sahayak/${s.id}'),
-                onAction: () => _book(s),
-              ),
-            );
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: SahayakCard(
+                    sahayak: s,
+                    isFavourite: favIds.contains(s.id),
+                    onToggleFavourite: widget.isGuest
+                        ? null
+                        : () => runUserAction(
+                            context,
+                            () => ref
+                                .read(favouritesProvider.notifier)
+                                .toggle(s.id)),
+                    onOpen: () => context.push('/sahayak/${s.id}'),
+                    onAction: () => _book(s),
+                  ),
+                );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

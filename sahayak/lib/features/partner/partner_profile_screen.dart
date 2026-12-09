@@ -75,7 +75,7 @@ class PartnerProfileScreen extends ConsumerWidget {
                     Text(
                       sub != null && sub.expiresAt != null
                           ? '${sub.isActive ? 'Active' : 'Expired'} · Renews ${formatWhen(sub.expiresAt!)}'
-                          : 'Plans starting from ₹199/month',
+                          : 'Plans are currently unavailable',
                       style: AppText.caption,
                     ),
                   ],
@@ -106,6 +106,12 @@ class PartnerProfileScreen extends ConsumerWidget {
               title: 'Working Hours & Availability',
               subtitle: 'Weekly hours, breaks, holidays & blocked slots',
               onTap: () => context.push('/p/working-hours'),
+            ),
+            MenuRow(
+              icon: Icons.price_change_outlined,
+              title: 'Services & Prices',
+              subtitle: 'Review and approve proposed service prices',
+              onTap: () => context.push('/p/services-rates'),
             ),
             MenuRow(
               icon: Icons.receipt_long_outlined,

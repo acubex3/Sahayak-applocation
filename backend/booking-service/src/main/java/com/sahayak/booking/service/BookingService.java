@@ -83,11 +83,13 @@ public class BookingService {
     private final BookingProperties properties;
     private final Clock clock;
     private final BookingLocationRepository locations;
+    private final PartnerAccessService access;
     private final SecureRandom random = new SecureRandom();
 
     public BookingService(BookingRepository bookings, PartnerLinkRepository partnerLinks,
                           CatalogueClient catalogue, OutboxService outbox,
-                          BookingProperties properties, Clock clock, BookingLocationRepository locations) {
+                          BookingProperties properties, Clock clock, BookingLocationRepository locations,
+                          PartnerAccessService access) {
         this.bookings = bookings;
         this.partnerLinks = partnerLinks;
         this.catalogue = catalogue;
@@ -95,10 +97,17 @@ public class BookingService {
         this.properties = properties;
         this.clock = clock;
         this.locations = locations;
+        this.access = access;
     }
 
     public BookingDto create(AuthUser user, CreateBookingRequest req) {
         requireCustomer(user);
+        if (!req.priceAgreementEnabled()) {
+            throw ApiException.badRequest("Please update the app to book with agreed service pricing");
+        }
+        if (req.expectedServiceAmount() == null) {
+            throw ApiException.badRequest("Please update the app to confirm the service price");
+        }
         Instant now = clock.instant();
         String requirements = req.requirements().trim();
         String address = req.address().trim();
@@ -119,6 +128,9 @@ public class BookingService {
                 .filter(r -> r.title().equalsIgnoreCase(service))
                 .findFirst()
                 .orElseThrow(() -> ApiException.badRequest("This sahayak does not offer that service"));
+        if (rate.price() != req.expectedServiceAmount()) {
+            throw ApiException.conflict("The service price has changed. Refresh and review the current price");
+        }
         String categoryName = catalogue.categoryName(detail.summary().categoryId())
                 .orElse(detail.summary().categoryId());
 
@@ -130,6 +142,7 @@ public class BookingService {
         Booking booking = Booking.request(nextReference(now), user.id(), req.customerName().trim(),
                 req.sahayakId(), detail.summary().name(), detail.summary().title(), categoryName,
                 rate.title(), requirements, address, req.scheduledAt(), rate.price(), req.urgent(), now);
+        booking.enablePriceAgreement();
         bookings.save(booking);
         notifyPartner(booking, JOB_ALERT, "New booking request",
                 booking.getReference() + " for " + booking.getService() + " is waiting for your response");
@@ -156,13 +169,47 @@ public class BookingService {
         return BookingDto.from(visible(user, id));
     }
 
-    public BookingDto accept(AuthUser user, UUID id) {
+    public BookingDto proposePrice(AuthUser user, UUID id, int amount, Long version) {
+        Booking booking = visible(user, id);
+        if (!user.isCustomer() && !user.isPartner()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only booking participants can make offers");
+        }
+        booking.checkVersion(version);
+        booking.proposePrice(user.role(), amount, clock.instant());
+        if (user.isCustomer()) {
+            notifyPartner(booking, JOB_ALERT, "New price offer", booking.getReference() + " has a new price offer");
+        } else {
+            notifyCustomer(booking, UPDATE, "New price offer", booking.getReference() + " has a new price offer");
+        }
+        bookings.flush();
+        return BookingDto.from(booking);
+    }
+
+    public BookingDto agreePrice(AuthUser user, UUID id, UUID offerId) {
+        Booking booking = visible(user, id);
+        if (!user.isCustomer() && !user.isPartner()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only booking participants can accept offers");
+        }
+        booking.agreePrice(user.role(), offerId, clock.instant());
+        if (user.isCustomer()) {
+            notifyPartner(booking, JOB_ALERT, "Price agreed", booking.getReference() + " price offer was accepted");
+        } else {
+            notifyCustomer(booking, UPDATE, "Price agreed", booking.getReference() + " price offer was accepted");
+        }
+        bookings.flush();
+        return BookingDto.from(booking);
+    }
+
+    public BookingDto accept(AuthUser user, UUID id, Long expectedVersion) {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
+        booking.checkPriceForAcceptance(expectedVersion);
+        if (booking.isPriceAgreementEnabled()) access.requireAccess(user.id());
         booking.moveTo(ACCEPTED, "Accepted by sahayak", now);
         booking.markAccepted(now);
         notifyCustomer(booking, BOOKING, "Booking accepted",
                 booking.getReference() + " was accepted by " + booking.getSahayakName());
+        bookings.flush();
         return BookingDto.from(booking);
     }
 
@@ -364,6 +411,9 @@ public class BookingService {
 
     public PartnerLinkDto linkPartner(AuthUser user, String sahayakId) {
         requirePartner(user);
+        if (!user.id().toString().equals(sahayakId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "You can only link your own listing");
+        }
         catalogue.findSahayak(sahayakId).orElseThrow(() -> ApiException.notFound("Sahayak not found"));
         Optional<PartnerLink> existing = partnerLinks.findById(user.id());
         if (existing.isPresent()) {
@@ -385,6 +435,7 @@ public class BookingService {
 
     private void notifyPartner(Booking booking, Kind kind, String title, String body) {
         partnerLinks.findBySahayakId(booking.getSahayakId())
+                .filter(link -> link.getUserId().toString().equals(booking.getSahayakId()))
                 .ifPresent(link -> outbox.enqueue(link.getUserId(), kind, title, body, booking.getId()));
     }
 
@@ -427,7 +478,8 @@ public class BookingService {
     }
 
     private Optional<String> linkedSahayakId(AuthUser user) {
-        return partnerLinks.findById(user.id()).map(PartnerLink::getSahayakId);
+        return partnerLinks.findById(user.id()).map(PartnerLink::getSahayakId)
+                .filter(id -> id.equals(user.id().toString()));
     }
 
     private String nextReference(Instant now) {

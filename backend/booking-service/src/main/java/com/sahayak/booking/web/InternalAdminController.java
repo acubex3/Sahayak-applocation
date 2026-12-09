@@ -1,6 +1,10 @@
 package com.sahayak.booking.web;
 
 import com.sahayak.booking.service.AdminOpsService;
+import com.sahayak.booking.service.PartnerAccessService;
+import com.sahayak.booking.service.PartnerAccessService.GrantDto;
+import com.sahayak.booking.service.SubscriptionPlanService;
+import com.sahayak.booking.service.SubscriptionPlanService.PlanDto;
 import com.sahayak.booking.web.dto.AdminOpsDtos.AssignRequest;
 import com.sahayak.booking.web.dto.AdminOpsDtos.BookingDetailDto;
 import com.sahayak.booking.web.dto.AdminOpsDtos.CancelRequest;
@@ -15,6 +19,11 @@ import com.sahayak.booking.web.dto.BookingDtos.BookingDto;
 import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +37,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 
 /**
  * Operations API called only by admin-service. Not routed by the gateway; guarded by the X-Internal-Token header.
@@ -40,10 +50,55 @@ public class InternalAdminController {
 
     private final AdminOpsService ops;
     private final String internalToken;
+    private final PartnerAccessService access;
+    private final SubscriptionPlanService plans;
 
-    public InternalAdminController(AdminOpsService ops, @Value("${sahayak.internal.token}") String internalToken) {
+    public InternalAdminController(AdminOpsService ops, @Value("${sahayak.internal.token}") String internalToken,
+                                   PartnerAccessService access, SubscriptionPlanService plans) {
         this.ops = ops;
         this.internalToken = internalToken;
+        this.access = access;
+        this.plans = plans;
+    }
+
+    public record GrantRequest(@NotNull Instant expiresAt, @Size(max = 500) String reason,
+                               @NotBlank @Size(max = 255) String performedBy) {}
+    public record RevokeGrantRequest(@NotBlank @Size(max = 255) String performedBy) {}
+    public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+
+    @GetMapping("/subscription-plans")
+    public ApiResponse<List<PlanDto>> plans(@RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(plans.list());
+    }
+
+    @PostMapping("/subscription-plans/{type}")
+    public ApiResponse<PlanDto> configurePlan(@RequestHeader(value = HEADER, required = false) String token,
+                                               @PathVariable String type, @Valid @RequestBody PlanRequest body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(plans.configure(type, body.price(), body.enabled()));
+    }
+
+    @GetMapping("/partners/{id}/access")
+    public ApiResponse<List<GrantDto>> access(@RequestHeader(value = HEADER, required = false) String token,
+                                              @PathVariable UUID id) {
+        requireInternalToken(token);
+        return ApiResponse.ok(access.list(id));
+    }
+
+    @PostMapping("/partners/{id}/access")
+    public ApiResponse<GrantDto> grant(@RequestHeader(value = HEADER, required = false) String token,
+                                       @PathVariable UUID id, @Valid @RequestBody GrantRequest body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(access.grant(id, body.expiresAt(), body.reason(), body.performedBy()));
+    }
+
+    @PostMapping("/partners/{id}/access/{grantId}/revoke")
+    public ApiResponse<GrantDto> revoke(@RequestHeader(value = HEADER, required = false) String token,
+                                        @PathVariable UUID id, @PathVariable UUID grantId,
+                                        @Valid @RequestBody RevokeGrantRequest body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(access.revoke(id, grantId, body.performedBy()));
     }
 
     @GetMapping("/bookings")

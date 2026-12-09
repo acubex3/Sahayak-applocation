@@ -33,6 +33,8 @@ class ApiEndpoints {
       '/sahayaks/$id/slots?date=$dateIso';
   static const String myListing = '/sahayaks/me/listing';
   static const String acceptMyListing = '/sahayaks/me/accept';
+  static const String myRates = '/sahayaks/me/rates';
+  static String acceptRate(String id) => '/sahayaks/me/rates/$id/accept';
 
   // Favourites
   static const String favourites = '/favourites';
@@ -42,6 +44,8 @@ class ApiEndpoints {
   static const String bookings = '/bookings';
   static String bookingById(String id) => '/bookings/$id';
   static String bookingAccept(String id) => '/bookings/$id/accept';
+  static String bookingOffers(String id) => '/bookings/$id/offers';
+  static String bookingAcceptOffer(String id) => '/bookings/$id/offers/accept';
   static String bookingDecline(String id) => '/bookings/$id/decline';
   static String bookingCancel(String id) => '/bookings/$id/cancel';
   static String bookingReschedule(String id) => '/bookings/$id/reschedule';
@@ -63,6 +67,8 @@ class ApiEndpoints {
   static String sahayakAvailability(String sahayakId) =>
       '/availability/$sahayakId';
   static const String partnerAvailability = '/partner/availability';
+  static const String partnerAccess = '/partner/access';
+  static const String partnerLink = '/partner/link';
   static const String partnerBlocks = '/partner/availability/blocks';
   static String partnerBlockById(String id) =>
       '/partner/availability/blocks/$id';

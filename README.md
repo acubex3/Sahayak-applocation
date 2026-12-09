@@ -28,6 +28,15 @@ Never commit credentials, keystores, or `.env` files. Config comes from environm
 - Admin portal: `cd admin-web && npm install && npm run dev`
 - Flutter app: `cd sahayak && flutter pub get && flutter run`
 
+## Booking API rollout
+
+New price-agreement bookings send `priceAgreementEnabled: true` and
+`expectedServiceAmount`, the service price shown to the customer. The backend
+rejects changed prices so the customer can review the latest rate. Partners
+must use an updated app to review and accept these bookings; older clients
+cannot create new price-agreement bookings or accept them without a version.
+Coordinate client upgrades and partner rate approvals before deploying this API.
+
 ## Hosting (Render)
 
 `render.yaml` is a Render Blueprint for the free tier (no card required). It defines six backend web services, one free Postgres database (`sahayak-db`), plus the Flutter web and admin static sites. Every backend service is public, and services call each other over their `https://<name>.onrender.com` URLs. Each service uses its own schema in the shared database (`currentSchema=auth`, `catalogue`, `notifications`, `booking`, `admin`).

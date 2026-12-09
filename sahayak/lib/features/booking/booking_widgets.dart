@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/async_states.dart';
 import '../../data/models.dart';
 
 /// Runs a booking action against the API and shows a friendly message when
@@ -17,28 +17,22 @@ Future<bool> runBookingAction(
   FutureOr<void> Function() action, {
   String? success,
 }) async {
-  try {
-    await action();
-    if (context.mounted && success != null) showToast(context, success);
-    return true;
-  } on AppException catch (e) {
-    if (context.mounted) showToast(context, e.message);
-  } catch (_) {
-    if (context.mounted) {
-      showToast(context, 'Something went wrong. Please try again.');
-    }
-  }
-  return false;
+  return runUserAction(context, action, success: success);
 }
 
 (Color bg, Color fg) statusColors(BookingStatus s) => switch (s) {
-  BookingStatus.pending => (const Color(0xFFFEF3C7), const Color(0xFFB45309)),
-  BookingStatus.accepted => (AppColors.infoBg, AppColors.info),
-  BookingStatus.completed => (AppColors.successBg, AppColors.success),
-  BookingStatus.declined ||
-  BookingStatus.cancelled => (AppColors.errorBg, AppColors.error),
-  _ => (AppColors.successBg, AppColors.success),
-};
+      BookingStatus.pending => (
+          const Color(0xFFFEF3C7),
+          const Color(0xFFB45309)
+        ),
+      BookingStatus.accepted => (AppColors.infoBg, AppColors.info),
+      BookingStatus.completed => (AppColors.successBg, AppColors.success),
+      BookingStatus.declined || BookingStatus.cancelled => (
+          AppColors.errorBg,
+          AppColors.error
+        ),
+      _ => (AppColors.successBg, AppColors.success),
+    };
 
 class StatusTag extends StatelessWidget {
   const StatusTag(this.status, {super.key});
@@ -189,16 +183,16 @@ class BillSummary extends StatelessWidget {
   final DateTime? completedAt;
 
   Widget _line(String label, int amount, {bool bold = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: bold ? AppText.title : AppText.body),
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: bold ? AppText.title : AppText.body),
+            ),
+            Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
+          ],
         ),
-        Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
-      ],
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) {

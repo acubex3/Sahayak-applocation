@@ -8,7 +8,10 @@ class AppException implements Exception {
 }
 
 class NetworkException extends AppException {
-  const NetworkException([super.message = 'No internet connection']);
+  const NetworkException([
+    super.message =
+        'Could not connect. Please check your internet and try again.',
+  ]);
 }
 
 class AuthException extends AppException {
@@ -18,8 +21,9 @@ class AuthException extends AppException {
 }
 
 class NotFoundException extends AppException {
-  const NotFoundException([super.message = 'Not found'])
-    : super(statusCode: 404);
+  const NotFoundException(
+      [super.message = 'We could not find what you requested.'])
+      : super(statusCode: 404);
 }
 
 class ValidationException extends AppException {

@@ -19,13 +19,16 @@ class UserHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final nearby = ref.watch(sahayaksProvider(null));
-    final popular = (ref.watch(categoriesProvider).valueOrNull ?? const <ServiceCategory>[])
-        .take(4)
-        .toList();
+    final categories = ref.watch(categoriesProvider);
+    final popular =
+        (categories.valueOrNull ?? const <ServiceCategory>[]).take(4).toList();
     final firstName = session.name.split(' ').first;
 
     return ScrollPage(
-      onRefresh: () async => ref.invalidate(sahayaksProvider(null)),
+      onRefresh: () async {
+        ref.invalidate(sahayaksProvider(null));
+        ref.invalidate(categoriesProvider);
+      },
       children: [
         HomeTopBar(
           trailing: CircleIconButton(
@@ -49,32 +52,43 @@ class UserHomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            Material(
-              color: AppColors.chip,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => showComingSoon(context, 'Location picker'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.location_on,
-                        size: 13,
-                        color: AppColors.success,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        ref.watch(userProfileProvider).valueOrNull?.locationLabel ??
-                            'Set location',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Material(
+                color: AppColors.chip,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => showComingSoon(context, 'Location picker'),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          size: 13,
+                          color: AppColors.success,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            ref
+                                    .watch(userProfileProvider)
+                                    .valueOrNull
+                                    ?.locationLabel ??
+                                'Set location',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -95,26 +109,29 @@ class UserHomeScreen extends ConsumerWidget {
           action: 'See all',
           onAction: () => context.go('/search'),
         ),
-        Row(
-          children: [
-            if (popular.isEmpty)
-              const Expanded(
-                child: SizedBox(
-                  height: 64,
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        if (categories.hasError && !categories.hasValue)
+          ErrorState(
+              error: categories.error!,
+              onRetry: () => ref.invalidate(categoriesProvider))
+        else if (categories.isLoading && !categories.hasValue)
+          const Center(child: CircularProgressIndicator(strokeWidth: 2))
+        else if (popular.isEmpty)
+          const Text('No services available right now.', style: AppText.body)
+        else
+          Row(
+            children: [
+              for (var i = 0; i < popular.length; i++) ...[
+                Expanded(
+                  child: _PopularTile(
+                    category: popular[i],
+                    onTap: () =>
+                        context.go('/search/category/${popular[i].id}'),
+                  ),
                 ),
-              ),
-            for (var i = 0; i < popular.length; i++) ...[
-              Expanded(
-                child: _PopularTile(
-                  category: popular[i],
-                  onTap: () => context.go('/search/category/${popular[i].id}'),
-                ),
-              ),
-              if (i != popular.length - 1) const SizedBox(width: 8),
+                if (i != popular.length - 1) const SizedBox(width: 8),
+              ],
             ],
-          ],
-        ),
+          ),
         const SectionHeader(
           'Nearby Sahayaks',
           trailing: Text(

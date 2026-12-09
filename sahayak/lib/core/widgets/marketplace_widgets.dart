@@ -35,7 +35,7 @@ const List<BannerSlide> kBannerSlides = [
     'Transparent Rates',
     'Know the price',
     'before you book',
-    'See visit rates up front and pay the Sahayak directly.',
+    'See service prices up front and pay the Sahayak directly.',
   ),
 ];
 
@@ -76,7 +76,7 @@ class _PromoBannerState extends State<PromoBanner> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 150 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3),
+      height: 210 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3),
       decoration: BoxDecoration(
         gradient: AppColors.bannerGradient,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -550,8 +550,10 @@ class SahayakCard extends StatelessWidget {
           ),
           Row(
             children: [
-              Text(rupees(sahayak.visitFee), style: AppText.mono(size: 14)),
-              const Text(' / visit', style: AppText.caption),
+              Text(
+                sahayak.visitFee == 0 ? 'No visit fee' : '${rupees(sahayak.visitFee)} / visit',
+                style: AppText.caption,
+              ),
               const Spacer(),
               SizedBox(
                 width: 112,

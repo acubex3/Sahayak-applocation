@@ -35,4 +35,20 @@ public class SahayakRate {
     private String subtitle;
 
     private int price;
+
+    @Column(name = "partner_approved", nullable = false)
+    private boolean partnerApproved;
+
+    public SahayakRate(Sahayak sahayak, int sortOrder, String title, String subtitle, int price) {
+        this.sahayak = sahayak;
+        this.sortOrder = sortOrder;
+        approve(title, subtitle, price);
+    }
+
+    public void approve(String title, String subtitle, int price) {
+        this.title = title;
+        this.subtitle = subtitle;
+        this.price = price;
+        this.partnerApproved = true;
+    }
 }

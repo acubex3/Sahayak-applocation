@@ -27,7 +27,8 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
     if (ref.read(sessionProvider).isGuest) {
       showAuthPrompt(
         context,
-        message: 'Sign in or register to book a Sahayak. You can keep browsing without an account.',
+        message:
+            'Sign in or register to book a Sahayak. You can keep browsing without an account.',
       );
     } else {
       context.push('/book/${s.id}?rate=$_rate');
@@ -56,19 +57,24 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
                     return CircleIconButton(
                       icon: isFav ? Icons.favorite : Icons.favorite_border,
                       fg: isFav ? AppColors.error : AppColors.text,
-                      semanticLabel:
-                          isFav ? 'Remove from favourites' : 'Add to favourites',
+                      semanticLabel: isFav
+                          ? 'Remove from favourites'
+                          : 'Add to favourites',
                       onTap: () {
                         if (ref.read(sessionProvider).isGuest) {
                           showAuthPrompt(
                             context,
-                            message: 'Sign in to save Sahayaks to your favourites.',
+                            message:
+                                'Sign in to save Sahayaks to your favourites.',
                           );
                           return;
                         }
-                        ref
-                            .read(favouritesProvider.notifier)
-                            .toggle(widget.sahayakId);
+                        runUserAction(
+                          context,
+                          () => ref
+                              .read(favouritesProvider.notifier)
+                              .toggle(widget.sahayakId),
+                        );
                       },
                     );
                   },
@@ -113,15 +119,22 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Visit total', style: AppText.caption),
                         Text(
-                          rupees(
-                            sahayak
-                                .rates[_rate.clamp(0, sahayak.rates.length - 1)]
-                                .price,
-                          ),
-                          style: AppText.mono(size: 18),
+                          sahayak.rates.isEmpty
+                              ? 'No services available'
+                              : 'Service price',
+                          style: AppText.caption,
                         ),
+                        if (sahayak.rates.isNotEmpty)
+                          Text(
+                            rupees(
+                              sahayak
+                                  .rates[
+                                      _rate.clamp(0, sahayak.rates.length - 1)]
+                                  .price,
+                            ),
+                            style: AppText.mono(size: 18),
+                          ),
                       ],
                     ),
                     const Spacer(),
@@ -131,7 +144,8 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
                       child: AppButton(
                         label: 'Book Sahayak',
                         height: 46,
-                        onPressed: () => _book(sahayak),
+                        onPressed:
+                            sahayak.rates.isEmpty ? null : () => _book(sahayak),
                       ),
                     ),
                   ],
@@ -153,21 +167,21 @@ class _Body extends StatelessWidget {
   final ValueChanged<int> onRate;
 
   Widget _stat(String top, String bottom, {Color? color}) => Expanded(
-    child: Column(
-      children: [
-        Text(
-          top,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: color ?? AppColors.text,
-          ),
+        child: Column(
+          children: [
+            Text(
+              top,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: color ?? AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(bottom, style: AppText.caption),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(bottom, style: AppText.caption),
-      ],
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -264,6 +278,8 @@ class _Body extends StatelessWidget {
           ),
         ),
         const SectionHeader('Transparent Rates'),
+        if (s.rates.isEmpty)
+          const Text('No services are configured yet.', style: AppText.caption),
         for (var i = 0; i < s.rates.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -274,9 +290,8 @@ class _Body extends StatelessWidget {
               child: SoftCard(
                 radius: AppRadius.md,
                 color: i == selectedRate ? AppColors.chip : Colors.white,
-                borderColor: i == selectedRate
-                    ? AppColors.primary
-                    : AppColors.border,
+                borderColor:
+                    i == selectedRate ? AppColors.primary : AppColors.border,
                 onTap: () => onRate(i),
                 child: Row(
                   children: [

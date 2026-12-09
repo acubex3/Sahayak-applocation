@@ -1,13 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../services/connectivity_service.dart';
 
 import '../errors/app_exceptions.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'app_dialogs.dart';
 import 'common.dart';
+
+Future<bool> runUserAction(
+  BuildContext context,
+  FutureOr<void> Function() action, {
+  String? success,
+}) async {
+  try {
+    await action();
+    if (context.mounted && success != null) showToast(context, success);
+    return true;
+  } on AppException catch (error) {
+    if (context.mounted) showToast(context, error.message);
+  } catch (error, stack) {
+    FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack));
+    if (context.mounted) {
+      showToast(context, 'Something went wrong. Please try again.');
+    }
+  }
+  return false;
+}
 
 /// Renders the loading / error / empty / data states of an [AsyncValue]
 /// in a consistent way across the app.
@@ -136,13 +157,13 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-class ErrorState extends ConsumerWidget {
+class ErrorState extends StatelessWidget {
   const ErrorState({super.key, required this.error, required this.onRetry});
   final Object error;
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final isNetwork = error is NetworkException;
     final notFound = error is NotFoundException;
     return Padding(
@@ -168,18 +189,18 @@ class ErrorState extends ConsumerWidget {
             const SizedBox(height: 14),
             Text(
               isNetwork
-                  ? 'No Internet Connection'
+                  ? 'Connection problem'
                   : notFound
-                  ? 'We could not find that'
-                  : 'Something went wrong',
+                      ? 'We could not find that'
+                      : 'Something went wrong',
               style: AppText.h2,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
-              isNetwork
-                  ? 'Please check your internet connection and try again.'
-                  : 'The server could not process your request right now. Please try again in a moment.',
+              error is AppException
+                  ? (error as AppException).message
+                  : 'Something went wrong. Please try again in a moment.',
               style: AppText.body,
               textAlign: TextAlign.center,
             ),
@@ -187,21 +208,7 @@ class ErrorState extends ConsumerWidget {
             AppButton(
               label: 'Retry',
               icon: Icons.refresh,
-              onPressed: () async {
-                if (isNetwork) {
-                  final ok = await ref
-                      .read(connectivityProvider.notifier)
-                      .retryCheck();
-                  if (!ok && context.mounted) {
-                    showToast(
-                      context,
-                      'No internet connection. Please check your network.',
-                    );
-                    return;
-                  }
-                }
-                onRetry();
-              },
+              onPressed: onRetry,
             ),
             if (!isNetwork) ...[
               const SizedBox(height: 6),

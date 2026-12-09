@@ -7,6 +7,7 @@ import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
+import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
@@ -49,7 +50,14 @@ class PartnerListingBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final status = ref.watch(partnerListingStatusProvider).valueOrNull;
+    final listing = ref.watch(partnerListingStatusProvider);
+    if (listing.hasError && !listing.hasValue) {
+      return ErrorState(
+        error: listing.error!,
+        onRetry: () => ref.invalidate(partnerListingStatusProvider),
+      );
+    }
+    final status = listing.valueOrNull;
     if (status != 'PENDING_ACCEPTANCE') return const SizedBox.shrink();
 
     return SoftCard(
@@ -71,12 +79,22 @@ class PartnerListingBanner extends ConsumerWidget {
                     .read(apiClientProvider)
                     .post(ApiEndpoints.acceptMyListing);
                 ref.invalidate(partnerListingStatusProvider);
+              } on AppException catch (e) {
+                messenger.showSnackBar(
+                  SnackBar(content: Text(e.message)),
+                );
+                return;
+              }
+              try {
+                await ref.read(bookingStoreProvider.notifier).refresh();
                 messenger.showSnackBar(
                   const SnackBar(content: Text('You are live for customers')),
                 );
-              } catch (_) {
+              } on AppException catch (e) {
                 messenger.showSnackBar(
-                  const SnackBar(content: Text('Could not go live. Try again.')),
+                  SnackBar(
+                      content: Text(
+                          'Listing is live, but booking setup failed: ${e.message}')),
                 );
               }
             },
@@ -95,14 +113,17 @@ class PartnerHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final all = ref.watch(partnerBookingsProvider);
+    final loadState = ref.watch(bookingLoadStateProvider);
     final online = ref.watch(partnerOnlineProvider);
     final store = ref.read(bookingStoreProvider.notifier);
+    final bookingsUnavailable = loadState.hasError || loadState.isLoading;
     final now = DateTime.now();
 
     final requests = all.where((b) => b.status.isPending).toList();
-    final schedule =
-        all.where((b) => b.status.isAccepted || b.status.isActive).toList()
-          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    final schedule = all
+        .where((b) => b.status.isAccepted || b.status.isActive)
+        .toList()
+      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     final doneToday = all
         .where(
           (b) =>
@@ -166,7 +187,10 @@ class PartnerHomeScreen extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          ref.watch(sahayakProfileProvider).valueOrNull?.locationLabel ??
+                          ref
+                                  .watch(sahayakProfileProvider)
+                                  .valueOrNull
+                                  ?.locationLabel ??
                               '',
                           style: const TextStyle(
                             fontSize: 10.5,
@@ -210,8 +234,11 @@ class PartnerHomeScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _stat(rupees(todayEarnings), 'Today', mono: true),
-                  _stat('${doneToday.length}', 'Jobs Done'),
+                  _stat(bookingsUnavailable ? '--' : rupees(todayEarnings),
+                      'Today',
+                      mono: true),
+                  _stat(bookingsUnavailable ? '--' : '${doneToday.length}',
+                      'Jobs Done'),
                   _stat('4.9 ★', 'Rating'),
                 ],
               ),
@@ -228,10 +255,16 @@ class PartnerHomeScreen extends ConsumerWidget {
                   icon: Icons.bolt,
                 )
               : (requests.length > 1
-                    ? Tag('${requests.length} waiting', bg: AppColors.chip)
-                    : null),
+                  ? Tag('${requests.length} waiting', bg: AppColors.chip)
+                  : null),
         ),
-        if (newRequest == null)
+        if (loadState.hasError)
+          ErrorState(
+              error: loadState.error!,
+              onRetry: () => runBookingAction(context, store.refresh))
+        else if (loadState.isLoading && all.isEmpty)
+          const Center(child: CircularProgressIndicator())
+        else if (newRequest == null)
           const SoftCard(
             child: Text(
               'No new requests right now. We will alert you when one comes in.',
@@ -260,9 +293,11 @@ class PartnerHomeScreen extends ConsumerWidget {
           ),
         SectionHeader(
           "Today's Schedule",
-          trailing: Text('${schedule.length} upcoming', style: AppText.caption),
+          trailing: bookingsUnavailable
+              ? null
+              : Text('${schedule.length} upcoming', style: AppText.caption),
         ),
-        if (schedule.isEmpty)
+        if (schedule.isEmpty && !loadState.hasError && !loadState.isLoading)
           const SoftCard(
             child: Text('Nothing scheduled yet.', style: AppText.body),
           ),
@@ -315,7 +350,8 @@ class PartnerHomeScreen extends ConsumerWidget {
         const SizedBox(height: 6),
         const AdCard(
           title: 'Pro Electrician Tool Kit',
-          body: 'Save 25% on insulated multimeter & driver sets for Sahayak partners.',
+          body:
+              'Save 25% on insulated multimeter & driver sets for Sahayak partners.',
           domain: 'protools.example',
           icon: Icons.handyman,
         ),
@@ -324,28 +360,28 @@ class PartnerHomeScreen extends ConsumerWidget {
   }
 
   Widget _stat(String value, String label, {bool mono = false}) => Expanded(
-    child: Column(
-      children: [
-        Text(
-          value,
-          style: mono
-              ? AppText.mono(
-                  size: 16,
-                  color: Colors.white,
-                  weight: FontWeight.w800,
-                )
-              : const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: mono
+                  ? AppText.mono(
+                      size: 16,
+                      color: Colors.white,
+                      weight: FontWeight.w800,
+                    )
+                  : const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFFDDEFD8)),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10.5, color: Color(0xFFDDEFD8)),
-        ),
-      ],
-    ),
-  );
+      );
 }

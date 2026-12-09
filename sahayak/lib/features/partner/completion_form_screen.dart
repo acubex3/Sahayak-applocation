@@ -189,33 +189,42 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
                       : null,
                 ),
                 const SizedBox(height: 10),
-                AppTextField(
-                  hint: 'Additional work (optional)',
-                  icon: Icons.add_task,
-                  controller: _extraWork,
-                  maxLines: 2,
-                ),
+                if (!b.priceAgreementEnabled)
+                  AppTextField(
+                    hint: 'Additional work (optional)',
+                    icon: Icons.add_task,
+                    controller: _extraWork,
+                    maxLines: 2,
+                  ),
                 const SectionHeader('Charges'),
                 AppTextField(
                   hint: 'Service amount (₹)',
                   icon: Icons.payments_outlined,
                   controller: _service,
+                  readOnly: b.priceAgreementEnabled,
                   keyboardType: TextInputType.number,
                   inputFormatters: numberFormatters,
                   onChanged: (_) => setState(() {}),
-                  validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
-                      ? 'Enter the service amount'
-                      : null,
+                  validator: (v) {
+                    final value = int.tryParse(v ?? '');
+                    if (value == null || value < 0 ||
+                        (!b.priceAgreementEnabled && value == 0)) {
+                      return 'Enter the service amount';
+                    }
+                    return null;
+                  },
                 ),
-                const SizedBox(height: 10),
-                AppTextField(
-                  hint: 'Additional charges (₹, optional)',
-                  icon: Icons.add_circle_outline,
-                  controller: _extraCharges,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: numberFormatters,
-                  onChanged: (_) => setState(() {}),
-                ),
+                if (!b.priceAgreementEnabled) ...[
+                  const SizedBox(height: 10),
+                  AppTextField(
+                    hint: 'Additional charges (₹, optional)',
+                    icon: Icons.add_circle_outline,
+                    controller: _extraCharges,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: numberFormatters,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ],
                 const SectionHeader('Materials / parts used'),
                 for (var i = 0; i < _materials.length; i++)
                   Padding(

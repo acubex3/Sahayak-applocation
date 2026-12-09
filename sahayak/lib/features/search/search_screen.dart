@@ -127,8 +127,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final pagedCategories = ref.watch(paginatedCategoriesProvider);
-    final allCategories = ref.watch(categoriesProvider).valueOrNull ?? const [];
-    final allSahayaks = ref.watch(sahayaksProvider(null)).valueOrNull ?? const [];
+    final categories = ref.watch(categoriesProvider);
+    final sahayaks = ref.watch(sahayaksProvider(null));
+    final allCategories = categories.valueOrNull ?? const [];
+    final allSahayaks = sahayaks.valueOrNull ?? const [];
     final recent = ref.watch(recentSearchesProvider);
     final q = _query.text.trim().toLowerCase();
 
@@ -136,13 +138,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final matchedCategories = q.isEmpty
         ? <ServiceCategory>[]
         : allCategories
-              .where(
-                (c) =>
-                    c.isActive &&
-                    (c.name.toLowerCase().contains(q) ||
-                        c.description.toLowerCase().contains(q)),
-              )
-              .toList();
+            .where(
+              (c) =>
+                  c.isActive &&
+                  (c.name.toLowerCase().contains(q) ||
+                      c.description.toLowerCase().contains(q)),
+            )
+            .toList();
 
     final matchedSahayaks = q.isEmpty
         ? <Sahayak>[]
@@ -291,7 +293,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         // Dynamic live suggestions while typing
         if (hasQuery) ...[
           const SectionHeader('Suggestions'),
-          if (noSuggestions)
+          if ((categories.hasError && !categories.hasValue) ||
+              (sahayaks.hasError && !sahayaks.hasValue))
+            ErrorState(
+              error: categories.hasError && !categories.hasValue
+                  ? categories.error!
+                  : sahayaks.error!,
+              onRetry: () {
+                ref.invalidate(categoriesProvider);
+                ref.invalidate(sahayaksProvider(null));
+              },
+            )
+          else if ((categories.isLoading && !categories.hasValue) ||
+              (sahayaks.isLoading && !sahayaks.hasValue))
+            const Center(child: CircularProgressIndicator())
+          else if (noSuggestions)
             const EmptyState(
               icon: Icons.search_off,
               title: 'No matching services or Sahayaks',
@@ -340,9 +356,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     variant: AppButtonVariant.outline,
                     onPressed: page.loadingMore
                         ? null
-                        : () => ref
-                              .read(paginatedCategoriesProvider.notifier)
-                              .loadMore(),
+                        : () => runUserAction(
+                            context,
+                            () => ref
+                                .read(paginatedCategoriesProvider.notifier)
+                                .loadMore()),
                   ),
                 ],
               ],

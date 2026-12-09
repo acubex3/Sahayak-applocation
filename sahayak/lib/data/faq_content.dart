@@ -15,7 +15,7 @@ class FaqContent {
     ),
     FaqItem(
       'How does pricing work?',
-      'Each Sahayak lists transparent visit rates up front. You pay the Sahayak directly after the visit.',
+      'There is no visit fee. Service prices are shown before booking.',
     ),
     FaqItem(
       'How fast can a Sahayak arrive?',
@@ -33,8 +33,8 @@ class FaqContent {
       'When your Sahayak arrives, open the booking and read out the 4-digit Start OTP to begin the visit.',
     ),
     FaqItem(
-      'Are visit fees refundable if canceled?',
-      'Visit fees are not charged until the visit starts. Cancel any time before the Sahayak arrives.',
+      'Is there a visit fee?',
+      'No, there is no visit fee.',
     ),
   ];
 

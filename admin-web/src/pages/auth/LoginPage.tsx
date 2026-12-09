@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,6 +22,7 @@ export function LoginPage() {
   const { login } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -48,7 +49,9 @@ export function LoginPage() {
       const message =
         err instanceof ApiError && err.status === 401
           ? 'Invalid email or password.'
-          : 'Unable to sign in right now. Please try again.';
+          : err instanceof ApiError
+            ? err.message
+            : 'Unable to sign in right now. Please try again.';
       toast({ title: 'Sign in failed', description: message, variant: 'error' });
     } finally {
       setLoading(false);
@@ -99,6 +102,9 @@ export function LoginPage() {
       <div className="flex-1 bg-[#F6F8F5] flex flex-col items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md bg-white border border-[#E5E8E3] rounded-2xl shadow-sm p-6 sm:p-8">
           <h2 className="text-xl font-bold text-gray-900">Sign in to Admin Portal</h2>
+          {new URLSearchParams(search).get('reason') === 'session-expired' && (
+            <p role="alert" className="mt-3 text-sm text-amber-700">Your session has expired. Please sign in again.</p>
+          )}
           <p className="text-xs text-gray-500 mt-1">Use your authorized administrator or staff credentials</p>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">

@@ -2,11 +2,16 @@ package com.sahayak.admin.client;
 
 import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
 import com.sahayak.common.error.ApiException;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.core.ParameterizedTypeReference;
+
+import java.util.Map;
 
 /** Publishes an approved partner into catalogue-service, where the listing stays hidden until accepted. */
 @Component
@@ -16,6 +21,9 @@ public class CatalogueListingClient {
 
     private record PublishBody(String id, String name, String categoryId, Double latitude, Double longitude) {
     }
+    private record Envelope(boolean success, JsonNode data, String message) {}
+    private static final ParameterizedTypeReference<Envelope> ENVELOPE =
+            new ParameterizedTypeReference<>() {};
 
     private final RestClient rest;
     private final String internalToken;
@@ -43,5 +51,42 @@ public class CatalogueListingClient {
             throw new ApiException(HttpStatus.BAD_GATEWAY,
                     "Could not publish the sahayak listing. Partner was not approved, please retry.");
         }
+    }
+
+    public JsonNode rates(String id) {
+        try {
+            return data(rest.get().uri("/internal/v1/listings/{id}/rates", id)
+                    .header(TOKEN_HEADER, internalToken).retrieve().body(ENVELOPE));
+        } catch (RestClientResponseException e) {
+            throw rateError(e);
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogue service is unavailable");
+        }
+    }
+
+    public JsonNode proposeRate(String id, String title, String subtitle, int price) {
+        try {
+            return data(rest.post().uri("/internal/v1/listings/{id}/rates", id)
+                    .header(TOKEN_HEADER, internalToken)
+                    .body(Map.of("title", title, "subtitle", subtitle, "price", price))
+                    .retrieve().body(ENVELOPE));
+        } catch (RestClientResponseException e) {
+            throw rateError(e);
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogue service is unavailable");
+        }
+    }
+
+    private JsonNode data(Envelope envelope) {
+        if (envelope == null || !envelope.success() || envelope.data() == null) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Unexpected response from catalogue service");
+        }
+        return envelope.data();
+    }
+
+    private ApiException rateError(RestClientResponseException e) {
+        if (e.getStatusCode().value() == 404) return ApiException.notFound("Listing not found");
+        if (e.getStatusCode().value() == 400) return ApiException.badRequest("Invalid service rate");
+        return new ApiException(HttpStatus.BAD_GATEWAY, "Catalogue service error");
     }
 }

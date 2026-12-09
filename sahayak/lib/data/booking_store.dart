@@ -13,6 +13,10 @@ import 'providers.dart';
 /// synchronously.
 enum OtpKind { start, completion }
 
+final bookingLoadStateProvider = StateProvider<AsyncValue<void>>(
+  (ref) => const AsyncLoading(),
+);
+
 class OtpInfo {
   const OtpInfo(this.expiresAt, this.attemptsLeft);
   final DateTime expiresAt;
@@ -57,16 +61,37 @@ class BookingStore extends Notifier<List<Booking>> {
   }
 
   void _safeRefresh() {
-    refresh().catchError((Object _) {});
+    refresh().catchError((Object _) {
+      // The error is exposed through bookingLoadStateProvider.
+    });
   }
 
   /// Loads every page of the signed-in user's bookings from the server.
   Future<void> refresh() async {
+    ref.read(bookingLoadStateProvider.notifier).state = const AsyncLoading();
+    try {
+      await _loadBookings();
+      ref.read(bookingLoadStateProvider.notifier).state = const AsyncData(null);
+    } catch (error, stack) {
+      ref.read(bookingLoadStateProvider.notifier).state =
+          AsyncError(error, stack);
+      rethrow;
+    }
+  }
+
+  Future<void> _loadBookings() async {
     if (_session.role == UserRole.guest) {
       _startOtps.clear();
       _completionOtps.clear();
       state = const [];
       return;
+    }
+    if (_session.role == UserRole.partner) {
+      final listing = await _api.get(ApiEndpoints.myListing);
+      if ((listing['data'] as Map<String, dynamic>)['status'] == 'ACTIVE') {
+        await _api
+            .put(ApiEndpoints.partnerLink, body: {'sahayakId': _session.id});
+      }
     }
     final items = <Booking>[];
     var page = 1;
@@ -246,6 +271,8 @@ class BookingStore extends Notifier<List<Booking>> {
         'address': address.trim(),
         'scheduledAt': scheduledAt.toUtc().toIso8601String(),
         'urgent': false,
+        'priceAgreementEnabled': true,
+        'expectedServiceAmount': rate.price,
       },
     );
     return _apply(res['data']);
@@ -280,7 +307,28 @@ class BookingStore extends Notifier<List<Booking>> {
   // ------------------------------------------------------ Stage 2: Sahayak
 
   Future<void> accept(String id) async {
-    await _action(ApiEndpoints.bookingAccept(id));
+    final booking = _find(id);
+    await _action(
+      ApiEndpoints.bookingAccept(id),
+      body: booking.priceAgreementEnabled ? {'version': booking.version} : null,
+    );
+  }
+
+  Future<void> proposePrice(Booking booking, int amount) async {
+    await _action(
+      ApiEndpoints.bookingOffers(booking.id),
+      body: {'amount': amount, 'version': booking.version},
+    );
+  }
+
+  Future<void> acceptPriceOffer(Booking booking) async {
+    if (booking.offerId == null) {
+      throw const BookingException('No price offer is available.');
+    }
+    await _action(
+      ApiEndpoints.bookingAcceptOffer(booking.id),
+      body: {'offerId': booking.offerId},
+    );
   }
 
   Future<void> decline(String id, {String? reason}) async {
@@ -351,21 +399,22 @@ final bookingStoreProvider = NotifierProvider<BookingStore, List<Booking>>(
 /// Bookings of the signed-in customer, newest first.
 final customerBookingsProvider = Provider<List<Booking>>((ref) {
   final s = ref.watch(sessionProvider);
-  final list =
-      ref
-          .watch(bookingStoreProvider)
-          .where((b) => b.customerId == s.id)
-          .toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final list = ref
+      .watch(bookingStoreProvider)
+      .where((b) => b.customerId == s.id)
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return list;
 });
 
 /// Bookings assigned to the signed-in Sahayak, newest first.
 final partnerBookingsProvider = Provider<List<Booking>>((ref) {
   final s = ref.watch(sessionProvider);
-  final list =
-      ref.watch(bookingStoreProvider).where((b) => b.sahayakId == s.id).toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final list = ref
+      .watch(bookingStoreProvider)
+      .where((b) => b.sahayakId == s.id)
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return list;
 });
 

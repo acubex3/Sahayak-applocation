@@ -5,12 +5,15 @@ import com.sahayak.booking.service.BookingService;
 import com.sahayak.booking.web.dto.AvailabilityDtos.LocationDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.LocationUpdateRequest;
 import com.sahayak.booking.web.dto.BookingDtos.BookingDto;
+import com.sahayak.booking.web.dto.BookingDtos.AcceptBookingRequest;
+import com.sahayak.booking.web.dto.BookingDtos.AcceptPriceOfferRequest;
 import com.sahayak.booking.web.dto.BookingDtos.CompletionRequest;
 import com.sahayak.booking.web.dto.BookingDtos.CreateBookingRequest;
 import com.sahayak.booking.web.dto.BookingDtos.DeclineRequest;
 import com.sahayak.booking.web.dto.BookingDtos.OtpDto;
 import com.sahayak.booking.web.dto.BookingDtos.OtpRequest;
 import com.sahayak.booking.web.dto.BookingDtos.PageDto;
+import com.sahayak.booking.web.dto.BookingDtos.PriceOfferRequest;
 import com.sahayak.booking.web.dto.BookingDtos.RescheduleRequest;
 import com.sahayak.booking.web.dto.BookingDtos.TravelRequest;
 import com.sahayak.common.api.ApiResponse;
@@ -61,8 +64,21 @@ public class BookingController {
     }
 
     @PostMapping("/{id}/accept")
-    public ApiResponse<BookingDto> accept(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id) {
-        return ApiResponse.ok(service.accept(user, id));
+    public ApiResponse<BookingDto> accept(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
+                                          @Valid @RequestBody(required = false) AcceptBookingRequest request) {
+        return ApiResponse.ok(service.accept(user, id, request == null ? null : request.version()));
+    }
+
+    @PostMapping("/{id}/offers")
+    public ApiResponse<BookingDto> proposePrice(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
+                                                @Valid @RequestBody PriceOfferRequest request) {
+        return ApiResponse.ok(service.proposePrice(user, id, request.amount(), request.version()));
+    }
+
+    @PostMapping("/{id}/offers/accept")
+    public ApiResponse<BookingDto> agreePrice(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
+                                              @Valid @RequestBody AcceptPriceOfferRequest request) {
+        return ApiResponse.ok(service.agreePrice(user, id, request.offerId()));
     }
 
     @PostMapping("/{id}/decline")

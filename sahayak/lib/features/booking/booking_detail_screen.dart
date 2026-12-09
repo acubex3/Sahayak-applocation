@@ -16,6 +16,7 @@ import '../../data/providers.dart';
 import '../../data/models.dart';
 import '../payments/razorpay_checkout_sheet.dart';
 import 'booking_widgets.dart';
+import 'price_negotiation_card.dart';
 
 /// Customer view of one booking: status, Sahayak, calling, View on Map,
 /// reschedule, Razorpay payment, OTPs, timer, bill.
@@ -220,6 +221,11 @@ class BookingDetailScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+
+          if (b.status == BookingStatus.pending && b.priceAgreementEnabled) ...[
+            PriceNegotiationCard(booking: b, isPartner: false),
+            const SizedBox(height: 12),
+          ],
 
           if (startOtp != null || b.status == BookingStatus.arrived) ...[
             OtpDisplayCard(

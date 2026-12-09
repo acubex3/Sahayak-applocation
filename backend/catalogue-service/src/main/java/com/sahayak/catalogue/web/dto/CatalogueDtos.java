@@ -69,7 +69,7 @@ public final class CatalogueDtos {
                     s.getLat(),
                     s.getLng(),
                     List.copyOf(s.getSkills()),
-                    s.getRates().stream().map(RateDto::from).toList(),
+                    s.getRates().stream().filter(SahayakRate::isPartnerApproved).map(RateDto::from).toList(),
                     s.getReviews().stream().map(ReviewDto::from).toList());
         }
     }

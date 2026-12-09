@@ -45,12 +45,12 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(customerBookingsProvider);
+    final loadState = ref.watch(bookingLoadStateProvider);
     final pending = all.where((b) => b.status.isPending).toList();
     final accepted = all.where((b) => b.status.isAccepted).toList();
     final active = all.where((b) => b.status.isActive).toList();
-    final completed = all
-        .where((b) => b.status == BookingStatus.completed)
-        .toList();
+    final completed =
+        all.where((b) => b.status == BookingStatus.completed).toList();
     final closed = all
         .where(
           (b) =>
@@ -63,12 +63,14 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     final showPast = _tab != 1;
     final nothing =
         (showOpen ? pending.length + accepted.length + active.length : 0) +
-            (showPast ? completed.length + closed.length : 0) ==
-        0;
+                (showPast ? completed.length + closed.length : 0) ==
+            0;
 
     return ScrollPage(
-      onRefresh: () async =>
-          Future<void>.delayed(const Duration(milliseconds: 400)),
+      onRefresh: () async {
+        await runBookingAction(
+            context, () => ref.read(bookingStoreProvider.notifier).refresh());
+      },
       children: [
         const Text('My Bookings', style: AppText.h1),
         const SizedBox(height: 2),
@@ -82,7 +84,15 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
           index: _tab,
           onChanged: (i) => setState(() => _tab = i),
         ),
-        if (nothing)
+        if (loadState.hasError)
+          ErrorState(
+            error: loadState.error!,
+            onRetry: () => runBookingAction(context,
+                () => ref.read(bookingStoreProvider.notifier).refresh()),
+          )
+        else if (loadState.isLoading && all.isEmpty)
+          const Center(child: CircularProgressIndicator())
+        else if (nothing)
           const EmptyState(
             icon: Icons.event_busy,
             title: 'No bookings here yet',
@@ -122,10 +132,9 @@ class _ActiveCard extends ConsumerWidget {
         ? ref.read(bookingStoreProvider.notifier).otpFor(b.id, OtpKind.start)
         : null;
     final line = switch (b.status) {
-      BookingStatus.onTheWay =>
-        b.etaMinutes == null
-            ? 'On the way'
-            : 'On the way · about ${b.etaMinutes} min',
+      BookingStatus.onTheWay => b.etaMinutes == null
+          ? 'On the way'
+          : 'On the way · about ${b.etaMinutes} min',
       BookingStatus.arrived => 'Arrived · share your Start OTP',
       BookingStatus.inProgress => 'Service in progress',
       BookingStatus.completionSubmitted => 'Review bill & share completion OTP',

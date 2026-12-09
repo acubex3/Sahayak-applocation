@@ -176,6 +176,7 @@ public class AvailabilityService {
     private String linkedSahayakId(AuthUser user) {
         return partnerLinks.findById(user.id())
                 .map(PartnerLink::getSahayakId)
+                .filter(id -> id.equals(user.id().toString()))
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
                         "Link your partner account to a sahayak profile first"));
     }

@@ -1,6 +1,8 @@
 package com.sahayak.admin.web;
 
 import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
+import com.sahayak.admin.client.CatalogueListingClient;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.sahayak.admin.domain.AdminActivity;
 import com.sahayak.admin.domain.AdminWorkspace;
 import com.sahayak.admin.domain.NotificationAudience;
@@ -14,6 +16,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +38,9 @@ public class AdminController {
 
     public record RejectRequest(@NotBlank @Size(max = 500) String reason) {
     }
+    public record RateRequest(@NotBlank @Size(max = 160) String title,
+                              @Size(max = 255) String subtitle,
+                              @NotNull @Min(0) @Max(50000) Integer price) {}
 
     public record NotificationBroadcastRequest(
             @NotNull NotificationAudience audience,
@@ -48,6 +55,7 @@ public class AdminController {
     private final AdminAccess access;
     private final AdminNotificationService notifications;
     private final AdminActivityRepository activity;
+    private final CatalogueListingClient catalogue;
 
     @GetMapping("/dashboard")
     public ApiResponse<PartnerAdminService.Dashboard> dashboard(@AuthenticationPrincipal AdminPrincipal admin) {
@@ -60,6 +68,23 @@ public class AdminController {
                                                   @RequestParam(required = false) String status) {
         access.require(admin, PARTNER_WORKSPACES);
         return ApiResponse.ok(service.list(status));
+    }
+
+    @GetMapping("/partners/{id}/rates")
+    public ApiResponse<JsonNode> rates(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(catalogue.rates(id.toString()));
+    }
+
+    @PostMapping("/partners/{id}/rates")
+    public ApiResponse<JsonNode> proposeRate(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id,
+                                              @Valid @RequestBody RateRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = catalogue.proposeRate(id.toString(), request.title().trim(),
+                request.subtitle() == null ? "" : request.subtitle().trim(), request.price());
+        activity.save(new AdminActivity(admin.id(), admin.email(), "PARTNER_RATE_PROPOSED", "PARTNER",
+                id.toString(), request.title().trim()));
+        return ApiResponse.ok(result, "Rate proposed for partner approval");
     }
 
     @PostMapping("/partners/{id}/approve")

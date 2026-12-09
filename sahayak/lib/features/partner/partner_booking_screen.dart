@@ -13,6 +13,7 @@ import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../booking/booking_widgets.dart';
+import '../booking/price_negotiation_card.dart';
 import 'partner_widgets.dart';
 
 /// Sahayak view of one booking, with calling and live location sharing during travel.
@@ -140,6 +141,11 @@ class PartnerBookingScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
 
+          if (b.status == BookingStatus.pending && b.priceAgreementEnabled) ...[
+            PriceNegotiationCard(booking: b, isPartner: true),
+            const SizedBox(height: 12),
+          ],
+
           if (b.status == BookingStatus.pending) ...[
             Row(
               children: [
@@ -165,7 +171,9 @@ class PartnerBookingScreen extends ConsumerWidget {
                   child: AppButton(
                     label: 'Accept Booking',
                     height: 46,
-                    onPressed: () => runBookingAction(
+                    onPressed: b.priceAgreementEnabled && b.offerId != null
+                        ? null
+                        : () => runBookingAction(
                       context,
                       () => store.accept(b.id),
                       success: 'Booking accepted.',

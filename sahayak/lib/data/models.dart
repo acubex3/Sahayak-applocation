@@ -224,6 +224,10 @@ class Booking {
     this.completion,
     this.history = const [],
     this.version = 1,
+    this.priceAgreementEnabled = false,
+    this.offerId,
+    this.offerAmount,
+    this.offerBy,
     this.isPaid = false,
     this.paymentTransactionId,
     this.destinationLat,
@@ -282,6 +286,10 @@ class Booking {
           ),
       ],
       version: (j['version'] as num? ?? 1).toInt(),
+      priceAgreementEnabled: j['priceAgreementEnabled'] as bool? ?? false,
+      offerId: j['offerId'] as String?,
+      offerAmount: (j['offerAmount'] as num?)?.toInt(),
+      offerBy: j['offerBy'] as String?,
     );
   }
 
@@ -320,6 +328,10 @@ class Booking {
 
   /// Incremented on every change; lets the backend reject stale updates.
   final int version;
+  final bool priceAgreementEnabled;
+  final String? offerId;
+  final int? offerAmount;
+  final String? offerBy;
 
   final bool isPaid;
   final String? paymentTransactionId;
@@ -368,6 +380,10 @@ class Booking {
     completion: completion ?? this.completion,
     history: history ?? this.history,
     version: version ?? this.version,
+    priceAgreementEnabled: priceAgreementEnabled,
+    offerId: offerId,
+    offerAmount: offerAmount,
+    offerBy: offerBy,
     isPaid: isPaid ?? this.isPaid,
     paymentTransactionId: paymentTransactionId ?? this.paymentTransactionId,
     destinationLat: destinationLat,

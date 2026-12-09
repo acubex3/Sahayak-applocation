@@ -12,73 +12,73 @@ import 'providers.dart';
 class SubscriptionPlansNotifier extends Notifier<List<SubscriptionPlan>> {
   @override
   List<SubscriptionPlan> build() => const [
-    SubscriptionPlan(
-      id: 'plan_starter',
-      code: 'STARTER_199',
-      name: 'Starter Plan',
-      tagline: 'Essential visibility for new Sahayaks',
-      priceInr: 199,
-      durationDays: 30,
-      durationLabel: '1 Month',
-      benefits: [
-        'Verified Sahayak badge on profile',
-        'Up to 15 booking requests per month',
-        'Standard 10% platform commission',
-        'In-app booking & OTP support',
-      ],
-      limitations: [
-        'Standard search ranking',
-        'Limited to 1 service category',
-      ],
-    ),
-    SubscriptionPlan(
-      id: 'plan_pro',
-      code: 'PRO_499',
-      name: 'Sahayak Pro',
-      tagline: 'Best value for growing professionals',
-      priceInr: 499,
-      durationDays: 90,
-      durationLabel: '3 Months',
-      isPopular: true,
-      commissionRateOverride: 0.08,
-      benefits: [
-        'Priority listing in nearby & category search',
-        'Unlimited booking requests',
-        'Reduced 8% platform commission',
-        'Up to 3 service categories',
-        'Priority customer support',
-      ],
-      limitations: [
-        'Quarterly renewal cycle',
-      ],
-    ),
-    SubscriptionPlan(
-      id: 'plan_elite',
-      code: 'ELITE_1499',
-      name: 'Sahayak Elite',
-      tagline: 'Maximum reach & lowest commission',
-      priceInr: 1499,
-      durationDays: 365,
-      durationLabel: '1 Year',
-      commissionRateOverride: 0.05,
-      benefits: [
-        'Top-featured placement in your service area',
-        'Unlimited booking requests & urgent alerts',
-        'Lowest 5% platform commission',
-        'Up to 5 service categories',
-        'Dedicated partner support line',
-      ],
-      limitations: [
-        'Annual commitment',
-      ],
-    ),
-  ];
+        SubscriptionPlan(
+          id: 'plan_starter',
+          code: 'STARTER_199',
+          name: 'Starter Plan',
+          tagline: 'Essential visibility for new Sahayaks',
+          priceInr: 199,
+          durationDays: 30,
+          durationLabel: '1 Month',
+          benefits: [
+            'Verified Sahayak badge on profile',
+            'Up to 15 booking requests per month',
+            'Standard 10% platform commission',
+            'In-app booking & OTP support',
+          ],
+          limitations: [
+            'Standard search ranking',
+            'Limited to 1 service category',
+          ],
+        ),
+        SubscriptionPlan(
+          id: 'plan_pro',
+          code: 'PRO_499',
+          name: 'Sahayak Pro',
+          tagline: 'Best value for growing professionals',
+          priceInr: 499,
+          durationDays: 90,
+          durationLabel: '3 Months',
+          isPopular: true,
+          commissionRateOverride: 0.08,
+          benefits: [
+            'Priority listing in nearby & category search',
+            'Unlimited booking requests',
+            'Reduced 8% platform commission',
+            'Up to 3 service categories',
+            'Priority customer support',
+          ],
+          limitations: [
+            'Quarterly renewal cycle',
+          ],
+        ),
+        SubscriptionPlan(
+          id: 'plan_elite',
+          code: 'ELITE_1499',
+          name: 'Sahayak Elite',
+          tagline: 'Maximum reach & lowest commission',
+          priceInr: 1499,
+          durationDays: 365,
+          durationLabel: '1 Year',
+          commissionRateOverride: 0.05,
+          benefits: [
+            'Top-featured placement in your service area',
+            'Unlimited booking requests & urgent alerts',
+            'Lowest 5% platform commission',
+            'Up to 5 service categories',
+            'Dedicated partner support line',
+          ],
+          limitations: [
+            'Annual commitment',
+          ],
+        ),
+      ];
 }
 
 final subscriptionPlansProvider =
     NotifierProvider<SubscriptionPlansNotifier, List<SubscriptionPlan>>(
-      SubscriptionPlansNotifier.new,
-    );
+  SubscriptionPlansNotifier.new,
+);
 
 class ActiveSubscriptionNotifier extends Notifier<SahayakSubscription?> {
   @override
@@ -120,8 +120,8 @@ class ActiveSubscriptionNotifier extends Notifier<SahayakSubscription?> {
 
 final activeSubscriptionProvider =
     NotifierProvider<ActiveSubscriptionNotifier, SahayakSubscription?>(
-      ActiveSubscriptionNotifier.new,
-    );
+  ActiveSubscriptionNotifier.new,
+);
 
 // ----------------------------------------- Razorpay & Payment History (Req 3)
 
@@ -172,8 +172,7 @@ class PaymentHistoryNotifier extends Notifier<List<PaymentRecord>> {
     }
 
     // Backend signature check simulation: paid requires non-empty paymentId & signature
-    final verified =
-        status == PaymentStatus.paid &&
+    final verified = status == PaymentStatus.paid &&
         paymentId != null &&
         paymentId.isNotEmpty &&
         signature != null &&
@@ -216,8 +215,8 @@ class PaymentHistoryNotifier extends Notifier<List<PaymentRecord>> {
 
 final paymentHistoryProvider =
     NotifierProvider<PaymentHistoryNotifier, List<PaymentRecord>>(
-      PaymentHistoryNotifier.new,
-    );
+  PaymentHistoryNotifier.new,
+);
 
 // ------------------------------------------------- Favourite Sahayaks (Req 4)
 
@@ -234,11 +233,13 @@ class FavouritesNotifier extends AsyncNotifier<Set<String>> {
 
   /// Optimistically toggles a favourite and reverts if the backend call fails.
   Future<void> toggle(String sahayakId) async {
-    final current = state.valueOrNull ?? const <String>{};
+    final current = state.valueOrNull ?? await future;
     final client = ref.read(apiClientProvider);
     final wasFavourite = current.contains(sahayakId);
     state = AsyncData(
-      wasFavourite ? ({...current}..remove(sahayakId)) : {...current, sahayakId},
+      wasFavourite
+          ? ({...current}..remove(sahayakId))
+          : {...current, sahayakId},
     );
     try {
       if (wasFavourite) {
@@ -248,14 +249,15 @@ class FavouritesNotifier extends AsyncNotifier<Set<String>> {
       }
     } catch (_) {
       state = AsyncData(current);
+      rethrow;
     }
   }
 }
 
 final favouritesProvider =
     AsyncNotifierProvider<FavouritesNotifier, Set<String>>(
-      FavouritesNotifier.new,
-    );
+  FavouritesNotifier.new,
+);
 
 // ------------------------------------------- User & Sahayak Profiles (Req 6)
 
@@ -301,14 +303,15 @@ Map<String, dynamic> _profileUpdateBody({
   String? shopName,
   double? latitude,
   double? longitude,
-}) => {
-  'name': fullName,
-  'email': email,
-  'address': address,
-  'shopName': shopName,
-  'latitude': latitude,
-  'longitude': longitude,
-};
+}) =>
+    {
+      'name': fullName,
+      'email': email,
+      'address': address,
+      'shopName': shopName,
+      'latitude': latitude,
+      'longitude': longitude,
+    };
 
 class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
   @override
@@ -319,9 +322,7 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
   }
 
   Future<void> save(UserProfileData updated) async {
-    final res = await ref
-        .read(apiClientProvider)
-        .put(
+    final res = await ref.read(apiClientProvider).put(
           ApiEndpoints.profile,
           body: _profileUpdateBody(
             fullName: updated.fullName,
@@ -349,12 +350,10 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
 
   Future<void> verifyMobileChange(String mobile, String code) async {
     final photo = state.valueOrNull?.photoPath;
-    final res = await ref
-        .read(apiClientProvider)
-        .post(
-          ApiEndpoints.mobileChangeVerify,
-          body: {'mobile': mobile, 'code': code},
-        );
+    final res = await ref.read(apiClientProvider).post(
+      ApiEndpoints.mobileChangeVerify,
+      body: {'mobile': mobile, 'code': code},
+    );
     state = AsyncData(
       _userProfileFromJson(
         res['data'] as Map<String, dynamic>,
@@ -365,8 +364,8 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
 
 final userProfileProvider =
     AsyncNotifierProvider<UserProfileNotifier, UserProfileData>(
-      UserProfileNotifier.new,
-    );
+  UserProfileNotifier.new,
+);
 
 class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
   @override
@@ -377,9 +376,7 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
   }
 
   Future<void> save(SahayakProfileData updated) async {
-    final res = await ref
-        .read(apiClientProvider)
-        .put(
+    final res = await ref.read(apiClientProvider).put(
           ApiEndpoints.profile,
           body: _profileUpdateBody(
             fullName: updated.fullName,
@@ -405,8 +402,8 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
 
 final sahayakProfileProvider =
     AsyncNotifierProvider<SahayakProfileNotifier, SahayakProfileData>(
-      SahayakProfileNotifier.new,
-    );
+  SahayakProfileNotifier.new,
+);
 
 /// Returns PENDING_ACCEPTANCE, ACTIVE, or NONE for the signed-in partner's listing.
 final partnerListingStatusProvider = FutureProvider.autoDispose<String>((
@@ -423,22 +420,22 @@ final partnerListingStatusProvider = FutureProvider.autoDispose<String>((
 class WorkingHoursNotifier extends Notifier<List<WorkingHoursDay>> {
   @override
   List<WorkingHoursDay> build() => [
-    for (var day = 1; day <= 7; day++)
-      WorkingHoursDay(
-        weekday: day,
-        isWorking: day != 7, // Sunday off by default
-        startHour: 9,
-        startMinute: 0,
-        endHour: 19,
-        endMinute: 0,
-        breakStartHour: 13,
-        breakStartMinute: 0,
-        breakEndHour: 14,
-        breakEndMinute: 0,
-        slotDurationMinutes: 60,
-        bufferMinutes: 15,
-      ),
-  ];
+        for (var day = 1; day <= 7; day++)
+          WorkingHoursDay(
+            weekday: day,
+            isWorking: day != 7, // Sunday off by default
+            startHour: 9,
+            startMinute: 0,
+            endHour: 19,
+            endMinute: 0,
+            breakStartHour: 13,
+            breakStartMinute: 0,
+            breakEndHour: 14,
+            breakEndMinute: 0,
+            slotDurationMinutes: 60,
+            bufferMinutes: 15,
+          ),
+      ];
 
   void updateDay(WorkingHoursDay updated) {
     state = [
@@ -450,8 +447,8 @@ class WorkingHoursNotifier extends Notifier<List<WorkingHoursDay>> {
 
 final workingHoursProvider =
     NotifierProvider<WorkingHoursNotifier, List<WorkingHoursDay>>(
-      WorkingHoursNotifier.new,
-    );
+  WorkingHoursNotifier.new,
+);
 
 class BlockedSlotsNotifier extends Notifier<List<BlockedSlot>> {
   @override
@@ -468,8 +465,8 @@ class BlockedSlotsNotifier extends Notifier<List<BlockedSlot>> {
 
 final blockedSlotsProvider =
     NotifierProvider<BlockedSlotsNotifier, List<BlockedSlot>>(
-      BlockedSlotsNotifier.new,
-    );
+  BlockedSlotsNotifier.new,
+);
 
 /// A Sahayak's published hours and blocked time, as served by booking-service.
 class SahayakAvailability {
@@ -481,21 +478,21 @@ class SahayakAvailability {
 
 final sahayakAvailabilityProvider = FutureProvider.autoDispose
     .family<SahayakAvailability, String>((ref, sahayakId) async {
-      final res = await ref
-          .watch(apiClientProvider)
-          .get(ApiEndpoints.sahayakAvailability(sahayakId));
-      final data = res['data'] as Map<String, dynamic>;
+  final res = await ref
+      .watch(apiClientProvider)
+      .get(ApiEndpoints.sahayakAvailability(sahayakId));
+  final data = res['data'] as Map<String, dynamic>;
 
-      final hours = [
-        for (final h in data['workingHours'] as List)
-          _workingHoursFromJson(h as Map<String, dynamic>),
-      ];
-      final blocks = [
-        for (final b in data['blocks'] as List)
-          _blockFromJson(b as Map<String, dynamic>),
-      ];
-      return SahayakAvailability(weeklyHours: hours, blocks: blocks);
-    });
+  final hours = [
+    for (final h in data['workingHours'] as List)
+      _workingHoursFromJson(h as Map<String, dynamic>),
+  ];
+  final blocks = [
+    for (final b in data['blocks'] as List)
+      _blockFromJson(b as Map<String, dynamic>),
+  ];
+  return SahayakAvailability(weeklyHours: hours, blocks: blocks);
+});
 
 WorkingHoursDay _workingHoursFromJson(Map<String, dynamic> j) {
   final start = j['startMinute'] as int;
@@ -672,8 +669,8 @@ class RecentSearchesNotifier extends Notifier<List<String>> {
 
 final recentSearchesProvider =
     NotifierProvider<RecentSearchesNotifier, List<String>>(
-      RecentSearchesNotifier.new,
-    );
+  RecentSearchesNotifier.new,
+);
 
 // -------------------------------------------------- Support Tickets (Req 12)
 
@@ -703,8 +700,8 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
 
 final supportTicketsProvider =
     NotifierProvider<SupportTicketsNotifier, List<SupportTicket>>(
-      SupportTicketsNotifier.new,
-    );
+  SupportTicketsNotifier.new,
+);
 
 // ------------------------------------------- Dynamic Categories Pagination (Req 15)
 
@@ -749,25 +746,30 @@ class PaginatedCategoriesNotifier extends AsyncNotifier<CategoryPageState> {
         page: cur.page,
       ),
     );
-    final all = await ref.read(repositoryProvider).getCategories();
-    final active = all.where((c) => c.isActive).toList();
-    final nextPage = cur.page + 1;
-    final nextItems = active.take(nextPage * _pageSize).toList();
-    state = AsyncData(
-      CategoryPageState(
-        items: nextItems,
-        hasMore: active.length > nextItems.length,
-        loadingMore: false,
-        page: nextPage,
-      ),
-    );
+    try {
+      final all = await ref.read(repositoryProvider).getCategories();
+      final active = all.where((c) => c.isActive).toList();
+      final nextPage = cur.page + 1;
+      final nextItems = active.take(nextPage * _pageSize).toList();
+      state = AsyncData(
+        CategoryPageState(
+          items: nextItems,
+          hasMore: active.length > nextItems.length,
+          loadingMore: false,
+          page: nextPage,
+        ),
+      );
+    } catch (_) {
+      state = AsyncData(cur);
+      rethrow;
+    }
   }
 }
 
 final paginatedCategoriesProvider =
     AsyncNotifierProvider<PaginatedCategoriesNotifier, CategoryPageState>(
-      PaginatedCategoriesNotifier.new,
-    );
+  PaginatedCategoriesNotifier.new,
+);
 
 // ----------------------------------------- Live Location Sharing State (Req 11)
 
@@ -801,8 +803,8 @@ class LiveLocationNotifier extends Notifier<Map<String, LiveLocationSnapshot>> {
 
 final liveLocationProvider =
     NotifierProvider<LiveLocationNotifier, Map<String, LiveLocationSnapshot>>(
-      LiveLocationNotifier.new,
-    );
+  LiveLocationNotifier.new,
+);
 
 /// Generates a deterministic Bengaluru coordinate offset for a booking when
 /// real GPS coordinates are not supplied in mock mode.

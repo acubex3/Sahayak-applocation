@@ -76,6 +76,18 @@ public class Booking {
     @Column(name = "base_amount", nullable = false)
     private int baseAmount;
 
+    @Column(name = "price_agreement_enabled", nullable = false)
+    private boolean priceAgreementEnabled;
+
+    @Column(name = "offer_id")
+    private UUID offerId;
+
+    @Column(name = "offer_amount")
+    private Integer offerAmount;
+
+    @Column(name = "offer_by")
+    private String offerBy;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private BookingStatus status;
@@ -175,6 +187,65 @@ public class Booking {
 
     public boolean isOwnedBy(UUID customerId) {
         return this.customerId.equals(customerId);
+    }
+
+    public void enablePriceAgreement() {
+        priceAgreementEnabled = true;
+    }
+
+    public void proposePrice(String actor, int amount, Instant now) {
+        requirePriceNegotiation();
+        if (!"CUSTOMER".equals(actor) && !"SAHAYAK".equals(actor)) {
+            throw ApiException.badRequest("Invalid offer author");
+        }
+        if (amount < 0 || amount > 50_000) {
+            throw ApiException.badRequest("Offer must be between 0 and 50000");
+        }
+        offerId = UUID.randomUUID();
+        offerAmount = amount;
+        offerBy = actor;
+        updatedAt = now;
+    }
+
+    public void agreePrice(String actor, UUID expectedOfferId, Instant now) {
+        requirePriceNegotiation();
+        if (offerId == null || !offerId.equals(expectedOfferId)) {
+            throw ApiException.conflict("The offer has changed. Refresh and try again");
+        }
+        if (!"CUSTOMER".equals(actor) && !"SAHAYAK".equals(actor)) {
+            throw ApiException.badRequest("Invalid offer recipient");
+        }
+        if (offerBy.equals(actor)) {
+            throw ApiException.conflict("The other party must accept this offer");
+        }
+        baseAmount = offerAmount;
+        offerId = null;
+        offerAmount = null;
+        offerBy = null;
+        updatedAt = now;
+    }
+
+    public void checkPriceForAcceptance(Long expectedVersion) {
+        if (!priceAgreementEnabled) return;
+        if (expectedVersion == null) {
+            throw ApiException.conflict("Please update the app to review and accept the agreed service price");
+        }
+        if (offerId != null) {
+            throw ApiException.conflict("Agree on the outstanding price offer before accepting");
+        }
+        checkVersion(expectedVersion);
+    }
+
+    public void checkVersion(Long expectedVersion) {
+        if (expectedVersion == null || expectedVersion != version) {
+            throw ApiException.conflict("Booking changed. Refresh and confirm the current price");
+        }
+    }
+
+    private void requirePriceNegotiation() {
+        if (!priceAgreementEnabled || status != BookingStatus.PENDING) {
+            throw ApiException.conflict("Price negotiation is unavailable for this booking");
+        }
     }
 
     public boolean canReschedule() {
@@ -292,6 +363,9 @@ public class Booking {
 
     public void submitCompletion(String workDescription, int serviceAmount, List<MaterialLine> lineItems,
                                  String additionalWork, int additionalCharges, Instant now) {
+        if (priceAgreementEnabled && (serviceAmount != baseAmount || additionalCharges != 0)) {
+            throw ApiException.badRequest("The agreed service price cannot be changed; add named materials only");
+        }
         completionWorkDescription = workDescription;
         completionServiceAmount = serviceAmount;
         completionAdditionalWork = additionalWork;

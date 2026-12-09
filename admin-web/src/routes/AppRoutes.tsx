@@ -58,7 +58,7 @@ function RequireWorkspace({
     return <AccessDenied />;
   }
   const livePaths: Partial<Record<WorkspaceId, string[]>> = {
-    super_admin: ['/admin/dashboard', '/admin/sahayaks', '/admin/bookings', '/admin/bookings/:id', '/admin/tickets', '/admin/tickets/:id', '/admin/staff', '/admin/roles', '/admin/audit-logs', '/admin/notifications'],
+    super_admin: ['/admin/dashboard', '/admin/sahayaks', '/admin/bookings', '/admin/bookings/:id', '/admin/tickets', '/admin/tickets/:id', '/admin/staff', '/admin/roles', '/admin/audit-logs', '/admin/notifications', '/admin/subscriptions'],
     help_support: ['/support/assigned', '/support/tickets/:id'],
     booking_manager: ['/booking-mgr/overview', '/booking-mgr/list', '/booking-mgr/bookings/:id'],
     verification_exec: ['/verification/applications'],

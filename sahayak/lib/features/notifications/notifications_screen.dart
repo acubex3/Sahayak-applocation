@@ -36,10 +36,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return _tab == 1 ? NotificationKind.booking : NotificationKind.update;
   }
 
-  void _open(AppNotification n) {
-    if (n.unread) ref.read(notificationsProvider.notifier).markRead(n.id);
+  Future<void> _open(AppNotification n) async {
+    if (n.unread) {
+      await runUserAction(context,
+          () => ref.read(notificationsProvider.notifier).markRead(n.id));
+    }
     final id = n.bookingId;
-    if (id == null) return;
+    if (id == null || !mounted) return;
     context.push(widget.partner ? '/p/booking/$id' : '/booking/$id');
   }
 
@@ -57,8 +60,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             title: 'Notifications',
             fallback: widget.partner ? '/p/home' : '/home',
             trailing: GestureDetector(
-              onTap: () =>
-                  ref.read(notificationsProvider.notifier).markAllRead(),
+              onTap: () => runUserAction(context,
+                  () => ref.read(notificationsProvider.notifier).markAllRead()),
               child: const Text(
                 'Mark all read',
                 style: TextStyle(
@@ -82,11 +85,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               child: Center(child: CircularProgressIndicator()),
             ),
           if (async.hasError && !async.hasValue)
-            const EmptyState(
-              icon: Icons.cloud_off_outlined,
-              title: 'Could not load notifications',
-              message: 'Check your connection and try again.',
-            ),
+            ErrorState(
+                error: async.error!,
+                onRetry: () => ref.invalidate(notificationsProvider)),
           if (async.hasValue && list.isEmpty)
             const EmptyState(
               icon: Icons.notifications_off_outlined,

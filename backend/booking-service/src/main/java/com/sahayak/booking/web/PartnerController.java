@@ -3,6 +3,8 @@ package com.sahayak.booking.web;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.service.AvailabilityService;
 import com.sahayak.booking.service.BookingService;
+import com.sahayak.booking.service.PartnerAccessService;
+import com.sahayak.booking.service.PartnerAccessService.GrantDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.AvailabilityDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.BlockDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.CreateBlockRequest;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/partner")
@@ -31,10 +34,17 @@ public class PartnerController {
 
     private final BookingService service;
     private final AvailabilityService availability;
+    private final PartnerAccessService access;
 
-    public PartnerController(BookingService service, AvailabilityService availability) {
+    public PartnerController(BookingService service, AvailabilityService availability, PartnerAccessService access) {
         this.service = service;
         this.availability = availability;
+        this.access = access;
+    }
+
+    @GetMapping("/access")
+    public ApiResponse<List<GrantDto>> access(@AuthenticationPrincipal AuthUser user) {
+        return ApiResponse.ok(access.list(user.id()));
     }
 
     @PutMapping("/link")

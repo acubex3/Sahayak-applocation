@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/routes/route_names.dart';
 import '../../core/services/app_prefs.dart';
+import '../../core/services/push_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -21,11 +22,6 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _fadeController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 500),
-  )..forward();
-
   late final AnimationController _marqueeController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3600),
@@ -40,11 +36,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 
   Future<void> _initializeApp() async {
-    // Run local initialization (onboarding status + minimum entrance frame)
-    // without blocking on network so offline/slow startup never hangs.
+    // Keep push setup ahead of session restoration while showing the splash.
     final results = await Future.wait<dynamic>([
       AppPrefs.onboardingSeen(),
       Future<void>.delayed(const Duration(milliseconds: 1100)),
+      PushService.initialize(),
     ]);
     final seen = results[0] as bool;
     if (!mounted || _navigated) return;
@@ -64,7 +60,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   void dispose() {
-    _fadeController.dispose();
     _marqueeController.dispose();
     super.dispose();
   }
@@ -73,33 +68,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final logoSize = (width * 0.40).clamp(120.0, 190.0);
-    final fade = CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
-          child: FadeTransition(
-            opacity: fade,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  label: 'SAHAYAK logo',
-                  child: Image.asset(
-                    'assets/images/logo_icon.png',
-                    width: logoSize,
-                    height: logoSize,
-                    fit: BoxFit.contain,
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                label: 'SAHAYAK logo',
+                child: Image.asset(
+                  'assets/images/logo_icon.png',
+                  width: logoSize,
+                  height: logoSize,
+                  fit: BoxFit.contain,
                 ),
-                const SizedBox(height: 28),
-                _ServiceIconMarquee(
-                  controller: _marqueeController,
-                  width: (width * 0.68).clamp(200.0, 280.0),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 28),
+              _ServiceIconMarquee(
+                controller: _marqueeController,
+                width: (width * 0.68).clamp(200.0, 280.0),
+              ),
+            ],
           ),
         ),
       ),

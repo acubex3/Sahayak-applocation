@@ -2,6 +2,8 @@ package com.sahayak.catalogue.web;
 
 import com.sahayak.catalogue.domain.Availability;
 import com.sahayak.catalogue.service.CatalogueService;
+import com.sahayak.catalogue.service.PartnerRateService;
+import com.sahayak.catalogue.service.PartnerRateService.RatesDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.CategoryDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.ListingStatusDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakDetailDto;
@@ -16,15 +18,28 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1")
 public class CatalogueController {
 
     private final CatalogueService catalogueService;
+    private final PartnerRateService rates;
 
-    public CatalogueController(CatalogueService catalogueService) {
+    public CatalogueController(CatalogueService catalogueService, PartnerRateService rates) {
         this.catalogueService = catalogueService;
+        this.rates = rates;
+    }
+
+    @GetMapping("/sahayaks/me/rates")
+    public ApiResponse<RatesDto> myRates(Authentication authentication) {
+        return ApiResponse.ok(rates.list(authentication.getName()));
+    }
+
+    @PostMapping("/sahayaks/me/rates/{id}/accept")
+    public ApiResponse<RatesDto> acceptRate(Authentication authentication, @PathVariable UUID id) {
+        return ApiResponse.ok(rates.accept(authentication.getName(), id));
     }
 
     @GetMapping("/categories")

@@ -12,6 +12,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,6 +43,8 @@ public class OperationsController {
 
     public record RescheduleBody(@NotNull Instant scheduledAt) {
     }
+    public record GrantAccessBody(@NotNull Instant expiresAt, @Size(max = 500) String reason) {}
+    public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     public record CancelBody(@Size(max = 1000) String note) {
     }
@@ -75,6 +79,51 @@ public class OperationsController {
     private final BookingOpsClient ops;
     private final AdminAccess access;
     private final AdminActivityRepository activity;
+
+    @GetMapping("/subscription-plans")
+    public ApiResponse<JsonNode> plans(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(ops.get("/subscription-plans"));
+    }
+
+    @PostMapping("/subscription-plans/{type}")
+    public ApiResponse<JsonNode> configurePlan(@AuthenticationPrincipal AdminPrincipal admin,
+                                               @PathVariable String type, @Valid @RequestBody PlanBody body) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/subscription-plans/" + type,
+                Map.of("price", body.price(), "enabled", body.enabled()));
+        record(admin, "SUBSCRIPTION_PLAN_CONFIGURED", "SUBSCRIPTION_PLAN", type,
+                "price=" + body.price() + ", enabled=" + body.enabled());
+        return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/partners/{id}/access")
+    public ApiResponse<JsonNode> access(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(ops.get("/partners/" + id + "/access"));
+    }
+
+    @PostMapping("/partners/{id}/access")
+    public ApiResponse<JsonNode> grantAccess(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id,
+                                             @Valid @RequestBody GrantAccessBody body) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/partners/" + id + "/access", Map.of(
+                "expiresAt", body.expiresAt().toString(),
+                "reason", body.reason() == null ? "" : body.reason(),
+                "performedBy", admin.email()));
+        record(admin, "PARTNER_ACCESS_GRANTED", "PARTNER", id, body.reason());
+        return ApiResponse.ok(result);
+    }
+
+    @PostMapping("/partners/{id}/access/{grantId}/revoke")
+    public ApiResponse<JsonNode> revokeAccess(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id,
+                                              @PathVariable UUID grantId) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/partners/" + id + "/access/" + grantId + "/revoke",
+                Map.of("performedBy", admin.email()));
+        record(admin, "PARTNER_ACCESS_REVOKED", "PARTNER", id, grantId.toString());
+        return ApiResponse.ok(result);
+    }
 
     @GetMapping("/bookings")
     public ApiResponse<JsonNode> bookings(@AuthenticationPrincipal AdminPrincipal admin) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -41,14 +42,16 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   DateTime? _selectedSlot;
   bool _submitting = false;
   bool _locating = false;
-  late final _address = TextEditingController(
-    text: ref.read(userProfileProvider).valueOrNull?.address ?? '',
-  );
+  TextEditingController? _addressController;
+  TextEditingController get _address =>
+      _addressController ??= TextEditingController(
+        text: ref.read(userProfileProvider).valueOrNull?.address ?? '',
+      );
   final _requirements = TextEditingController();
 
   @override
   void dispose() {
-    _address.dispose();
+    _addressController?.dispose();
     _requirements.dispose();
     super.dispose();
   }
@@ -62,8 +65,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     if (pos != null) {
       final addr = await MediaService.addressFromPosition(pos);
       if (!mounted) return;
-      _address.text =
-          addr ??
+      _address.text = addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     }
   }
@@ -205,7 +207,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               ),
               InfoRow(
                 Icons.payments_outlined,
-                'Estimated visit charge',
+                'Service price',
                 rupees(rate.price),
               ),
               const Text(
@@ -249,15 +251,18 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     if (!mounted) return;
     Booking? created;
     final okay = await runBookingAction(context, () async {
-      created = await ref
-          .read(bookingStoreProvider.notifier)
-          .create(
-            sahayak: s,
-            rate: rate,
-            requirements: _requirements.text,
-            address: _address.text,
-            scheduledAt: scheduledAt,
-          );
+      try {
+        created = await ref.read(bookingStoreProvider.notifier).create(
+              sahayak: s,
+              rate: rate,
+              requirements: _requirements.text,
+              address: _address.text,
+              scheduledAt: scheduledAt,
+            );
+      } on BookingException {
+        if (mounted) ref.invalidate(sahayakProvider(widget.sahayakId));
+        rethrow;
+      }
     });
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -303,11 +308,25 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   }
 
   Widget _form(Sahayak s) {
+    if (s.rates.isEmpty) {
+      return const EmptyState(
+        icon: Icons.build_outlined,
+        title: 'Booking unavailable',
+        message: 'No services are configured for this Sahayak yet.',
+      );
+    }
     final rate = s.rates[_rate.clamp(0, s.rates.length - 1)];
-    final availability = ref
-            .watch(sahayakAvailabilityProvider(s.id))
-            .valueOrNull ??
-        const SahayakAvailability(weeklyHours: [], blocks: []);
+    final availabilityState = ref.watch(sahayakAvailabilityProvider(s.id));
+    if (availabilityState.hasError && !availabilityState.hasValue) {
+      return ErrorState(
+        error: availabilityState.error!,
+        onRetry: () => ref.invalidate(sahayakAvailabilityProvider(s.id)),
+      );
+    }
+    if (!availabilityState.hasValue) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final availability = availabilityState.requireValue;
     final weekly = availability.weeklyHours;
     final blocks = availability.blocks;
     final bookings = ref.watch(bookingStoreProvider);

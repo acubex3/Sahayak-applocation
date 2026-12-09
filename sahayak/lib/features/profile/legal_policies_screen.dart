@@ -78,9 +78,7 @@ class LegalPoliciesScreen extends StatelessWidget {
             title: 'Payment Policy',
             initiallyExpanded: initialSection == 'payment',
             body: '''
-- Online payments are processed securely via Razorpay. SAHAYAK never stores your card numbers, CVV, UPI PIN, or net-banking credentials directly.
-- Every payment order is created and cryptographically verified on our backend servers using Razorpay signature verification and webhook confirmation.
-- Duplicate transaction protection (idempotency keys) prevents double charges.''',
+- Online payments are currently unavailable. Secure payment verification must be configured before payments can be enabled.''',
           ),
           _PolicySection(
             icon: Icons.assignment_return_outlined,
@@ -96,10 +94,7 @@ class LegalPoliciesScreen extends StatelessWidget {
             title: 'Commission & Subscription Policy',
             initiallyExpanded: initialSection == 'commission',
             body: '''
-- Standard Platform Commission: 10% on completed service amounts (or reduced rates of 8% on Sahayak Pro and 5% on Sahayak Elite plans).
-- Sahayak Net Earnings: Service amount minus applicable platform commission.
-- Sahayak Subscriptions: Optional plans starting at ₹199/month offering verified visibility, higher booking limits, and lower commission rates.
-- Subscriptions are activated only after backend payment verification.''',
+- Subscription plans are currently unavailable. Pricing and access will be shown when the subscription service is available.''',
           ),
         ],
       ),

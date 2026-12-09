@@ -62,6 +62,53 @@ class BookingTest {
         assertThat(booking.completionTotal()).isEqualTo(1350L);
     }
 
+    @Test
+    void counteroffersRequireOtherPartyAndMatchingOffer() {
+        Booking booking = newBooking();
+        booking.enablePriceAgreement();
+        booking.proposePrice("CUSTOMER", 400, NOW);
+        UUID firstOffer = booking.getOfferId();
+        assertThatThrownBy(() -> booking.agreePrice("CUSTOMER", firstOffer, NOW))
+                .isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> booking.checkPriceForAcceptance(0L))
+                .isInstanceOf(ApiException.class);
+
+        booking.proposePrice("SAHAYAK", 450, NOW);
+        assertThatThrownBy(() -> booking.agreePrice("CUSTOMER", firstOffer, NOW))
+                .isInstanceOf(ApiException.class);
+        booking.agreePrice("CUSTOMER", booking.getOfferId(), NOW);
+        assertThat(booking.getBaseAmount()).isEqualTo(450);
+        assertThat(booking.getOfferId()).isNull();
+        assertThatThrownBy(() -> booking.checkPriceForAcceptance(null))
+                .isInstanceOf(ApiException.class);
+        booking.checkPriceForAcceptance(0L);
+    }
+
+    @Test
+    void agreedPriceCannotBeChangedOnCompletion() {
+        Booking booking = newBooking();
+        booking.enablePriceAgreement();
+        assertThatThrownBy(() -> booking.submitCompletion("Fixed the problem", 600,
+                List.of(), null, 0, NOW)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> booking.submitCompletion("Fixed the problem", 500,
+                List.of(), "Extra", 1, NOW)).isInstanceOf(ApiException.class);
+        booking.submitCompletion("Fixed the problem", 500, List.of(new MaterialLine("Wire", 100)),
+                null, 0, NOW);
+        assertThat(booking.completionTotal()).isEqualTo(600);
+    }
+
+    @Test
+    void negotiationCannotChangeAcceptedOrLegacyBookings() {
+        Booking legacy = newBooking();
+        assertThatThrownBy(() -> legacy.proposePrice("CUSTOMER", 100, NOW))
+                .isInstanceOf(ApiException.class);
+        Booking accepted = newBooking();
+        accepted.enablePriceAgreement();
+        accepted.moveTo(BookingStatus.ACCEPTED, "accepted", NOW);
+        assertThatThrownBy(() -> accepted.proposePrice("SAHAYAK", 100, NOW))
+                .isInstanceOf(ApiException.class);
+    }
+
     private static Booking newBooking() {
         return Booking.request("SHY-2025-0001", UUID.randomUUID(), "Asha", "sahayak-1",
                 "Ravi", "Electrician", "Home repair", "Fan installation",
