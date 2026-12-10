@@ -32,6 +32,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
 
   static const _categories = [
     'Bookings & Schedule',
+    'Complaint',
     'Commission & Payouts',
     'Subscriptions & Razorpay',
     'Account & Verification',
@@ -70,26 +71,30 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
     if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (!mounted) return;
-    final ticket = ref.read(supportTicketsProvider.notifier).submit(
-      category: _category,
-      subject: _subject.text,
-      description: _description.text,
-    );
-    _subject.clear();
-    _description.clear();
-    setState(() => _submitting = false);
-    await showSuccessDialog(
-      context,
-      title: 'Support Request Submitted',
-      message: 'Reference ${ticket.reference}. Our support team will respond shortly.',
-    );
+    try {
+      final ticket = await ref.read(supportTicketsProvider.notifier).submit(
+        category: _category,
+        subject: _subject.text,
+        description: _description.text,
+      );
+      if (!mounted) return;
+      _subject.clear();
+      _description.clear();
+      setState(() => _submitting = false);
+      await showSuccessDialog(
+        context,
+        title: 'Support Request Submitted',
+        message: 'Reference ${ticket.reference}. Our support team will respond shortly.',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      showToast(context, 'Could not send your request. Check your connection and try again.');
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final role = ref.watch(sessionProvider).role;
+  Widget build(BuildContext context) {    final role = ref.watch(sessionProvider).role;
     final tickets = ref.watch(supportTicketsProvider);
     final faqs = role == UserRole.partner
         ? FaqContent.partnerFaqs

@@ -98,6 +98,14 @@ public class SupportTicket {
         this.updatedAt = createdAt;
     }
 
+    /** Records who raised the ticket from the app, so staff see the right requester type and name. */
+    public void raisedBy(RequesterType type, String name) {
+        this.requesterType = type;
+        if (name != null && !name.isBlank()) {
+            this.requesterName = name.trim();
+        }
+    }
+
     /** Ticket raised by a staff member on behalf of a customer or sahayak. */
     public static SupportTicket raisedByStaff(UUID id, String reference, String category, String subject,
                                               String description, RequesterType requesterType,

@@ -29,8 +29,11 @@ public class SupportService {
         var now = clock.instant();
         long sequence = tickets.nextReferenceNumber();
         String reference = "SUP-" + now.atZone(ZoneOffset.UTC).getYear() + "-" + sequence;
-        SupportTicket ticket = tickets.save(new SupportTicket(UUID.randomUUID(), user.id(), reference,
-                request.category().trim(), request.subject().trim(), request.description().trim(), now));
+        SupportTicket ticket = new SupportTicket(UUID.randomUUID(), user.id(), reference,
+                request.category().trim(), request.subject().trim(), request.description().trim(), now);
+        ticket.raisedBy(user.isPartner() ? SupportTicket.RequesterType.SAHAYAK : SupportTicket.RequesterType.CUSTOMER,
+                request.requesterName());
+        ticket = tickets.save(ticket);
         return TicketDto.from(ticket);
     }
 

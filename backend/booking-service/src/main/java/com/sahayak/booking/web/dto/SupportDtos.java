@@ -15,7 +15,8 @@ public final class SupportDtos {
     public record CreateTicketRequest(
             @NotBlank @Size(max = 80) String category,
             @NotBlank @Size(max = 160) String subject,
-            @NotBlank @Size(max = 1000) String description) {
+            @NotBlank @Size(max = 1000) String description,
+            @Size(max = 120) String requesterName) {
     }
 
     public record TicketDto(

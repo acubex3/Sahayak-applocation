@@ -708,28 +708,67 @@ final recentSearchesProvider =
 
 class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
   @override
-  List<SupportTicket> build() => const [];
+  List<SupportTicket> build() {
+    Future.microtask(refresh);
+    return const [];
+  }
 
-  SupportTicket submit({
+  static SupportTicketStatus _status(String? s) => switch (s) {
+    'RESOLVED' || 'CLOSED' => SupportTicketStatus.resolved,
+    'IN_PROGRESS' ||
+    'WAITING_FOR_CUSTOMER' ||
+    'ESCALATED' => SupportTicketStatus.inProgress,
+    _ => SupportTicketStatus.open,
+  };
+
+  static SupportTicket _fromJson(Map<String, dynamic> j) => SupportTicket(
+    id: j['id'] as String,
+    reference: (j['reference'] as String?) ?? '',
+    category: (j['category'] as String?) ?? '',
+    subject: (j['subject'] as String?) ?? '',
+    description: (j['description'] as String?) ?? '',
+    status: _status(j['status'] as String?),
+    createdAt:
+        DateTime.tryParse((j['createdAt'] as String?) ?? '')?.toLocal() ??
+        DateTime.now(),
+  );
+
+  Future<void> refresh() async {
+    try {
+      final res = await ref
+          .read(apiClientProvider)
+          .get(ApiEndpoints.supportTickets);
+      final data = (res['data'] as List?) ?? const [];
+      state = [
+        for (final j in data) _fromJson(Map<String, dynamic>.from(j as Map)),
+      ];
+    } catch (_) {
+      // Keep whatever is already shown; the list reloads on the next visit.
+    }
+  }
+
+  /// Sends the request to the backend so it appears in the admin Tickets page.
+  Future<SupportTicket> submit({
     required String category,
     required String subject,
     required String description,
-  }) {
-    final n = 105 + state.length;
-    final ticket = SupportTicket(
-      id: 'tkt_${DateTime.now().microsecondsSinceEpoch}',
-      reference: 'SUP-${DateTime.now().year}-${n.toString().padLeft(4, '0')}',
-      category: category,
-      subject: subject.trim(),
-      description: description.trim(),
-      status: SupportTicketStatus.open,
-      createdAt: DateTime.now(),
-    );
+  }) async {
+    final res = await ref
+        .read(apiClientProvider)
+        .post(
+          ApiEndpoints.supportTickets,
+          body: {
+            'category': category,
+            'subject': subject.trim(),
+            'description': description.trim(),
+            'requesterName': ref.read(sessionProvider).name,
+          },
+        );
+    final ticket = _fromJson(Map<String, dynamic>.from(res['data'] as Map));
     state = [ticket, ...state];
     return ticket;
   }
 }
-
 final supportTicketsProvider =
     NotifierProvider<SupportTicketsNotifier, List<SupportTicket>>(
   SupportTicketsNotifier.new,
