@@ -112,9 +112,10 @@ final partnerSignupProvider =
 enum RegistrationStatus { active, pendingApproval, otpRequired }
 
 class RegistrationResult {
-  const RegistrationResult(this.status, this.reference);
+  const RegistrationResult(this.status, this.reference, {this.photoUploadFailed = false});
   final RegistrationStatus status;
   final String reference;
+  final bool photoUploadFailed;
 }
 
 /// Contract for the signup endpoint. The real implementation must:
@@ -129,7 +130,7 @@ abstract class SignupRepository {
 }
 
 /// Posts the partner draft to `/auth/sahayak/register` through the gateway.
-/// Photo and ID proof are not uploaded yet: the backend only accepts a URL.
+/// The returned registration token is used only for the photo upload.
 class ApiSignupRepository implements SignupRepository {
   ApiSignupRepository(this._api);
 
@@ -158,20 +159,35 @@ class ApiSignupRepository implements SignupRepository {
         'password': password,
         'categoryId': draft.categoryId,
         'shopName': draft.shopName.trim(),
-        'address': draft.businessAddress.trim(),
+        'address': draft.businessAddress.trim().isNotEmpty
+            ? draft.businessAddress.trim()
+            : draft.locationLabel.trim(),
         'latitude': draft.latitude,
         'longitude': draft.longitude,
         'dateOfBirth': Validators.formatDate(dob),
         'termsAccepted': draft.termsAccepted,
       },
     );
-    onProgress?.call(1);
-    final user = (res['data'] as Map<String, dynamic>)['user']
-        as Map<String, dynamic>;
+    final data = res['data'] as Map<String, dynamic>;
+    final user = data['user'] as Map<String, dynamic>;
     final id = user['id'] as String;
+    var photoUploadFailed = false;
+    if (draft.photoPath != null) {
+      try {
+        await _api.postFile(
+          ApiEndpoints.profilePhoto,
+          filePath: draft.photoPath!,
+          accessToken: data['accessToken'] as String,
+        );
+      } on AppException {
+        photoUploadFailed = true;
+      }
+    }
+    onProgress?.call(1);
     return RegistrationResult(
       RegistrationStatus.pendingApproval,
       'SAH-REG-${id.substring(0, 8).toUpperCase()}',
+      photoUploadFailed: photoUploadFailed,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/network/api_endpoints.dart';
 import '../core/services/app_prefs.dart';
+import '../core/services/media_service.dart';
 import 'models.dart';
 import 'providers.dart';
 
@@ -276,8 +277,17 @@ UserProfileData _userProfileFromJson(Map<String, dynamic> j) {
   );
 }
 
-SahayakProfileData _sahayakProfileFromJson(Map<String, dynamic> j) {
+SahayakProfileData _sahayakProfileFromJson(
+  Map<String, dynamic> j,
+  String baseUrl,
+) {
   final user = _userProfileFromJson(j);
+  final photo = j['photoUrl'] as String?;
+  final latitude = user.latitude;
+  final longitude = user.longitude;
+  final locationLabel = latitude != null && longitude != null
+      ? 'Current location (${latitude.toStringAsFixed(4)}, ${longitude.toStringAsFixed(4)})'
+      : user.locationLabel;
   return SahayakProfileData(
     id: user.id,
     fullName: user.fullName,
@@ -285,7 +295,7 @@ SahayakProfileData _sahayakProfileFromJson(Map<String, dynamic> j) {
     email: user.email,
     shopName: (j['shopName'] as String?) ?? '',
     serviceAddress: user.address,
-    locationLabel: user.locationLabel,
+    locationLabel: locationLabel,
     about: '',
     categoryIds: const [],
     upiId: '',
@@ -293,7 +303,18 @@ SahayakProfileData _sahayakProfileFromJson(Map<String, dynamic> j) {
     latitude: user.latitude,
     longitude: user.longitude,
     mobileVerified: user.mobileVerified,
+    photoPath: photo == null
+        ? null
+        : '$baseUrl/auth/partners/${Uri.encodeComponent(user.id)}/photo?v=${Uri.encodeQueryComponent(photo)}',
   );
+}
+
+Future<SahayakProfileData> _withDetectedLocation(SahayakProfileData profile) async {
+  final latitude = profile.latitude;
+  final longitude = profile.longitude;
+  if (latitude == null || longitude == null) return profile;
+  final address = await MediaService.addressFromCoordinates(latitude, longitude);
+  return address == null ? profile : profile.copyWith(locationLabel: address);
 }
 
 Map<String, dynamic> _profileUpdateBody({
@@ -372,11 +393,16 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
   Future<SahayakProfileData> build() async {
     ref.watch(sessionProvider.select((s) => s.isGuest));
     final res = await ref.read(apiClientProvider).get(ApiEndpoints.profile);
-    return _sahayakProfileFromJson(res['data'] as Map<String, dynamic>);
+    return _withDetectedLocation(_sahayakProfileFromJson(
+      res['data'] as Map<String, dynamic>,
+      ref.read(apiClientProvider).baseUrl,
+    ));
   }
 
   Future<void> save(SahayakProfileData updated) async {
-    final res = await ref.read(apiClientProvider).put(
+    final api = ref.read(apiClientProvider);
+    final previousPhoto = state.valueOrNull?.photoPath;
+    final res = await api.put(
           ApiEndpoints.profile,
           body: _profileUpdateBody(
             fullName: updated.fullName,
@@ -387,15 +413,21 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
             longitude: updated.longitude,
           ),
         );
-    final saved = _sahayakProfileFromJson(
-      res['data'] as Map<String, dynamic>,
-    );
-    state = AsyncData(
-      saved.copyWith(
-        photoPath: updated.photoPath,
-        clearPhoto: updated.photoPath == null,
-      ),
-    );
+    if (updated.photoPath != previousPhoto) {
+      if (updated.photoPath == null) {
+        await api.delete(ApiEndpoints.profilePhoto);
+      } else {
+        await api.postFile(ApiEndpoints.profilePhoto, filePath: updated.photoPath!);
+      }
+    }
+    final profile = updated.photoPath == previousPhoto
+        ? res
+        : await api.get(ApiEndpoints.profile);
+    final saved = await _withDetectedLocation(_sahayakProfileFromJson(
+      profile['data'] as Map<String, dynamic>,
+      api.baseUrl,
+    ));
+    state = AsyncData(saved);
     ref.read(sessionProvider.notifier).updateName(saved.fullName);
   }
 }

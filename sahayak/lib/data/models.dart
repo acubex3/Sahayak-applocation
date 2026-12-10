@@ -90,9 +90,13 @@ class Sahayak {
 
   bool get isAvailable => availability == Availability.available;
 
-  String get distanceLabel => distanceKm < 1
-      ? '${(distanceKm * 1000).round()}m away'
-      : '${distanceKm.toStringAsFixed(1)} km';
+  bool get hasDistance => distanceKm > 0;
+
+  String get distanceLabel => !hasDistance
+      ? 'Distance n/a'
+      : distanceKm < 1
+          ? '${(distanceKm * 1000).round()}m away'
+          : '${distanceKm.toStringAsFixed(1)} km';
 }
 
 enum BookingStatus {

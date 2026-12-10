@@ -42,6 +42,13 @@ public class CatalogueController {
         return ApiResponse.ok(rates.accept(authentication.getName(), id));
     }
 
+    @PostMapping("/sahayaks/me/rates")
+    public ApiResponse<RatesDto> setOwnRate(Authentication authentication,
+                                            @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody
+                                            PartnerRateService.ProposalRequest request) {
+        return ApiResponse.ok(rates.setOwnPrice(authentication.getName(), request));
+    }
+
     @GetMapping("/categories")
     public ApiResponse<List<CategoryDto>> categories() {
         return ApiResponse.ok(catalogueService.categories());
@@ -51,13 +58,18 @@ public class CatalogueController {
     public ApiResponse<List<SahayakSummaryDto>> sahayaks(
             @RequestParam(required = false) String categoryId,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) Availability availability) {
-        return ApiResponse.ok(catalogueService.listSahayaks(categoryId, q, availability));
+            @RequestParam(required = false) Availability availability,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng) {
+        return ApiResponse.ok(catalogueService.listSahayaks(categoryId, q, availability, lat, lng));
     }
 
     @GetMapping("/sahayaks/{id}")
-    public ApiResponse<SahayakDetailDto> sahayak(@PathVariable String id) {
-        return ApiResponse.ok(catalogueService.sahayakDetails(id));
+    public ApiResponse<SahayakDetailDto> sahayak(
+            @PathVariable String id,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng) {
+        return ApiResponse.ok(catalogueService.sahayakDetails(id, lat, lng));
     }
 
     @GetMapping("/search/suggestions")

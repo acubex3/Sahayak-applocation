@@ -1,6 +1,7 @@
 package com.sahayak.auth.service;
 
 import com.sahayak.auth.config.SahayakProperties;
+import com.sahayak.auth.domain.ApprovalStatus;
 import com.sahayak.auth.domain.OtpPurpose;
 import com.sahayak.auth.domain.PrivacyRequest;
 import com.sahayak.auth.domain.User;
@@ -21,6 +22,8 @@ import com.sahayak.auth.web.dto.UserDto;
 import com.sahayak.common.error.ApiException;
 import com.sahayak.common.validation.Validation;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -108,6 +111,38 @@ public class ProfileService {
         String photoUrl = "/uploads/" + fileName;
         user.changePhoto(photoUrl);
         return new PhotoResponse(photoUrl);
+    }
+
+    @Transactional(readOnly = true)
+    public Resource publicPartnerPhoto(UUID userId) {
+        User user = findUser(userId);
+        String photo = user.getPhotoUrl();
+        if (user.getRole() != UserRole.SAHAYAK || user.isErased()
+                || user.getApprovalStatus() != ApprovalStatus.APPROVED || photo == null
+                || !photo.matches("/uploads/" + userId + "-[0-9a-f-]{36}\\.(jpg|png|webp)")) {
+            throw ApiException.notFound("Photo not found");
+        }
+        Path directory = Path.of(properties.storage().uploadDir()).toAbsolutePath().normalize();
+        Path path = directory.resolve(photo.substring("/uploads/".length())).normalize();
+        if (!path.startsWith(directory) || !Files.isRegularFile(path)) {
+            throw ApiException.notFound("Photo not found");
+        }
+        return new FileSystemResource(path);
+    }
+
+    @Transactional
+    public void removePhoto(UUID userId) {
+        User user = findUser(userId);
+        String photo = user.getPhotoUrl();
+        if (photo != null && photo.matches("/uploads/" + userId + "-[0-9a-f-]{36}\\.(jpg|png|webp)")) {
+            Path directory = Path.of(properties.storage().uploadDir()).toAbsolutePath().normalize();
+            try {
+                Files.deleteIfExists(directory.resolve(photo.substring("/uploads/".length())).normalize());
+            } catch (IOException e) {
+                throw new UncheckedIOException("Could not remove profile photo", e);
+            }
+        }
+        user.changePhoto(null);
     }
 
     @Transactional

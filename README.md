@@ -36,6 +36,16 @@ rejects changed prices so the customer can review the latest rate. Partners
 must use an updated app to review and accept these bookings; older clients
 cannot create new price-agreement bookings or accept them without a version.
 Coordinate client upgrades and partner rate approvals before deploying this API.
+An admin proposes each service price in Sahayak Management; the partner must
+approve it in Services & Prices before customers can book. Partners also need
+an active complimentary access grant to accept price-agreement bookings while
+paid subscriptions are unavailable.
+
+Partner signup uploads the selected profile photo after creating the account.
+Approved partners' photos are publicly viewable in the marketplace; keep
+`UPLOAD_DIR` on persistent storage. Existing photos that were never uploaded
+must be added again from the partner profile. Signup ID documents are not yet
+uploaded and must not be treated as verified.
 
 ## Hosting (Render)
 

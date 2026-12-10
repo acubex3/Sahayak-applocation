@@ -5,10 +5,12 @@ class AppConstants {
   static const String appName = 'SAHAYAK';
   static const String appTagline = 'Need Help! Find SAHAYAK';
 
-  // Support channels (override with verified production values when ready)
-  static const String supportEmail = 'support@sahayak.app';
-  static const String supportPhone = '+91 80 4100 0000';
-  static const String privacyEmail = 'privacy@sahayak.app';
+  // ACubeX contact channels
+  static const String companyName = 'ACubeX';
+  static const String supportEmail = 'help.sahayakservice@gmail.com';
+  static const String infoEmail = 'info.sahayakservice@gmail.com';
+  static const String privacyEmail = 'info.sahayakservice@gmail.com';
+  static const String companyEmail = 'acubexapplication@gmail.com';
 
   // Business & booking defaults
   static const double defaultCommissionRate = 0.10;

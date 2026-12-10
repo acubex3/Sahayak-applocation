@@ -38,7 +38,7 @@ class LegalPoliciesScreen extends StatelessWidget {
 - We do not sell your personal information to third parties. Service providers (hosting, SMS, email, payments) process data only on our instructions.
 
 3. Your Rights
-- Access & copy: Copy a full JSON copy of your personal data from Security & Privacy > Your Data Rights.
+- Access: Request a copy of your personal data with a Privacy Request in Security & Privacy > Your Data Rights.
 - Correction: Update your profile details in the app, or raise a Correction request.
 - Nominee: Name a nominee who can exercise your rights if you cannot.
 - Grievance: Raise a complaint or privacy request from Security & Privacy. We reply within 7 days.
@@ -47,7 +47,7 @@ class LegalPoliciesScreen extends StatelessWidget {
 4. Data Retention & Account Deletion
 - Personal details are erased when your account is deleted. Booking and payment records are kept for 8 years for tax and audit obligations, without your personal contact details.
 - Unused one-time codes are removed after one day.
-- Privacy queries and grievances: privacy@sahayak.app''',
+- Privacy queries and grievances: info.sahayakservice@gmail.com (ACubeX)''',
           ),
           _PolicySection(
             icon: Icons.gavel_outlined,

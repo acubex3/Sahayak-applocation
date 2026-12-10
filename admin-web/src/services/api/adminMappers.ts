@@ -7,6 +7,7 @@ import {
   DemoUser,
   Sahayak,
   SahayakStatus,
+  ServiceCategory,
   StaffMember,
   SupportTicket,
   TicketPriority,
@@ -21,6 +22,7 @@ export interface PartnerDto {
   mobile: string;
   shopName: string;
   address: string;
+  categoryId?: string | null;
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectionReason: string | null;
   createdAt: string;
@@ -98,7 +100,36 @@ const initialsOf = (name: string): string =>
     .map((part) => part[0].toUpperCase())
     .join('') || '?';
 
-export function toSahayak(p: PartnerDto): Sahayak {
+export interface CategoryDto {
+  id: string;
+  name: string;
+  active: boolean;
+  serviceCharge: number;
+  partners: number;
+}
+
+export function toServiceCategory(c: CategoryDto, index: number): ServiceCategory {
+  return {
+    id: c.id,
+    order: index + 1,
+    name: c.name,
+    description: `${c.partners} registered Sahayak${c.partners === 1 ? '' : 's'}`,
+    subcategories: [],
+    bookingsCount: 0,
+    iconName: 'Grid',
+    status: c.active ? 'Active' : 'Inactive',
+    serviceCharge: c.serviceCharge,
+  };
+}
+
+const prettyId = (id: string): string =>
+  id
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+export function toSahayak(p: PartnerDto, categoryNames: Record<string, string> = {}): Sahayak {
+  const categoryName = p.categoryId ? (categoryNames[p.categoryId] ?? prettyId(p.categoryId)) : undefined;
   return {
     id: p.id,
     name: p.name,
@@ -106,7 +137,7 @@ export function toSahayak(p: PartnerDto): Sahayak {
     phone: p.mobile,
     email: p.email,
     city: p.address,
-    categories: [],
+    categories: categoryName ? [categoryName] : [],
     rating: 0,
     reviewCount: 0,
     status: PARTNER_STATUS[p.approvalStatus],

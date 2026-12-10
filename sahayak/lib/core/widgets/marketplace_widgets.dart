@@ -75,8 +75,9 @@ class _PromoBannerState extends State<PromoBanner> {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     return Container(
-      height: 210 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3),
+      height: 180 + (textScale - 1) * 300,
       decoration: BoxDecoration(
         gradient: AppColors.bannerGradient,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -407,7 +408,7 @@ class NearbySahayakRow extends StatelessWidget {
       onTap: onOpen,
       child: Row(
         children: [
-          AvatarCircle(name: sahayak.name, size: 44),
+          AvatarCircle(name: sahayak.name, size: 44, photoPath: sahayak.photoPath),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -479,7 +480,7 @@ class SahayakCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AvatarCircle(name: sahayak.name, size: 46),
+              AvatarCircle(name: sahayak.name, size: 46, photoPath: sahayak.photoPath),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

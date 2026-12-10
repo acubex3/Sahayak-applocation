@@ -77,6 +77,31 @@ public class CatalogueListingClient {
         }
     }
 
+    public JsonNode categories() {
+        try {
+            return data(rest.get().uri("/internal/v1/categories")
+                    .header(TOKEN_HEADER, internalToken).retrieve().body(ENVELOPE));
+        } catch (RestClientResponseException e) {
+            throw rateError(e);
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogue service is unavailable");
+        }
+    }
+
+    public JsonNode updateServiceCharge(String categoryId, int serviceCharge) {
+        try {
+            return data(rest.put().uri("/internal/v1/categories/{id}/service-charge", categoryId)
+                    .header(TOKEN_HEADER, internalToken)
+                    .body(Map.of("serviceCharge", serviceCharge))
+                    .retrieve().body(ENVELOPE));
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) throw ApiException.notFound("Category not found");
+            throw rateError(e);
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogue service is unavailable");
+        }
+    }
+
     private JsonNode data(Envelope envelope) {
         if (envelope == null || !envelope.success() || envelope.data() == null) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Unexpected response from catalogue service");

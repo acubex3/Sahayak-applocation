@@ -115,7 +115,26 @@ void main() {
       'A very long address that should not squeeze the heading',
     ));
     expect(address.overflow, TextOverflow.ellipsis);
+    expect(tester.getTopLeft(find.text(
+      'A very long address that should not squeeze the heading',
+    )).dy, greaterThan(tester.getBottomLeft(heading).dy));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('smaller carousel fits its text at larger font sizes',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: Scaffold(body: PromoBanner()),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('booking explains when a partner has no services',
@@ -130,7 +149,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Booking unavailable'), findsOneWidget);
-    expect(find.text('No services are configured for this Sahayak yet.'),
+    expect(find.text(
+        'This Sahayak has no approved service price yet. Please try again after their service price is approved.'),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -188,7 +208,11 @@ void main() {
 
     expect(find.text('No services available'), findsOneWidget);
     final button = tester.widget<AppButton>(find.byType(AppButton));
-    expect(button.onPressed, isNull);
+    expect(button.onPressed, isNotNull);
+    await tester.tap(find.byType(AppButton));
+    await tester.pump();
+    expect(find.textContaining('no approved service price'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
     expect(tester.takeException(), isNull);
   });
 

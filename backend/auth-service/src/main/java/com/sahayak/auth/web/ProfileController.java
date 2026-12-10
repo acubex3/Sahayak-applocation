@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -47,6 +48,12 @@ public class ProfileController {
     public ApiResponse<PhotoResponse> uploadPhoto(Authentication authentication,
                                                   @RequestParam("file") MultipartFile file) {
         return ApiResponse.ok(profileService.uploadPhoto(SecurityUtils.currentUserId(authentication), file));
+    }
+
+    @DeleteMapping("/photo")
+    public ApiResponse<Void> removePhoto(Authentication authentication) {
+        profileService.removePhoto(SecurityUtils.currentUserId(authentication));
+        return ApiResponse.ok(null, "Profile photo removed");
     }
 
     @PostMapping("/complete")

@@ -312,7 +312,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       return const EmptyState(
         icon: Icons.build_outlined,
         title: 'Booking unavailable',
-        message: 'No services are configured for this Sahayak yet.',
+        message:
+            'This Sahayak has no approved service price yet. Please try again after their service price is approved.',
       );
     }
     final rate = s.rates[_rate.clamp(0, s.rates.length - 1)];

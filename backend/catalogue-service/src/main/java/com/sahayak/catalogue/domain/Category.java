@@ -27,4 +27,12 @@ public class Category {
 
     @Column(name = "default_visit_fee")
     private int defaultVisitFee;
+
+    /** Standard price suggested to partners of this category; they may accept it or propose their own. */
+    @Column(name = "service_charge")
+    private int serviceCharge;
+
+    public void updateServiceCharge(int serviceCharge) {
+        this.serviceCharge = serviceCharge;
+    }
 }

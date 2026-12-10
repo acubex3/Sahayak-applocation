@@ -46,10 +46,36 @@ public final class CatalogueDtos {
             String photoPath) {
 
         public static SahayakSummaryDto from(Sahayak s) {
+            return from(s, null, null);
+        }
+
+        /** Distance and arrival time are derived from the viewer's coordinates when both sides have them. */
+        public static SahayakSummaryDto from(Sahayak s, Double viewerLat, Double viewerLng) {
+            BigDecimal distance = s.getDistanceKm();
+            int eta = s.getEtaMinutes();
+            if (isCoordinate(viewerLat, viewerLng) && isCoordinate(s.getLat(), s.getLng())) {
+                double km = haversineKm(viewerLat, viewerLng, s.getLat(), s.getLng());
+                distance = BigDecimal.valueOf(Math.max(km, 0.1)).setScale(1, java.math.RoundingMode.HALF_UP);
+                eta = (int) Math.min(180, Math.round(10 + km * 3));
+            }
             return new SahayakSummaryDto(s.getId(), s.getName(), s.getTitle(), s.getShortTitle(),
                     s.getCategoryId(), s.getExperienceYears(), s.getRating(), s.getReviewCount(),
-                    s.getDistanceKm(), s.getVisitFee(), s.getAvailability(), s.getBusyUntil(),
-                    s.isVerified(), s.getJobsDone(), s.getEtaMinutes(), s.getPhotoPath());
+                    distance, s.getVisitFee(), s.getAvailability(), s.getBusyUntil(),
+                    s.isVerified(), s.getJobsDone(), eta, s.getPhotoPath());
+        }
+
+        private static boolean isCoordinate(Double lat, Double lng) {
+            return lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+                    && !(lat == 0 && lng == 0);
+        }
+
+        private static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
+            double dLat = Math.toRadians(lat2 - lat1);
+            double dLng = Math.toRadians(lng2 - lng1);
+            double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                    + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                    * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            return 6371.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
     }
 
@@ -63,8 +89,12 @@ public final class CatalogueDtos {
             List<ReviewDto> reviews) {
 
         public static SahayakDetailDto from(Sahayak s) {
+            return from(s, null, null);
+        }
+
+        public static SahayakDetailDto from(Sahayak s, Double viewerLat, Double viewerLng) {
             return new SahayakDetailDto(
-                    SahayakSummaryDto.from(s),
+                    SahayakSummaryDto.from(s, viewerLat, viewerLng),
                     s.getAbout(),
                     s.getLat(),
                     s.getLng(),

@@ -47,18 +47,19 @@ public class CatalogueService {
     }
 
     @Transactional(readOnly = true)
-    public List<SahayakSummaryDto> listSahayaks(String categoryId, String query, Availability availability) {
+    public List<SahayakSummaryDto> listSahayaks(String categoryId, String query, Availability availability,
+                                                Double viewerLat, Double viewerLng) {
         return sahayakRepository.findAll(filter(categoryId, query, availability), LISTING_ORDER).stream()
-                .map(SahayakSummaryDto::from)
+                .map(s -> SahayakSummaryDto.from(s, viewerLat, viewerLng))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public SahayakDetailDto sahayakDetails(String id) {
+    public SahayakDetailDto sahayakDetails(String id, Double viewerLat, Double viewerLng) {
         Sahayak sahayak = sahayakRepository.findById(id)
                 .filter(Sahayak::isListed)
                 .orElseThrow(() -> ApiException.notFound("Sahayak not found"));
-        return SahayakDetailDto.from(sahayak);
+        return SahayakDetailDto.from(sahayak, viewerLat, viewerLng);
     }
 
     /** Called by admin-service on approval. Creates or refreshes a listing that stays hidden until accepted. */

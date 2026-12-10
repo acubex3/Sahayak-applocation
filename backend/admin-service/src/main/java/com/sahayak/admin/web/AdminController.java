@@ -23,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,6 +39,7 @@ public class AdminController {
 
     public record RejectRequest(@NotBlank @Size(max = 500) String reason) {
     }
+    public record ServiceChargeRequest(@NotNull @Min(0) @Max(50000) Integer serviceCharge) {}
     public record RateRequest(@NotBlank @Size(max = 160) String title,
                               @Size(max = 255) String subtitle,
                               @NotNull @Min(0) @Max(50000) Integer price) {}
@@ -68,6 +70,23 @@ public class AdminController {
                                                   @RequestParam(required = false) String status) {
         access.require(admin, PARTNER_WORKSPACES);
         return ApiResponse.ok(service.list(status));
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<JsonNode> categories(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(catalogue.categories());
+    }
+
+    @PutMapping("/categories/{id}/service-charge")
+    public ApiResponse<JsonNode> updateServiceCharge(@AuthenticationPrincipal AdminPrincipal admin,
+                                                     @PathVariable String id,
+                                                     @Valid @RequestBody ServiceChargeRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = catalogue.updateServiceCharge(id, request.serviceCharge());
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CATEGORY_CHARGE_UPDATED", "CATEGORY",
+                id, "serviceCharge=" + request.serviceCharge()));
+        return ApiResponse.ok(result, "Service charge updated");
     }
 
     @GetMapping("/partners/{id}/rates")

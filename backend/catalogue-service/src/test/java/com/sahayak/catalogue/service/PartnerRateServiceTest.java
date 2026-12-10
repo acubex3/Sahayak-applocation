@@ -30,7 +30,8 @@ class PartnerRateServiceTest {
         when(proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc("partner", "PENDING"))
                 .thenReturn(List.of());
         when(proposals.save(any(PartnerRateProposal.class))).thenAnswer(i -> i.getArgument(0));
-        PartnerRateService service = new PartnerRateService(sahayaks, rates, proposals);
+        PartnerRateService service = new PartnerRateService(sahayaks, rates, proposals,
+                mock(com.sahayak.catalogue.repository.CategoryRepository.class));
 
         var proposed = service.propose("partner", new PartnerRateService.ProposalRequest("Repair", "", 500));
         assertThat(SahayakDetailDto.from(partner).rates()).isEmpty();
@@ -53,8 +54,31 @@ class PartnerRateServiceTest {
         when(proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc("partner", "PENDING"))
                 .thenReturn(List.of(previous));
         when(proposals.save(any(PartnerRateProposal.class))).thenAnswer(i -> i.getArgument(0));
-        var service = new PartnerRateService(sahayaks, mock(SahayakRateRepository.class), proposals);
+        var service = new PartnerRateService(sahayaks, mock(SahayakRateRepository.class), proposals,
+                mock(com.sahayak.catalogue.repository.CategoryRepository.class));
         service.propose("partner", new PartnerRateService.ProposalRequest("repair", "", 600));
         assertThat(previous.getStatus()).isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void partnerWithoutApprovedPriceIsOfferedTheCategoryStandardCharge() {
+        SahayakRepository sahayaks = mock(SahayakRepository.class);
+        PartnerRateProposalRepository proposals = mock(PartnerRateProposalRepository.class);
+        var categories = mock(com.sahayak.catalogue.repository.CategoryRepository.class);
+        var category = mock(com.sahayak.catalogue.domain.Category.class);
+        when(category.getName()).thenReturn("Electrician");
+        when(category.getServiceCharge()).thenReturn(299);
+        when(categories.findById("electrician")).thenReturn(Optional.of(category));
+        Sahayak partner = new Sahayak("partner", "Partner", "electrician", 0, null, null);
+        when(sahayaks.findForRateUpdate("partner")).thenReturn(Optional.of(partner));
+        when(proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc("partner", "PENDING")).thenReturn(List.of());
+        when(proposals.save(any(PartnerRateProposal.class))).thenAnswer(i -> i.getArgument(0));
+
+        new PartnerRateService(sahayaks, mock(SahayakRateRepository.class), proposals, categories).list("partner");
+
+        var saved = org.mockito.ArgumentCaptor.forClass(PartnerRateProposal.class);
+        verify(proposals).save(saved.capture());
+        assertThat(saved.getValue().getTitle()).isEqualTo("Electrician service");
+        assertThat(saved.getValue().getPrice()).isEqualTo(299);
     }
 }

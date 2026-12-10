@@ -52,6 +52,7 @@ export const API_ENDPOINTS = {
   },
   ADMIN: {
     CATEGORIES: '/categories',
+    CATEGORY_CHARGE: (id: string) => `/categories/${id}/service-charge`,
     NOTIFICATIONS: '/notifications',
     CONTENT: '/content-policies',
     STAFF: '/staff',

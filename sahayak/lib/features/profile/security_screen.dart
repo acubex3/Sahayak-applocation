@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -194,24 +191,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     }
   }
 
-  Future<void> _copyMyData() async {
-    try {
-      final data = await ref.read(authRepositoryProvider).exportMyData();
-      await Clipboard.setData(
-        ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)),
-      );
-      if (!mounted) return;
-      await showSuccessDialog(
-        context,
-        title: 'Data copied',
-        message:
-            'Your personal data has been copied as JSON. Paste it into a file to keep a copy.',
-      );
-    } on AppException catch (e) {
-      _showError(e.message);
-    }
-  }
-
   Future<void> _raisePrivacyRequest() async {
     final result = await showDialog<(String, String)>(
       context: context,
@@ -325,12 +304,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                 title: 'Nominee',
                 subtitle: 'Person who can act for you if you are unable to',
                 onTap: _editNominee,
-              ),
-              MenuRow(
-                icon: Icons.download_outlined,
-                title: 'Copy My Data',
-                subtitle: 'Copy a JSON copy of your personal data',
-                onTap: _copyMyData,
               ),
               MenuRow(
                 icon: Icons.support_agent_outlined,

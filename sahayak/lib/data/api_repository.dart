@@ -44,19 +44,31 @@ class ApiSahayakRepository implements SahayakRepository {
   }
 
   @override
-  Future<List<Sahayak>> getSahayaks({String? categoryId}) async {
+  Future<List<Sahayak>> getSahayaks({String? categoryId, double? lat, double? lng}) async {
     final res = await _api.get(
       ApiEndpoints.sahayaks,
-      queryParams: {if (categoryId != null) 'categoryId': categoryId},
+      queryParams: {
+        if (categoryId != null) 'categoryId': categoryId,
+        if (lat != null && lng != null) ...{'lat': '$lat', 'lng': '$lng'},
+      },
     );
     final list = [for (final s in _list(res)) _summary(s)]
-      ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      ..sort((a, b) {
+        // Sahayaks without a known distance go last.
+        if (a.hasDistance != b.hasDistance) return a.hasDistance ? -1 : 1;
+        return a.distanceKm.compareTo(b.distanceKm);
+      });
     return list;
   }
 
   @override
-  Future<Sahayak> getSahayak(String id) async {
-    final res = await _api.get(ApiEndpoints.sahayakDetails(id));
+  Future<Sahayak> getSahayak(String id, {double? lat, double? lng}) async {
+    final res = await _api.get(
+      ApiEndpoints.sahayakDetails(id),
+      queryParams: {
+        if (lat != null && lng != null) ...{'lat': '$lat', 'lng': '$lng'},
+      },
+    );
     final data = res['data'] as Map<String, dynamic>;
     return _summary(data['summary'] as Map<String, dynamic>, detail: data);
   }
@@ -102,7 +114,7 @@ class ApiSahayakRepository implements SahayakRepository {
             r['comment'] as String? ?? '',
           ),
       ],
-      photoPath: s['photoPath'] as String?,
+      photoPath: '${_api.baseUrl}/auth/partners/${Uri.encodeComponent(s['id'] as String)}/photo',
       lat: (detail?['lat'] as num?)?.toDouble(),
       lng: (detail?['lng'] as num?)?.toDouble(),
     );

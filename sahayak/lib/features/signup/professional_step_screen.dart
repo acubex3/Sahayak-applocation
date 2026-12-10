@@ -232,7 +232,7 @@ class _ProfessionalStepScreenState
                 controller: _address,
                 maxLines: 3,
               ),
-
+              const SizedBox(height: 10),
               AppTextField(
                 hint: 'Current location (detect or type)',
                 icon: Icons.location_on_outlined,

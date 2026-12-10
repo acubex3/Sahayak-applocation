@@ -160,18 +160,6 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
             context.go('/g/home');
           },
         ),
-        const SizedBox(height: 10),
-        AppButton(
-          label: 'Switch to Partner Mode',
-          icon: Icons.swap_horiz,
-          height: 46,
-          onPressed: () {
-            ref
-                .read(sessionProvider.notifier)
-                .signInPartner(id: profile.id, name: profile.fullName);
-            context.go('/p/home');
-          },
-        ),
         const SizedBox(height: 12),
         Center(
           child: Text(

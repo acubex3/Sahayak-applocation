@@ -1,7 +1,7 @@
 import { ENV } from '@/config/env';
 import { API_ENDPOINTS } from '@/services/api/endpoints';
 import { httpClient } from '@/services/api/httpClient';
-import { PartnerDto, toSahayak } from '@/services/api/adminMappers';
+import { CategoryDto, PartnerDto, toSahayak } from '@/services/api/adminMappers';
 import { mockDb } from '@/services/mock/mockDb';
 import { Sahayak, SahayakStatus } from '@/types';
 
@@ -13,10 +13,15 @@ export const sahayakRepository = {
   async list(): Promise<Sahayak[]> {
     if (ENV.USE_LIVE_ADMIN_API) {
       const statuses: PartnerDto['approvalStatus'][] = ['PENDING', 'APPROVED', 'REJECTED'];
-      const groups = await Promise.all(
-        statuses.map((s) => httpClient.get<PartnerDto[]>(`${API_ENDPOINTS.SAHAYAKS.LIST}?status=${s}`))
-      );
-      return groups.flat().map(toSahayak);
+      const [groups, categoryNames] = await Promise.all([
+        Promise.all(statuses.map((s) => httpClient.get<PartnerDto[]>(`${API_ENDPOINTS.SAHAYAKS.LIST}?status=${s}`))),
+        // Category names need the super-admin endpoint; other workspaces fall back to the category id.
+        httpClient
+          .get<CategoryDto[]>(API_ENDPOINTS.ADMIN.CATEGORIES)
+          .then((items) => Object.fromEntries(items.map((c) => [c.id, c.name])))
+          .catch(() => ({}) as Record<string, string>),
+      ]);
+      return groups.flat().map((p) => toSahayak(p, categoryNames));
     }
     if (!ENV.USE_MOCK_API) {
       return httpClient.get<Sahayak[]>(API_ENDPOINTS.SAHAYAKS.LIST);

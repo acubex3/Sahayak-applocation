@@ -59,7 +59,26 @@ class AsyncBody<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return value.when(
-      loading: () => SkeletonList(count: skeletonCount, height: skeletonHeight),
+      loading: () => Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+                SizedBox(width: 10),
+                Text('Loading…', style: AppText.caption),
+              ],
+            ),
+          ),
+          SkeletonList(count: skeletonCount, height: skeletonHeight),
+        ],
+      ),
       error: (e, _) => ErrorState(error: e, onRetry: onRetry),
       data: (data) {
         if (isEmpty != null && isEmpty!(data)) {

@@ -163,8 +163,8 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
               'No ${categoryName.toLowerCase()} helpers match right now. Try removing a filter.',
           builder: (all) {
             final list = _apply(all);
-            final near = list.where((s) => s.distanceKm < 1).toList();
-            final others = list.where((s) => s.distanceKm >= 1).toList();
+            final near = list.where((s) => s.hasDistance && s.distanceKm < 1).toList();
+            final others = list.where((s) => !s.hasDistance || s.distanceKm >= 1).toList();
             Widget card(Sahayak s) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: SahayakCard(

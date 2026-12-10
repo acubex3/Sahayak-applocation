@@ -341,6 +341,18 @@ class AvatarCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final path = photoPath;
+    final uri = path == null ? null : Uri.tryParse(path);
+    final isNetwork =
+        uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
+    final initials = Text(
+      _initials,
+      style: TextStyle(
+        fontSize: size * 0.34,
+        fontWeight: FontWeight.w800,
+        color: fg,
+      ),
+    );
     return Container(
       width: size,
       height: size,
@@ -350,23 +362,26 @@ class AvatarCircle extends StatelessWidget {
         shape: BoxShape.circle,
         border: ring ? Border.all(color: AppColors.accent, width: 2) : null,
       ),
-      child: (photoPath != null && photoPath!.isNotEmpty && File(photoPath!).existsSync())
+      child: isNetwork
+          ? ClipOval(
+              child: Image.network(
+                path!,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => initials,
+              ),
+            )
+          : (path != null && path.isNotEmpty && File(path).existsSync())
           ? ClipOval(
               child: Image.file(
-                File(photoPath!),
+                File(path),
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
               ),
             )
-          : Text(
-              _initials,
-              style: TextStyle(
-                fontSize: size * 0.34,
-                fontWeight: FontWeight.w800,
-                color: fg,
-              ),
-            ),
+          : initials,
     );
   }
 }

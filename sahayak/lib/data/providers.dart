@@ -7,6 +7,7 @@ import '../core/storage/session_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_repository.dart';
+import 'app_data_providers.dart' show userProfileProvider;
 import 'auth_repository.dart';
 import 'models.dart';
 import 'notifications_repository.dart';
@@ -48,15 +49,36 @@ final categoriesProvider = FutureProvider<List<ServiceCategory>>(
   (ref) => ref.watch(repositoryProvider).getCategories(),
 );
 
-/// Pass `null` for all Sahayaks, or a category id.
-final sahayaksProvider = FutureProvider.family<List<Sahayak>, String?>(
-  (ref, categoryId) =>
-      ref.watch(repositoryProvider).getSahayaks(categoryId: categoryId),
-);
+/// The signed-in user's saved coordinates, used for server-side distance. Null when unknown.
+final viewerLocationProvider = FutureProvider<({double lat, double lng})?>((ref) async {
+  if (ref.watch(sessionProvider.select((s) => s.isGuest))) return null;
+  try {
+    final p = await ref.watch(userProfileProvider.future);
+    final lat = p.latitude;
+    final lng = p.longitude;
+    return lat == null || lng == null ? null : (lat: lat, lng: lng);
+  } catch (_) {
+    return null;
+  }
+});
 
-final sahayakProvider = FutureProvider.family<Sahayak, String>(
-  (ref, id) => ref.watch(repositoryProvider).getSahayak(id),
-);
+/// Pass `null` for all Sahayaks, or a category id.
+final sahayaksProvider = FutureProvider.family<List<Sahayak>, String?>((
+  ref,
+  categoryId,
+) async {
+  final here = await ref.watch(viewerLocationProvider.future);
+  return ref
+      .watch(repositoryProvider)
+      .getSahayaks(categoryId: categoryId, lat: here?.lat, lng: here?.lng);
+});
+
+final sahayakProvider = FutureProvider.family<Sahayak, String>((ref, id) async {
+  final here = await ref.watch(viewerLocationProvider.future);
+  return ref
+      .watch(repositoryProvider)
+      .getSahayak(id, lat: here?.lat, lng: here?.lng);
+});
 
 // ---------------------------------------------------------------- Session
 

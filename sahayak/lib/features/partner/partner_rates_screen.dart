@@ -61,6 +61,47 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
     if (!success) ref.invalidate(_ratesProvider);
   }
 
+  Future<void> _updatePrice(_Rate rate) async {
+    if (_saving) return;
+    final controller = TextEditingController(text: '${rate.price}');
+    final price = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Update price: ${rate.title}'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(prefixText: '₹ ', labelText: 'Your price'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              final value = int.tryParse(controller.text.trim());
+              if (value == null || value < 0 || value > 50000) return;
+              Navigator.pop(ctx, value);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (price == null || !mounted) return;
+    setState(() => _saving = true);
+    await runBookingAction(context, () async {
+      await ref.read(apiClientProvider).post(ApiEndpoints.myRates, body: {
+        'title': rate.title,
+        'subtitle': rate.subtitle,
+        'price': price,
+      });
+      ref.invalidate(_ratesProvider);
+    }, success: 'Service price updated.');
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ref.invalidate(_ratesProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final rates = ref.watch(_ratesProvider);
@@ -92,6 +133,10 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                             label: 'Approve service price',
                             onPressed: _saving ? null : () => _approve(rate),
                           ),
+                          TextButton(
+                            onPressed: _saving ? null : () => _updatePrice(rate),
+                            child: const Text('Update price'),
+                          ),
                         ],
                       ),
                     ),
@@ -101,7 +146,10 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                   const Text('No approved services yet.', style: AppText.caption),
                 for (final rate in data.approved)
                   ListTile(title: Text(rate.title), subtitle: Text(rate.subtitle),
-                      trailing: Text(rupees(rate.price))),
+                      trailing: TextButton(
+                        onPressed: _saving ? null : () => _updatePrice(rate),
+                        child: Text('${rupees(rate.price)}  Edit'),
+                      )),
               ],
             ),
           ),

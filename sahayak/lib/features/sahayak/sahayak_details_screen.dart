@@ -144,8 +144,12 @@ class _SahayakDetailsScreenState extends ConsumerState<SahayakDetailsScreen> {
                       child: AppButton(
                         label: 'Book Sahayak',
                         height: 46,
-                        onPressed:
-                            sahayak.rates.isEmpty ? null : () => _book(sahayak),
+                        onPressed: () => sahayak.rates.isEmpty
+                            ? showToast(
+                                context,
+                                '${sahayak.name} has no approved service price yet. Please check back soon.',
+                              )
+                            : _book(sahayak),
                       ),
                     ),
                   ],
@@ -195,7 +199,7 @@ class _Body extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  AvatarCircle(name: s.name, size: 64),
+                  AvatarCircle(name: s.name, size: 64, photoPath: s.photoPath),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -279,7 +283,10 @@ class _Body extends StatelessWidget {
         ),
         const SectionHeader('Transparent Rates'),
         if (s.rates.isEmpty)
-          const Text('No services are configured yet.', style: AppText.caption),
+          const Text(
+            'No approved service prices yet. Please check back later.',
+            style: AppText.caption,
+          ),
         for (var i = 0; i < s.rates.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

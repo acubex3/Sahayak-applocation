@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/city_label.dart';
 import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
@@ -11,6 +12,11 @@ import '../../core/widgets/scroll_page.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
+
+String _cityLabel(String? address) {
+  final city = cityFromAddress(address ?? '');
+  return city.isEmpty ? 'Set location' : city;
+}
 
 class UserHomeScreen extends ConsumerWidget {
   const UserHomeScreen({super.key});
@@ -39,30 +45,24 @@ class UserHomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Welcome back, $firstName', style: AppText.caption),
-                  const SizedBox(height: 2),
-                  const Text('Find a Sahayak', style: AppText.h1),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
+            Text('Welcome back, $firstName', style: AppText.caption),
+            const SizedBox(height: 2),
+            const Text('Find a Sahayak', style: AppText.h1),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
               child: Material(
                 color: AppColors.chip,
                 shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => showComingSoon(context, 'Location picker'),
+                  onTap: () => context.push('/edit-profile'),
                   child: Padding(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -74,11 +74,7 @@ class UserHomeScreen extends ConsumerWidget {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            ref
-                                    .watch(userProfileProvider)
-                                    .valueOrNull
-                                    ?.locationLabel ??
-                                'Set location',
+                            _cityLabel(ref.watch(userProfileProvider).valueOrNull?.locationLabel),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

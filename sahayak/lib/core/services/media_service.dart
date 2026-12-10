@@ -317,10 +317,14 @@ class MediaService {
   /// Turns GPS coordinates into a readable street address.
   /// Returns null when the platform geocoder has no result or is unavailable.
   static Future<String?> addressFromPosition(Position pos) async {
+    return addressFromCoordinates(pos.latitude, pos.longitude);
+  }
+
+  static Future<String?> addressFromCoordinates(double latitude, double longitude) async {
     try {
       final marks = await Geocoding().placemarkFromCoordinates(
-        pos.latitude,
-        pos.longitude,
+        latitude,
+        longitude,
       );
       if (marks.isEmpty) return null;
       final p = marks.first;

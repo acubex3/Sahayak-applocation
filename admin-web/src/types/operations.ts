@@ -8,6 +8,7 @@ export interface ServiceCategory {
   iconName: string;
   status: 'Active' | 'Inactive';
   isProtected?: boolean;
+  serviceCharge?: number;
 }
 
 export type ErrorSeverity = 'Critical' | 'High' | 'Medium' | 'Low';

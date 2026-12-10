@@ -12,8 +12,8 @@ export function SettingsPage() {
 
   const [latestAndroidVersion, setLatestAndroidVersion] = useState('2.4.1');
   const [minSupportedVersion, setMinSupportedVersion] = useState('2.2.0');
-  const [supportEmail, setSupportEmail] = useState('support@sahayak.in');
-  const [supportPhone, setSupportPhone] = useState('+91 20 6700 4100');
+  const [supportEmail, setSupportEmail] = useState('help.sahayakservice@gmail.com');
+  const [supportPhone, setSupportPhone] = useState('');
   const [activeCities, setActiveCities] = useState('Pune, Mumbai, Bengaluru');
 
   const handleSave = () => {

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../../app/config/app_config.dart';
 import '../errors/app_exceptions.dart';
@@ -131,18 +133,31 @@ class ApiClient {
     required String filePath,
     String fileField = 'file',
     Map<String, String> fields = const {},
+    String? accessToken,
     bool retried = false,
   }) async {
     final uri = Uri.parse('$baseUrl$path');
+    final extension = filePath.split('.').last.toLowerCase();
+    final contentType = switch (extension) {
+      'jpg' || 'jpeg' => MediaType('image', 'jpeg'),
+      'png' => MediaType('image', 'png'),
+      'webp' => MediaType('image', 'webp'),
+      'pdf' => MediaType('application', 'pdf'),
+      _ => throw const ValidationException('Unsupported file type.'),
+    };
     try {
       final req = http.MultipartRequest('POST', uri)
         ..headers.addAll({
           'Accept': 'application/json',
-          if (tokenManager.isAuthenticated)
-            'Authorization': 'Bearer ${tokenManager.accessToken}',
+          if (accessToken != null || tokenManager.isAuthenticated)
+            'Authorization': 'Bearer ${accessToken ?? tokenManager.accessToken}',
         })
         ..fields.addAll(fields)
-        ..files.add(await http.MultipartFile.fromPath(fileField, filePath));
+        ..files.add(await http.MultipartFile.fromPath(
+          fileField,
+          filePath,
+          contentType: contentType,
+        ));
 
       final streamed = await _http.send(req).timeout(AppConfig.receiveTimeout);
       final res = await http.Response.fromStream(streamed)
@@ -150,12 +165,13 @@ class ApiClient {
       final map = _decode(res);
       if (map != null) return map;
 
-      if (await _canRetry(res, path, retried)) {
+      if (accessToken == null && await _canRetry(res, path, retried)) {
         return postFile(
           path,
           filePath: filePath,
           fileField: fileField,
           fields: fields,
+          accessToken: accessToken,
           retried: true,
         );
       }
@@ -166,6 +182,9 @@ class ApiClient {
     } on TimeoutException {
       throw const NetworkException(
           'The upload took too long. We could not confirm if it completed. Please check before trying again.');
+    } on FileSystemException {
+      throw const ValidationException(
+          'Could not read the selected file. Please choose it again.');
     } on FormatException {
       throw const ServerException(
           'We could not process the response. Please try again.');

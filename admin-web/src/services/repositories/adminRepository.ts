@@ -1,6 +1,14 @@
 import { ENV } from '@/config/env';
 import { API_ENDPOINTS } from '@/services/api/endpoints';
-import { ActivityPageDto, StaffDto, StaffWithPasswordDto, toAuditLog, toStaffMember } from '@/services/api/adminMappers';
+import {
+  ActivityPageDto,
+  CategoryDto,
+  StaffDto,
+  StaffWithPasswordDto,
+  toAuditLog,
+  toServiceCategory,
+  toStaffMember,
+} from '@/services/api/adminMappers';
 import { httpClient } from '@/services/api/httpClient';
 import { mockDb } from '@/services/mock/mockDb';
 import {
@@ -39,8 +47,15 @@ export const adminRepository = {
   },
 
   async listCategories(): Promise<ServiceCategory[]> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const items = await httpClient.get<CategoryDto[]>(API_ENDPOINTS.ADMIN.CATEGORIES);
+      return items.map(toServiceCategory);
+    }
     await delay();
     return [...mockDb.categories].sort((a, b) => a.order - b.order);
+  },
+  async updateCategoryCharge(id: string, serviceCharge: number): Promise<void> {
+    await httpClient.put(API_ENDPOINTS.ADMIN.CATEGORY_CHARGE(id), { serviceCharge });
   },
   async saveCategory(cat: ServiceCategory, actorName: string, actorRole: string): Promise<ServiceCategory> {
     await delay();

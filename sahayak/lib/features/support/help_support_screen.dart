@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_constants.dart';
-import '../../core/services/calling_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
@@ -46,20 +45,23 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
     super.dispose();
   }
 
-  Future<void> _emailSupport() async {
+  Future<void> _emailSupport() =>
+      _email(AppConstants.supportEmail, 'SAHAYAK Support Request');
+
+  Future<void> _email(String address, String subject) async {
     final uri = Uri(
       scheme: 'mailto',
-      path: AppConstants.supportEmail,
-      query: 'subject=${Uri.encodeComponent('SAHAYAK Support Request')}',
+      path: address,
+      query: 'subject=${Uri.encodeComponent(subject)}',
     );
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!ok && mounted) {
-        showToast(context, 'Could not open email app. Email $AppConstants.supportEmail');
+        showToast(context, 'Could not open email app. Email $address');
       }
     } catch (_) {
       if (mounted) {
-        showToast(context, 'Email $AppConstants.supportEmail for support.');
+        showToast(context, 'Email $address for support.');
       }
     }
   }
@@ -107,18 +109,15 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                 icon: Icons.mail_outline,
                 title: 'Email Support',
                 subtitle: AppConstants.supportEmail,
+                showDivider: false,
                 onTap: _emailSupport,
               ),
               MenuRow(
-                icon: Icons.phone_outlined,
-                title: 'Call Support Helpline',
-                subtitle: AppConstants.supportPhone,
+                icon: Icons.info_outline,
+                title: 'General Enquiries',
+                subtitle: AppConstants.infoEmail,
                 showDivider: false,
-                onTap: () => CallingService.callPhone(
-                  context,
-                  rawPhone: AppConstants.supportPhone,
-                  recipientName: 'SAHAYAK Support',
-                ),
+                onTap: () => _email(AppConstants.infoEmail, 'SAHAYAK Enquiry'),
               ),
             ],
           ),

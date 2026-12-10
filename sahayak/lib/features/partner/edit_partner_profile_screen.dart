@@ -95,8 +95,12 @@ class _EditPartnerProfileScreenState
     if (!mounted) return;
     setState(() => _locating = false);
     if (pos != null) {
+      final address = await MediaService.addressFromPosition(pos);
+      if (!mounted) return;
       _latitude = pos.latitude;
       _longitude = pos.longitude;
+      _location.text = address ??
+          'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
       showToast(context, 'Location captured. Save changes to apply.');
     }
   }
@@ -203,7 +207,9 @@ class _EditPartnerProfileScreenState
           mobile: mobile,
           email: _email.text.trim(),
           shopName: _shopName.text.trim(),
-          serviceAddress: _serviceAddress.text.trim(),
+          serviceAddress: _serviceAddress.text.trim().isNotEmpty
+              ? _serviceAddress.text.trim()
+              : _location.text.trim(),
           locationLabel: _location.text.trim(),
           latitude: _latitude,
           longitude: _longitude,

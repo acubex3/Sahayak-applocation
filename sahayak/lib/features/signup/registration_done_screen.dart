@@ -33,7 +33,7 @@ class RegistrationDoneScreen extends ConsumerWidget {
       RegistrationStatus.pendingApproval => (
         Icons.hourglass_top,
         'Registration submitted',
-        'Your details and ID are being reviewed. We will notify you as soon as your Sahayak account is approved.',
+        'Your details are being reviewed. Your ID document was not uploaded; please contact support.',
       ),
     };
 
@@ -58,6 +58,14 @@ class RegistrationDoneScreen extends ConsumerWidget {
                 Text(title, style: AppText.h1, textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 Text(message, style: AppText.body, textAlign: TextAlign.center),
+                if (result?.photoUploadFailed == true) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Your account was created, but the photo could not be uploaded. After approval, sign in and add it in your profile.',
+                    style: AppText.body,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
                 if (result != null) ...[
                   const SizedBox(height: 14),
                   Tag('Reference ${result!.reference}'),

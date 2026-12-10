@@ -9,6 +9,7 @@ import { adminRepository } from '@/services/repositories/adminRepository';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { ServiceCategory } from '@/types';
+import { ENV } from '@/config/env';
 
 const ICONS: Record<string, typeof Zap> = {
   Zap,
@@ -33,6 +34,31 @@ export function CategoriesPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const live = ENV.USE_LIVE_ADMIN_API;
+  const [editing, setEditing] = useState<ServiceCategory | null>(null);
+  const [charge, setCharge] = useState('');
+
+  const openCharge = (cat: ServiceCategory) => {
+    setEditing(cat);
+    setCharge(String(cat.serviceCharge ?? 0));
+  };
+
+  const handleSaveCharge = async () => {
+    const value = Number(charge);
+    if (!editing || !Number.isInteger(value) || value < 0 || value > 50000) {
+      toast({ title: 'Enter a whole amount between 0 and 50000' });
+      return;
+    }
+    try {
+      await adminRepository.updateCategoryCharge(editing.id, value);
+      toast({ title: 'Service charge updated', description: `${editing.name}: ₹${value}` });
+      setEditing(null);
+      load();
+    } catch (e) {
+      toast({ title: 'Could not update charge', description: e instanceof Error ? e.message : undefined });
+    }
+  };
 
   const handleToggle = async (cat: ServiceCategory) => {
     if (!user) return;
@@ -77,10 +103,12 @@ export function CategoriesPage() {
             Manage service categories, subcategories, icons, and display order synced dynamically to the Flutter app
           </p>
         </div>
-        <Button onClick={() => setShowAdd(true)}>
-          <Plus className="h-4 w-4" />
-          Add Category
-        </Button>
+        {!live && (
+          <Button onClick={() => setShowAdd(true)}>
+            <Plus className="h-4 w-4" />
+            Add Category
+          </Button>
+        )}
       </div>
 
       <Card className="overflow-hidden">
@@ -90,8 +118,8 @@ export function CategoriesPage() {
               <tr className="bg-[#F8FAF7] border-b border-[#EEF0EC] text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 <th className="py-3 px-4">Order</th>
                 <th className="py-3 px-3">Category &amp; Description</th>
-                <th className="py-3 px-3">Subcategories</th>
-                <th className="py-3 px-3">Bookings</th>
+                <th className="py-3 px-3">{live ? 'Service Charge' : 'Subcategories'}</th>
+                <th className="py-3 px-3">{live ? 'Sahayaks' : 'Bookings'}</th>
                 <th className="py-3 px-3">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -113,17 +141,25 @@ export function CategoriesPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-3 text-gray-700">{c.subcategories.join(', ')}</td>
+                    <td className="py-3.5 px-3 text-gray-700">
+                      {live ? `₹${c.serviceCharge ?? 0}` : c.subcategories.join(', ')}
+                    </td>
                     <td className="py-3.5 px-3 font-medium text-gray-800">
-                      {c.bookingsCount} {c.isProtected ? '(Protected)' : ''}
+                      {live ? c.description : `${c.bookingsCount} ${c.isProtected ? '(Protected)' : ''}`}
                     </td>
                     <td className="py-3.5 px-3">
                       <StatusBadge status={c.status} />
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <Button size="sm" variant="outline" onClick={() => handleToggle(c)}>
-                        {c.status === 'Active' ? 'Deactivate' : 'Activate'}
-                      </Button>
+                      {live ? (
+                        <Button size="sm" variant="outline" onClick={() => openCharge(c)}>
+                          Edit charge
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="outline" onClick={() => handleToggle(c)}>
+                          {c.status === 'Active' ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -132,6 +168,25 @@ export function CategoriesPage() {
           </table>
         </div>
       </Card>
+
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={`Service charge: ${editing?.name ?? ''}`}>
+        <div className="space-y-3 text-xs">
+          <p className="text-gray-500">
+            Standard price offered to every Sahayak in this category. Sahayaks who have not approved a price yet
+            see the new amount in Services &amp; Prices and can approve or change it.
+          </p>
+          <div>
+            <label className="block font-medium text-gray-700 mb-1">Charge (₹)</label>
+            <Input value={charge} onChange={(e) => setCharge(e.target.value)} inputMode="numeric" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveCharge}>Save</Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Service Category">
         <div className="space-y-3 text-xs">
