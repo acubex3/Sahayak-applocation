@@ -4,8 +4,10 @@ import com.sahayak.catalogue.domain.Availability;
 import com.sahayak.catalogue.domain.Category;
 import com.sahayak.catalogue.domain.ListingStatus;
 import com.sahayak.catalogue.domain.Sahayak;
+import com.sahayak.catalogue.domain.SahayakReview;
 import com.sahayak.catalogue.repository.CategoryRepository;
 import com.sahayak.catalogue.repository.SahayakRepository;
+import com.sahayak.catalogue.repository.SahayakReviewRepository;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.CategoryDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.ListingStatusDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.PartnerListingRequest;
@@ -20,6 +22,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,10 +38,44 @@ public class CatalogueService {
 
     private final CategoryRepository categoryRepository;
     private final SahayakRepository sahayakRepository;
+    private final SahayakReviewRepository reviewRepository;
 
-    public CatalogueService(CategoryRepository categoryRepository, SahayakRepository sahayakRepository) {
+    public CatalogueService(CategoryRepository categoryRepository, SahayakRepository sahayakRepository,
+                            SahayakReviewRepository reviewRepository) {
         this.categoryRepository = categoryRepository;
         this.sahayakRepository = sahayakRepository;
+        this.reviewRepository = reviewRepository;
+    }
+
+    /** Called by booking-service. One review per booking; repeating the call updates it and the aggregate. */
+    @Transactional
+    public void recordReview(String sahayakId, ReviewRequest request) {
+        if (request.bookingId() == null || request.bookingId().isBlank()) {
+            throw ApiException.badRequest("Booking id is required");
+        }
+        if (request.rating() < 1 || request.rating() > 5) {
+            throw ApiException.badRequest("Rating must be between 1 and 5");
+        }
+        Sahayak sahayak = sahayakRepository.findForRateUpdate(sahayakId)
+                .orElseThrow(() -> ApiException.notFound("Sahayak not found"));
+        String reviewer = request.reviewerName() == null || request.reviewerName().isBlank()
+                ? "Customer" : request.reviewerName().trim();
+        String comment = request.comment() == null ? "" : request.comment().trim();
+        BigDecimal rating = BigDecimal.valueOf(request.rating());
+        SahayakReview existing = reviewRepository.findByBookingId(request.bookingId()).orElse(null);
+        if (existing == null) {
+            reviewRepository.save(new SahayakReview(sahayak, request.bookingId(), reviewer, rating,
+                    comment, Instant.now()));
+        } else {
+            existing.update(reviewer, rating, comment);
+        }
+        reviewRepository.flush();
+        BigDecimal average = reviewRepository.averageRating(sahayakId);
+        sahayak.applyRating(average == null ? BigDecimal.ZERO : average.setScale(1, RoundingMode.HALF_UP),
+                (int) reviewRepository.countBySahayakId(sahayakId));
+    }
+
+    public record ReviewRequest(String bookingId, String reviewerName, int rating, String comment) {
     }
 
     @Transactional(readOnly = true)

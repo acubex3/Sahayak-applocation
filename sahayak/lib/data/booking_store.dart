@@ -155,7 +155,8 @@ class BookingStore extends Notifier<List<Booking>> {
     }
     return switch (b.status) {
       BookingStatus.arrived => OtpKind.start,
-      BookingStatus.completionSubmitted => OtpKind.completion,
+      BookingStatus.completionSubmitted =>
+        b.isRated ? OtpKind.completion : null,
       _ => null,
     };
   }
@@ -248,11 +249,6 @@ class BookingStore extends Notifier<List<Booking>> {
     if (s.role != UserRole.customer) {
       throw const BookingException('Please sign in as a customer to book.');
     }
-    if (requirements.trim().length < 10) {
-      throw const BookingException(
-        'Describe what you need (at least 10 characters).',
-      );
-    }
     if (address.trim().length < 5) {
       throw const BookingException('Enter the service address.');
     }
@@ -261,6 +257,7 @@ class BookingStore extends Notifier<List<Booking>> {
     )) {
       throw const BookingException('Choose a time in the future.');
     }
+    final phone = await _ownMobile();
     final res = await _api.post(
       ApiEndpoints.bookings,
       body: {
@@ -273,9 +270,36 @@ class BookingStore extends Notifier<List<Booking>> {
         'urgent': false,
         'priceAgreementEnabled': true,
         'expectedServiceAmount': rate.price,
+        if (phone != null) 'customerPhone': phone,
       },
     );
     return _apply(res['data']);
+  }
+
+  /// The signed-in user's 10-digit mobile, shared only with the other party of an accepted booking.
+  Future<String?> _ownMobile() async {
+    try {
+      final raw = _session.role == UserRole.partner
+          ? (await ref.read(sahayakProfileProvider.future)).mobile
+          : (await ref.read(userProfileProvider.future)).mobile;
+      final digits = raw.replaceAll(RegExp(r'\D'), '');
+      final ten = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+      return RegExp(r'^[6-9]\d{9}$').hasMatch(ten) ? ten : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Rating is mandatory before the completion OTP is released.
+  Future<void> rate(String id, int stars, {String? review}) async {
+    if (stars < 1 || stars > 5) {
+      throw const BookingException('Please select a star rating.');
+    }
+    final text = (review ?? '').trim();
+    await _action(
+      ApiEndpoints.bookingRating(id),
+      body: {'rating': stars, if (text.isNotEmpty) 'review': text},
+    );
   }
 
   Future<void> cancel(String id) async {
@@ -308,9 +332,12 @@ class BookingStore extends Notifier<List<Booking>> {
 
   Future<void> accept(String id) async {
     final booking = _find(id);
+    final phone = await _ownMobile();
     await _action(
       ApiEndpoints.bookingAccept(id),
-      body: booking.priceAgreementEnabled ? {'version': booking.version} : null,
+      body: booking.priceAgreementEnabled
+          ? {'version': booking.version, if (phone != null) 'sahayakPhone': phone}
+          : null,
     );
   }
 

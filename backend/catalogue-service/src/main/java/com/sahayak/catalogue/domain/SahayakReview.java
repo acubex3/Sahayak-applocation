@@ -39,4 +39,23 @@ public class SahayakReview {
 
     @Column(name = "created_at")
     private Instant createdAt;
+
+    @Column(name = "booking_id")
+    private String bookingId;
+
+    public SahayakReview(Sahayak sahayak, String bookingId, String reviewerName, BigDecimal rating,
+                         String comment, Instant createdAt) {
+        this.sahayak = sahayak;
+        this.bookingId = bookingId;
+        this.reviewerName = reviewerName;
+        this.rating = rating;
+        this.comment = comment;
+        this.createdAt = createdAt;
+    }
+
+    public void update(String reviewerName, BigDecimal rating, String comment) {
+        this.reviewerName = reviewerName;
+        this.rating = rating;
+        this.comment = comment;
+    }
 }

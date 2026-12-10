@@ -155,6 +155,21 @@ public class Booking {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "customer_phone", length = 15)
+    private String customerPhone;
+
+    @Column(name = "sahayak_phone", length = 15)
+    private String sahayakPhone;
+
+    @Column(name = "rating")
+    private Integer rating;
+
+    @Column(name = "review_text", length = 500)
+    private String reviewText;
+
+    @Column(name = "rated_at")
+    private Instant ratedAt;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -187,6 +202,38 @@ public class Booking {
 
     public boolean isOwnedBy(UUID customerId) {
         return this.customerId.equals(customerId);
+    }
+
+    public void attachCustomerPhone(String phone) {
+        customerPhone = phone;
+    }
+
+    public void attachSahayakPhone(String phone) {
+        if (phone != null) {
+            sahayakPhone = phone;
+        }
+    }
+
+    /** Phone numbers are only shared while the job is accepted and under way. */
+    public boolean contactVisible() {
+        return switch (status) {
+            case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS, COMPLETION_SUBMITTED -> true;
+            default -> false;
+        };
+    }
+
+    public boolean isRated() {
+        return rating != null;
+    }
+
+    public void rate(int stars, String review, Instant now) {
+        if (status != BookingStatus.COMPLETION_SUBMITTED) {
+            throw ApiException.conflict("You can rate once the sahayak has submitted the work");
+        }
+        rating = stars;
+        reviewText = review;
+        ratedAt = now;
+        updatedAt = now;
     }
 
     public void enablePriceAgreement() {

@@ -15,6 +15,7 @@ import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'booking_widgets.dart';
+import 'common_problems.dart';
 
 /// Stage 1: customer books a Sahayak with Calendar date selection, dynamic IST
 /// slot availability, and backend re-validation before confirmation.
@@ -48,6 +49,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         text: ref.read(userProfileProvider).valueOrNull?.address ?? '',
       );
   final _requirements = TextEditingController();
+  final Set<String> _problems = {};
+
+  /// Selected common problems plus any typed details; empty when neither is given.
+  String get _requirementsText => [
+        ..._problems,
+        if (_requirements.text.trim().isNotEmpty) _requirements.text.trim(),
+      ].join('. ');
 
   @override
   void dispose() {
@@ -190,11 +198,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 '${s.name} · ${s.title}',
               ),
               InfoRow(Icons.build_outlined, 'Service', rate.name),
-              InfoRow(
-                Icons.edit_note,
-                'Requirements',
-                _requirements.text.trim(),
-              ),
+              if (_requirementsText.isNotEmpty)
+                InfoRow(Icons.edit_note, 'Requirements', _requirementsText),
               InfoRow(
                 Icons.location_on_outlined,
                 'Location',
@@ -255,7 +260,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         created = await ref.read(bookingStoreProvider.notifier).create(
               sahayak: s,
               rate: rate,
-              requirements: _requirements.text,
+              requirements: _requirementsText,
               address: _address.text,
               scheduledAt: scheduledAt,
             );
@@ -388,15 +393,29 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 ),
               ),
             ),
-          const SectionHeader('What do you need?'),
+          const SectionHeader('What do you need? (optional)'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final problem in commonProblemsFor(s.categoryId))
+                FilterChip(
+                  label: Text(problem, style: const TextStyle(fontSize: 12)),
+                  selected: _problems.contains(problem),
+                  selectedColor: AppColors.chip,
+                  checkmarkColor: AppColors.primary,
+                  onSelected: (on) => setState(
+                    () => on ? _problems.add(problem) : _problems.remove(problem),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
           AppTextField(
-            hint: 'Describe the work (e.g. switch in hall sparks)',
+            hint: 'Add more details (optional)',
             icon: Icons.edit_note,
             controller: _requirements,
             maxLines: 3,
-            validator: (v) => (v == null || v.trim().length < 10)
-                ? 'Please describe what you need (at least 10 characters)'
-                : null,
           ),
           const SectionHeader('Service location'),
           AppTextField(
@@ -417,11 +436,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                   )
                 : DetectPill(onTap: _useLocation),
           ),
-          SectionHeader(
-            'Select Date (IST)',
-            action: 'Open Calendar',
-            onAction: () => _pickCalendarDate(weekly, blocks),
-          ),
+          const SectionHeader('Select Date (IST)'),
           SoftCard(
             onTap: () => _pickCalendarDate(weekly, blocks),
             child: Row(

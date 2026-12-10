@@ -14,7 +14,7 @@ class CallingService {
     BuildContext context, {
     required String rawPhone,
     required String recipientName,
-    bool confirmFirst = true,
+    bool confirmFirst = false,
   }) async {
     final normalized = Validators.normalizeIndianMobile(rawPhone);
     final dialNumber = normalized != null
@@ -38,10 +38,7 @@ class CallingService {
 
     final uri = Uri(scheme: 'tel', path: dialNumber);
     try {
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final launched = await launchUrl(uri);
       if (!launched && context.mounted) {
         showToast(context, 'Could not open the phone dialer on this device.');
       }

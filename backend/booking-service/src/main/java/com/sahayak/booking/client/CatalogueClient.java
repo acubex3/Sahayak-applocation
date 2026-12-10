@@ -1,6 +1,9 @@
 package com.sahayak.booking.client;
 
 import com.sahayak.common.error.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -18,11 +21,30 @@ import java.util.Optional;
 @Component
 public class CatalogueClient {
 
-    private final RestClient restClient;
+    private static final Logger log = LoggerFactory.getLogger(CatalogueClient.class);
 
-    public CatalogueClient(RestClient catalogueRestClient) {
+    private final RestClient restClient;
+    private final String internalToken;
+
+    public CatalogueClient(RestClient catalogueRestClient, @Value("${sahayak.internal.token:}") String internalToken) {
         this.restClient = catalogueRestClient;
+        this.internalToken = internalToken;
     }
+
+    /** Best effort: a failed push must never block the booking flow. */
+    public void publishReview(String sahayakId, String bookingId, String reviewerName, int rating, String comment) {
+        try {
+            restClient.put().uri("/internal/v1/listings/{id}/reviews", sahayakId)
+                    .header("X-Internal-Token", internalToken)
+                    .body(new ReviewPush(bookingId, reviewerName, rating, comment))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RuntimeException ex) {
+            log.warn("Could not publish review for booking {}: {}", bookingId, ex.getMessage());
+        }
+    }
+
+    public record ReviewPush(String bookingId, String reviewerName, int rating, String comment) {}
 
     public Optional<SahayakDetail> findSahayak(String sahayakId) {
         return fetch("/api/v1/sahayaks/{id}", sahayakId, new ParameterizedTypeReference<Envelope<SahayakDetail>>() {});

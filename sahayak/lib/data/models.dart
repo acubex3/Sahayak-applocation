@@ -236,6 +236,8 @@ class Booking {
     this.paymentTransactionId,
     this.destinationLat,
     this.destinationLng,
+    this.rating,
+    this.review,
   });
 
   /// Maps a booking-service `BookingDto`. Phone numbers, destination
@@ -247,11 +249,11 @@ class Booking {
       reference: j['reference'] as String,
       customerId: j['customerId'] as String,
       customerName: j['customerName'] as String,
-      customerPhone: '',
+      customerPhone: j['customerPhone'] as String? ?? '',
       sahayakId: j['sahayakId'] as String,
       sahayakName: j['sahayakName'] as String,
       sahayakTitle: j['sahayakTitle'] as String? ?? '',
-      sahayakPhone: '',
+      sahayakPhone: j['sahayakPhone'] as String? ?? '',
       categoryName: j['categoryName'] as String? ?? '',
       service: j['service'] as String,
       requirements: j['requirements'] as String? ?? '',
@@ -294,6 +296,8 @@ class Booking {
       offerId: j['offerId'] as String?,
       offerAmount: (j['offerAmount'] as num?)?.toInt(),
       offerBy: j['offerBy'] as String?,
+      rating: (j['rating'] as num?)?.toInt(),
+      review: j['review'] as String?,
     );
   }
 
@@ -341,6 +345,12 @@ class Booking {
   final String? paymentTransactionId;
   final double? destinationLat;
   final double? destinationLng;
+
+  /// Customer's star rating (1-5) and optional review, set before the completion OTP.
+  final int? rating;
+  final String? review;
+
+  bool get isRated => rating != null;
 
   int get finalAmount => completion?.total ?? baseAmount;
 
@@ -392,6 +402,8 @@ class Booking {
     paymentTransactionId: paymentTransactionId ?? this.paymentTransactionId,
     destinationLat: destinationLat,
     destinationLng: destinationLng,
+    rating: rating,
+    review: review,
   );
 }
 

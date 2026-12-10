@@ -469,3 +469,82 @@ class _OtpEntryCardState extends State<OtpEntryCard> {
     );
   }
 }
+
+/// Shown before the completion OTP: stars are mandatory, the written review is optional.
+class RatingCard extends StatefulWidget {
+  const RatingCard({
+    super.key,
+    required this.sahayakName,
+    required this.onSubmit,
+  });
+  final String sahayakName;
+  final Future<bool> Function(int stars, String? review) onSubmit;
+
+  @override
+  State<RatingCard> createState() => _RatingCardState();
+}
+
+class _RatingCardState extends State<RatingCard> {
+  final _review = TextEditingController();
+  int _stars = 0;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _review.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await widget.onSubmit(_stars, _review.text);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Rate ${widget.sahayakName}', style: AppText.h2),
+          const SizedBox(height: 2),
+          const Text(
+            'Please rate the work to get your completion OTP.',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 1; i <= 5; i++)
+                IconButton(
+                  onPressed: _busy ? null : () => setState(() => _stars = i),
+                  tooltip: '$i star${i == 1 ? '' : 's'}',
+                  iconSize: 36,
+                  icon: Icon(
+                    i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: const Color(0xFFF5A623),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          AppTextField(
+            hint: 'Write a review (optional)',
+            icon: Icons.rate_review_outlined,
+            controller: _review,
+            maxLines: 3,
+            maxLength: 500,
+          ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: _busy ? 'Submitting...' : 'Submit rating',
+            onPressed: _stars == 0 || _busy ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}

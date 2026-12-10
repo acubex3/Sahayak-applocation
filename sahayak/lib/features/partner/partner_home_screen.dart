@@ -12,6 +12,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
+import '../../data/free_quota.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
@@ -245,6 +246,8 @@ class PartnerHomeScreen extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        FreeClientsCard(quota: FreeQuota.of(all)),
         SectionHeader(
           'New Request',
           trailing: newRequest != null && newRequest.urgent

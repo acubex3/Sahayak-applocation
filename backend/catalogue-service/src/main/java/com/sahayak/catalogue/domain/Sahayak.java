@@ -117,6 +117,11 @@ public class Sahayak {
         this.lng = lng;
     }
 
+    public void applyRating(BigDecimal average, int count) {
+        this.rating = average;
+        this.reviewCount = count;
+    }
+
     public void accept() {
         this.listingStatus = ListingStatus.ACTIVE;
     }

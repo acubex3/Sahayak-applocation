@@ -70,7 +70,6 @@ public class BookingService {
     private static final Duration RESCHEDULE_LEAD = Duration.ofMinutes(15);
     private static final Duration SLOT_SPACING = Duration.ofMinutes(60);
     private static final Duration OTP_LIFETIME = Duration.ofMinutes(15);
-    private static final int MIN_REQUIREMENTS = 10;
     private static final int MIN_ADDRESS = 5;
     private static final int MIN_WORK_DESCRIPTION = 10;
     private static final int MAX_COMPLETION_TOTAL = 50_000;
@@ -109,12 +108,9 @@ public class BookingService {
             throw ApiException.badRequest("Please update the app to confirm the service price");
         }
         Instant now = clock.instant();
-        String requirements = req.requirements().trim();
+        String requirements = req.requirements() == null ? "" : req.requirements().trim();
         String address = req.address().trim();
         String service = req.service().trim();
-        if (requirements.length() < MIN_REQUIREMENTS) {
-            throw ApiException.badRequest("Please describe the requirements in at least 10 characters");
-        }
         if (address.length() < MIN_ADDRESS) {
             throw ApiException.badRequest("Address must be at least 5 characters");
         }
@@ -143,6 +139,7 @@ public class BookingService {
                 req.sahayakId(), detail.summary().name(), detail.summary().title(), categoryName,
                 rate.title(), requirements, address, req.scheduledAt(), rate.price(), req.urgent(), now);
         booking.enablePriceAgreement();
+        booking.attachCustomerPhone(req.customerPhone());
         bookings.save(booking);
         notifyPartner(booking, JOB_ALERT, "New booking request",
                 booking.getReference() + " for " + booking.getService() + " is waiting for your response");
@@ -201,12 +198,17 @@ public class BookingService {
     }
 
     public BookingDto accept(AuthUser user, UUID id, Long expectedVersion) {
+        return accept(user, id, expectedVersion, null);
+    }
+
+    public BookingDto accept(AuthUser user, UUID id, Long expectedVersion, String sahayakPhone) {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
         booking.checkPriceForAcceptance(expectedVersion);
         if (booking.isPriceAgreementEnabled()) access.requireAccess(user.id());
         booking.moveTo(ACCEPTED, "Accepted by sahayak", now);
         booking.markAccepted(now);
+        booking.attachSahayakPhone(sahayakPhone);
         notifyCustomer(booking, BOOKING, "Booking accepted",
                 booking.getReference() + " was accepted by " + booking.getSahayakName());
         bookings.flush();
@@ -312,7 +314,24 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public OtpDto completionOtp(AuthUser user, UUID id) {
-        return currentOtp(customerBooking(user, id), COMPLETION, COMPLETION_SUBMITTED);
+        Booking booking = customerBooking(user, id);
+        requireRated(booking);
+        return currentOtp(booking, COMPLETION, COMPLETION_SUBMITTED);
+    }
+
+    public BookingDto rate(AuthUser user, UUID id, int stars, String review) {
+        Booking booking = customerBooking(user, id);
+        booking.rate(stars, clean(review), clock.instant());
+        bookings.flush();
+        catalogue.publishReview(booking.getSahayakId(), booking.getId().toString(),
+                booking.getCustomerName(), stars, booking.getReviewText());
+        return BookingDto.from(booking);
+    }
+
+    private void requireRated(Booking booking) {
+        if (booking.getStatus() == COMPLETION_SUBMITTED && !booking.isRated()) {
+            throw ApiException.conflict("Please rate the sahayak before getting the completion OTP");
+        }
     }
 
     public OtpDto regenerateOtp(AuthUser user, UUID id) {
@@ -322,6 +341,9 @@ public class BookingService {
             case COMPLETION_SUBMITTED -> COMPLETION;
             default -> throw ApiException.conflict("An OTP can only be regenerated when arrived or when completion is submitted");
         };
+        if (kind == COMPLETION) {
+            requireRated(booking);
+        }
         issueOtp(booking, kind, clock.instant());
         return new OtpDto(booking.otpCodeFor(kind), booking.otpExpiresAt(kind));
     }

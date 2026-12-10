@@ -65,7 +65,8 @@ public class PrivacyDataService {
                 .executeUpdate();
         em.createNativeQuery("""
                 UPDATE bookings SET customer_name = 'Erased customer', address = 'Erased',
-                       requirements = 'Erased', start_otp_code = NULL, completion_otp_code = NULL
+                       requirements = 'Erased', start_otp_code = NULL, completion_otp_code = NULL,
+                       customer_phone = NULL, review_text = NULL
                 WHERE customer_id = :userId
                 """)
                 .setParameter("userId", userId)
@@ -76,7 +77,8 @@ public class PrivacyDataService {
                 .getResultList();
         for (Object sahayakId : sahayakIds) {
             em.createNativeQuery("""
-                    UPDATE bookings SET sahayak_name = 'Erased partner', sahayak_title = 'Erased'
+                    UPDATE bookings SET sahayak_name = 'Erased partner', sahayak_title = 'Erased',
+                           sahayak_phone = NULL
                     WHERE sahayak_id = :sahayakId
                     """)
                     .setParameter("sahayakId", sahayakId)

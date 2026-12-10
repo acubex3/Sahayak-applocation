@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/common.dart';
+import '../../data/free_quota.dart';
 import '../../data/models.dart';
 
 /// Asks for an optional decline reason. Returns null when cancelled,
@@ -146,3 +147,39 @@ class RequestCard extends StatelessWidget {
 
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Shows how many of the Sahayak's commission-free clients are still available.
+class FreeClientsCard extends StatelessWidget {
+  const FreeClientsCard({super.key, required this.quota});
+  final FreeQuota quota;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = quota.exhausted
+        ? 'Your $freeClientLimit free clients are complete. Standard commission now applies.'
+        : 'Your first $freeClientLimit clients are free of commission. ${quota.remaining} left.';
+    return SoftCard(
+      color: AppColors.chip,
+      borderColor: null,
+      child: Row(
+        children: [
+          const Icon(Icons.card_giftcard, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${quota.used} of $freeClientLimit free clients used',
+                  style: AppText.title,
+                ),
+                const SizedBox(height: 2),
+                Text(text, style: AppText.caption),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

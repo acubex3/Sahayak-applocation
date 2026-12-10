@@ -11,6 +11,8 @@ import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import com.sahayak.catalogue.service.CatalogueService.ReviewRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -61,6 +63,14 @@ public class InternalListingController {
             @RequestBody PartnerListingRequest request) {
         requireInternalToken(token);
         return ApiResponse.ok(catalogueService.publishPartnerListing(request));
+    }
+
+    @PutMapping("/{id}/reviews")
+    public ApiResponse<Void> review(@RequestHeader(value = TOKEN_HEADER, required = false) String token,
+                                    @PathVariable String id, @RequestBody ReviewRequest request) {
+        requireInternalToken(token);
+        catalogueService.recordReview(id, request);
+        return ApiResponse.ok(null);
     }
 
     private void requireInternalToken(String token) {

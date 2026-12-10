@@ -14,12 +14,11 @@ import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/providers.dart';
 import '../../data/models.dart';
-import '../payments/razorpay_checkout_sheet.dart';
 import 'booking_widgets.dart';
 import 'price_negotiation_card.dart';
 
 /// Customer view of one booking: status, Sahayak, calling, View on Map,
-/// reschedule, Razorpay payment, OTPs, timer, bill.
+/// reschedule, direct-payment info, rating, OTPs, timer, bill.
 class BookingDetailScreen extends ConsumerWidget {
   const BookingDetailScreen({super.key, required this.bookingId});
   final String bookingId;
@@ -116,43 +115,6 @@ class BookingDetailScreen extends ConsumerWidget {
         () => ref.read(bookingStoreProvider.notifier).reschedule(b.id, chosen),
         success: 'Booking rescheduled to ${formatWhen(chosen)}.',
       );
-    }
-  }
-
-  Future<void> _payViaRazorpay(
-    BuildContext context,
-    WidgetRef ref,
-    Booking b,
-  ) async {
-    final user = ref.read(userProfileProvider).valueOrNull;
-    if (user == null) {
-      showToast(context, 'Your profile is still loading. Please try again.');
-      return;
-    }
-    final record = await showRazorpayCheckout(
-      context,
-      ref,
-      purpose: PaymentPurpose.booking,
-      title: '${b.service} · ${b.sahayakName}',
-      amountInr: b.finalAmount,
-      userName: user.fullName,
-      userEmail: user.email,
-      userPhone: user.mobile,
-      referenceLabel: b.reference,
-    );
-    if (record == null || !context.mounted) return;
-    if (record.status == PaymentStatus.paid && record.paymentId != null) {
-      ref.read(bookingStoreProvider.notifier).markPaid(b.id, record.paymentId!);
-      await showSuccessDialog(
-        context,
-        title: 'Payment Verified',
-        message:
-            'Paid ${rupees(b.finalAmount)}. Transaction ID: ${record.paymentId}.',
-      );
-    } else if (record.status == PaymentStatus.failed) {
-      showToast(context, record.failureReason ?? 'Payment failed.');
-    } else {
-      showToast(context, 'Payment cancelled.');
     }
   }
 
@@ -264,37 +226,52 @@ class BookingDetailScreen extends ConsumerWidget {
             ),
             BillSummary(details: b.completion!, completedAt: b.completedAt),
             const SizedBox(height: 10),
-            if (!b.isPaid)
-              AppButton(
-                label: 'Pay ${rupees(b.finalAmount)} via Razorpay',
-                icon: Icons.payments_outlined,
-                onPressed: () => _payViaRazorpay(context, ref, b),
-              )
-            else
-              SoftCard(
-                color: AppColors.successBg,
-                borderColor: null,
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle, color: AppColors.success),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Paid via Razorpay (${b.paymentTransactionId ?? 'Verified'})',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.success,
-                        ),
+            SoftCard(
+              color: b.status == BookingStatus.completed
+                  ? AppColors.successBg
+                  : AppColors.chip,
+              borderColor: null,
+              child: Row(
+                children: [
+                  Icon(
+                    b.status == BookingStatus.completed
+                        ? Icons.check_circle
+                        : Icons.handshake_outlined,
+                    color: b.status == BookingStatus.completed
+                        ? AppColors.success
+                        : AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      b.status == BookingStatus.completed
+                          ? 'Paid ${rupees(b.finalAmount)} directly to ${b.sahayakName}'
+                          : 'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} (cash or UPI)',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+            ),
             const SizedBox(height: 12),
           ],
 
-          if (b.status == BookingStatus.completionSubmitted) ...[
+          if (b.status == BookingStatus.completionSubmitted && !b.isRated) ...[
+            RatingCard(
+              sahayakName: b.sahayakName,
+              onSubmit: (stars, review) => runBookingAction(
+                context,
+                () => store.rate(b.id, stars, review: review),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          if (b.status == BookingStatus.completionSubmitted && b.isRated) ...[
             OtpDisplayCard(
               title: 'Completion OTP',
               code: doneOtp,
@@ -368,7 +345,9 @@ class BookingDetailScreen extends ConsumerWidget {
                           Text(b.sahayakTitle, style: AppText.caption),
                           if (b.status.canCall)
                             Text(
-                              maskPhone(b.sahayakPhone),
+                              b.sahayakPhone.isEmpty
+                                  ? 'Number not shared'
+                                  : '+91 ${b.sahayakPhone}',
                               style: AppText.caption,
                             ),
                         ],
@@ -410,7 +389,11 @@ class BookingDetailScreen extends ConsumerWidget {
                   'Service',
                   '${b.service} · ${b.categoryName}',
                 ),
-                InfoRow(Icons.edit_note, 'Requirements', b.requirements),
+                InfoRow(
+                  Icons.edit_note,
+                  'Requirements',
+                  b.requirements.isEmpty ? 'Not specified' : b.requirements,
+                ),
                 InfoRow(Icons.location_on_outlined, 'Location', b.address),
                 InfoRow(Icons.schedule, 'Scheduled', formatWhen(b.scheduledAt)),
                 InfoRow(

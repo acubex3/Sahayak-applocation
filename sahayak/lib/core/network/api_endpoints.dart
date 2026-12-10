@@ -46,6 +46,7 @@ class ApiEndpoints {
   static const String bookings = '/bookings';
   static String bookingById(String id) => '/bookings/$id';
   static String bookingAccept(String id) => '/bookings/$id/accept';
+  static String bookingRating(String id) => '/bookings/$id/rating';
   static String bookingOffers(String id) => '/bookings/$id/offers';
   static String bookingAcceptOffer(String id) => '/bookings/$id/offers/accept';
   static String bookingDecline(String id) => '/bookings/$id/decline';

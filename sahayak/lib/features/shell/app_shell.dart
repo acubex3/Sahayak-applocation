@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/services/connectivity_service.dart';
 import '../../core/widgets/pill_nav_bar.dart';
+import '../../core/widgets/scroll_page.dart';
 
 /// Hosts the floating bottom navigation for the guest, customer and partner
 /// tab sets, hiding smoothly on downward scroll and reappearing on upward scroll.
@@ -45,8 +46,10 @@ class _AppShellState extends State<AppShell> {
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
+    // Short pages only scroll through their bottom padding; keep the bar so it
+    // never hides while the content is already fully visible.
     if (notification.metrics.pixels <= 8 ||
-        notification.metrics.maxScrollExtent <= 0) {
+        notification.metrics.maxScrollExtent <= ScrollPage.navClearance + 40) {
       _setNavVisible(true);
       return false;
     }

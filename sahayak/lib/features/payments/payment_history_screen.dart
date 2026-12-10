@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -9,6 +8,8 @@ import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
+import '../../data/booking_store.dart';
+import '../../data/providers.dart';
 import '../../data/models.dart';
 
 class PaymentHistoryScreen extends ConsumerWidget {
@@ -41,50 +42,72 @@ class PaymentHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(paymentHistoryProvider);
+    final isPartner = ref.watch(sessionProvider).role == UserRole.partner;
+    final jobs = ref
+        .watch(bookingStoreProvider)
+        .where((b) => b.status == BookingStatus.completed && b.completion != null)
+        .toList()
+      ..sort((a, b) =>
+          (b.completedAt ?? b.createdAt).compareTo(a.completedAt ?? a.createdAt));
+    final totalPaid = jobs.fold<int>(0, (a, b) => a + b.finalAmount);
 
     return Scaffold(
       body: ScrollPage(
         children: [
           const PageHeader(
             title: 'Payment History',
-            subtitle: 'Transactions, commissions & subscriptions',
+            subtitle: 'Service payments and bill breakdown',
           ),
           const SizedBox(height: 12),
           SoftCard(
             color: AppColors.panel,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                const Text('Payment & Commission Model', style: AppText.title),
-                const SizedBox(height: 4),
-                const Text(
-                  'SAHAYAK distinguishes customer payments, platform commission (10% default, reduced on Pro/Elite plans), Sahayak net earnings, subscription charges, and refunds.',
-                  style: AppText.caption,
-                ),
-                const SizedBox(height: 6),
-                GestureDetector(
-                  onTap: () => context.push('/legal'),
-                  child: const Text(
-                    'View Payment & Commission Policy',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isPartner ? 'Total received' : 'Total paid',
+                        style: AppText.caption,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        rupees(totalPaid),
+                        style: AppText.mono(
+                          size: 22,
+                          color: AppColors.primary,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                Text(
+                  '${jobs.length} job${jobs.length == 1 ? '' : 's'}',
+                  style: AppText.caption,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          if (history.isEmpty)
+          const SizedBox(height: 4),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              'Customers pay the Sahayak directly. Amounts below are what was paid for each job.',
+              style: AppText.caption,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (jobs.isEmpty && history.isEmpty)
             const EmptyState(
               icon: Icons.receipt_long_outlined,
-              title: 'No transactions yet',
-              message: 'Your booking, subscription, and commission payments appear here.',
-            )
-          else
-            for (final tx in history) _TransactionCard(
+              title: 'No payments yet',
+              message: 'Completed jobs and their bill breakdown appear here.',
+            ),
+          for (final b in jobs) _JobPaymentCard(booking: b, isPartner: isPartner),
+          for (final tx in history)
+            _TransactionCard(
               tx: tx,
               statusStyle: _statusStyle(tx.status),
               purposeLabel: _purposeLabel(tx.purpose),
@@ -95,6 +118,90 @@ class PaymentHistoryScreen extends ConsumerWidget {
   }
 }
 
+class _JobPaymentCard extends StatelessWidget {
+  const _JobPaymentCard({required this.booking, required this.isPartner});
+  final Booking booking;
+  final bool isPartner;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = booking;
+    final c = b.completion!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    b.service,
+                    style: AppText.title.copyWith(fontSize: 13.5),
+                  ),
+                ),
+                const Tag('Paid', bg: AppColors.successBg, fg: AppColors.success),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${b.reference} � ${isPartner ? b.customerName : b.sahayakName}',
+              style: AppText.caption,
+            ),
+            Text(
+              formatWhen(b.completedAt ?? b.createdAt),
+              style: AppText.caption,
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, color: AppColors.border),
+            ),
+            _row('Service charge', rupees(c.serviceAmount)),
+            for (final m in c.materials) _row('Material: ${m.name}', rupees(m.amount)),
+            if (c.materials.length > 1)
+              _row('Materials total', rupees(c.materialsTotal)),
+            if (c.additionalCharges > 0)
+              _row('Additional charges', rupees(c.additionalCharges)),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Divider(height: 1, color: AppColors.border),
+            ),
+            _row(
+              isPartner ? 'Total received' : 'Total paid',
+              rupees(b.finalAmount),
+              bold: true,
+            ),
+            const Text('Paid directly to the Sahayak', style: AppText.caption),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, String val, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: bold
+                ? AppText.caption.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  )
+                : AppText.caption,
+          ),
+        ),
+        Text(
+          val,
+          style: AppText.mono(size: 11.5, weight: bold ? FontWeight.w800 : FontWeight.w500),
+        ),
+      ],
+    ),
+  );
+}
 class _TransactionCard extends StatelessWidget {
   const _TransactionCard({
     required this.tx,

@@ -14,6 +14,7 @@ import com.sahayak.booking.web.dto.BookingDtos.OtpDto;
 import com.sahayak.booking.web.dto.BookingDtos.OtpRequest;
 import com.sahayak.booking.web.dto.BookingDtos.PageDto;
 import com.sahayak.booking.web.dto.BookingDtos.PriceOfferRequest;
+import com.sahayak.booking.web.dto.BookingDtos.RatingRequest;
 import com.sahayak.booking.web.dto.BookingDtos.RescheduleRequest;
 import com.sahayak.booking.web.dto.BookingDtos.TravelRequest;
 import com.sahayak.common.api.ApiResponse;
@@ -66,7 +67,14 @@ public class BookingController {
     @PostMapping("/{id}/accept")
     public ApiResponse<BookingDto> accept(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
                                           @Valid @RequestBody(required = false) AcceptBookingRequest request) {
-        return ApiResponse.ok(service.accept(user, id, request == null ? null : request.version()));
+        return ApiResponse.ok(service.accept(user, id, request == null ? null : request.version(),
+                request == null ? null : request.sahayakPhone()));
+    }
+
+    @PostMapping("/{id}/rating")
+    public ApiResponse<BookingDto> rate(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
+                                        @Valid @RequestBody RatingRequest request) {
+        return ApiResponse.ok(service.rate(user, id, request.rating(), request.review()));
     }
 
     @PostMapping("/{id}/offers")

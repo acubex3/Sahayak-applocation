@@ -304,7 +304,12 @@ class PartnerBookingScreen extends ConsumerWidget {
                         style: AppText.title.copyWith(fontSize: 14),
                       ),
                       if (b.status.canCall)
-                        Text(maskPhone(b.customerPhone), style: AppText.caption)
+                        Text(
+                          b.customerPhone.isEmpty
+                              ? 'Number not shared'
+                              : '+91 ${b.customerPhone}',
+                          style: AppText.caption,
+                        )
                       else
                         const Text(
                           'Phone hidden until accepted',
@@ -339,7 +344,7 @@ class PartnerBookingScreen extends ConsumerWidget {
                 InfoRow(
                   Icons.edit_note,
                   'Customer requirements',
-                  b.requirements,
+                  b.requirements.isEmpty ? 'Not specified' : b.requirements,
                 ),
                 InfoRow(
                   Icons.location_on_outlined,

@@ -27,12 +27,20 @@ public final class BookingDtos {
             @NotBlank @Size(max = 120) String customerName,
             @NotBlank @Size(max = 64) String sahayakId,
             @NotBlank @Size(max = 160) String service,
-            @NotBlank @Size(max = 1000) String requirements,
+            @Size(max = 1000) String requirements,
             @NotBlank @Size(max = 255) String address,
             @NotNull Instant scheduledAt,
             boolean urgent,
             boolean priceAgreementEnabled,
-            @Min(0) @Max(50000) Integer expectedServiceAmount) {
+            @Min(0) @Max(50000) Integer expectedServiceAmount,
+            @Pattern(regexp = "[6-9]\\d{9}") String customerPhone) {
+
+        public CreateBookingRequest(String sahayakId, String customerName, String service, String requirements,
+                                    String address, Instant scheduledAt, boolean urgent,
+                                    boolean priceAgreementEnabled, Integer expectedServiceAmount) {
+            this(sahayakId, customerName, service, requirements, address, scheduledAt, urgent,
+                    priceAgreementEnabled, expectedServiceAmount, null);
+        }
     }
 
     public record PriceOfferRequest(@NotNull @Min(0) @Max(50000) Integer amount, @NotNull Long version) {
@@ -41,7 +49,11 @@ public final class BookingDtos {
     public record AcceptPriceOfferRequest(@NotNull UUID offerId) {
     }
 
-    public record AcceptBookingRequest(@NotNull Long version) {
+    public record AcceptBookingRequest(@NotNull Long version,
+                                       @Pattern(regexp = "[6-9]\\d{9}") String sahayakPhone) {
+    }
+
+    public record RatingRequest(@Min(1) @Max(5) int rating, @Size(max = 500) String review) {
     }
 
     public record RescheduleRequest(@NotNull Instant scheduledAt) {
@@ -138,9 +150,14 @@ public final class BookingDtos {
             String declineReason,
             CompletionDto completion,
             List<StatusEventDto> history,
-            long version) {
+            long version,
+            String customerPhone,
+            String sahayakPhone,
+            Integer rating,
+            String review) {
 
         public static BookingDto from(Booking b) {
+            boolean contact = b.contactVisible();
             return new BookingDto(
                     b.getId(),
                     b.getReference(),
@@ -169,7 +186,11 @@ public final class BookingDtos {
                     b.getDeclineReason(),
                     b.getCompletionSubmittedAt() == null ? null : CompletionDto.from(b),
                     b.getEvents().stream().map(StatusEventDto::from).toList(),
-                    b.getVersion());
+                    b.getVersion(),
+                    contact ? b.getCustomerPhone() : null,
+                    contact ? b.getSahayakPhone() : null,
+                    b.getRating(),
+                    b.getReviewText());
         }
     }
 
