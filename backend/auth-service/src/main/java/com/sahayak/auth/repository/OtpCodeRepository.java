@@ -15,6 +15,8 @@ public interface OtpCodeRepository extends JpaRepository<OtpCode, UUID> {
 
     Optional<OtpCode> findFirstByMobileAndPurposeOrderByCreatedAtDesc(String mobile, OtpPurpose purpose);
 
+    long countByMobileAndPurposeAndCreatedAtAfter(String mobile, OtpPurpose purpose, Instant after);
+
     @Modifying
     @Query("delete from OtpCode o where o.mobile = :mobile")
     void deleteByMobile(@Param("mobile") String mobile);

@@ -10,6 +10,8 @@ class ApiEndpoints {
   static const String googleSignIn = '/auth/google';
   static const String sendOtp = '/auth/otp/send';
   static const String verifyOtp = '/auth/otp/verify';
+  static const String checkMobile = '/auth/register/check-mobile';
+  static const String resetPassword = '/auth/password/reset';
 
   // Profile
   static const String profile = '/profile';

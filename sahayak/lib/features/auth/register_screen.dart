@@ -6,6 +6,7 @@ import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+import '../../core/services/phone_verification.dart';
 import '../../data/providers.dart';
 import 'auth_widgets.dart';
 
@@ -79,20 +80,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final valid = _formKey.currentState!.validate();
     setState(() => _termsError = !_terms);
     if (!valid || !_terms || _dobValue == null) return;
+    final repo = ref.read(authRepositoryProvider);
+    final mobile = _phone.text.trim();
     try {
-      final session = await ref
-          .read(authRepositoryProvider)
-          .registerCustomer(
-            name: _name.text.trim(),
-            mobile: _phone.text.trim(),
-            email: _email.text.trim(),
-            password: _password.text,
-            dateOfBirth: Validators.formatDate(_dobValue!),
-            termsAccepted: _terms,
-            address: _location.text.trim(),
-            latitude: _lat,
-            longitude: _lng,
-          );
+      await repo.checkMobileAvailable(mobile);
+      if (!mounted) return;
+      final phoneToken = await PhoneVerification.verify(context, mobile);
+      if (phoneToken == null || !mounted) return;
+      final session = await repo.registerCustomer(
+        name: _name.text.trim(),
+        mobile: mobile,
+        email: _email.text.trim(),
+        password: _password.text,
+        dateOfBirth: Validators.formatDate(_dobValue!),
+        termsAccepted: _terms,
+        phoneToken: phoneToken,
+        address: _location.text.trim(),
+        latitude: _lat,
+        longitude: _lng,
+      );
       if (!mounted) return;
       ref.read(sessionProvider.notifier).setSession(session);
       context.go('/home');

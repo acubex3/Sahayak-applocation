@@ -80,7 +80,7 @@ void main() {
       () async {
     final api = _SignupApi();
     addTearDown(api.close);
-    final result = await ApiSignupRepository(api).registerPartner(draft, 'password');
+    final result = await ApiSignupRepository(api).registerPartner(draft, 'password', phoneToken: 'token');
     expect(api.registration?['address'], 'Detected location');
     expect(api.uploadedPath, 'photo.jpg');
     expect(api.uploadToken, 'registration-token');
@@ -92,7 +92,7 @@ void main() {
       () async {
     final api = _SignupApi(failUpload: true);
     addTearDown(api.close);
-    final result = await ApiSignupRepository(api).registerPartner(draft, 'password');
+    final result = await ApiSignupRepository(api).registerPartner(draft, 'password', phoneToken: 'token');
     expect(result.status, RegistrationStatus.pendingApproval);
     expect(result.photoUploadFailed, isTrue);
   });

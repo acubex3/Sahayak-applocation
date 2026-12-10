@@ -30,7 +30,17 @@ export function CategoriesPage() {
   const [description, setDescription] = useState('');
   const [subcats, setSubcats] = useState('');
 
-  const load = () => adminRepository.listCategories().then(setCategories);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const load = () => {
+    setLoadError(null);
+    return adminRepository
+      .listCategories()
+      .then(setCategories)
+      .catch((e) => setLoadError(e instanceof Error ? e.message : 'Could not load categories.'))
+      .finally(() => setLoading(false));
+  };
   useEffect(() => {
     load();
   }, []);
@@ -166,6 +176,22 @@ export function CategoriesPage() {
               })}
             </tbody>
           </table>
+          {(loading || loadError || categories.length === 0) && (
+            <div className="p-6 text-center text-xs text-gray-500">
+              {loading ? (
+                'Loading categories…'
+              ) : loadError ? (
+                <>
+                  <p className="text-red-600 mb-2">{loadError}</p>
+                  <Button size="sm" variant="outline" onClick={() => { setLoading(true); load(); }}>
+                    Retry
+                  </Button>
+                </>
+              ) : (
+                'No categories found.'
+              )}
+            </div>
+          )}
         </div>
       </Card>
 

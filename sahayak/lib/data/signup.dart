@@ -125,6 +125,7 @@ abstract class SignupRepository {
   Future<RegistrationResult> registerPartner(
     PartnerSignupDraft draft,
     String password, {
+    required String phoneToken,
     void Function(double progress)? onProgress,
   });
 }
@@ -140,6 +141,7 @@ class ApiSignupRepository implements SignupRepository {
   Future<RegistrationResult> registerPartner(
     PartnerSignupDraft draft,
     String password, {
+    required String phoneToken,
     void Function(double progress)? onProgress,
   }) async {
     if (draft.latitude == null || draft.longitude == null) {
@@ -166,6 +168,7 @@ class ApiSignupRepository implements SignupRepository {
         'longitude': draft.longitude,
         'dateOfBirth': Validators.formatDate(dob),
         'termsAccepted': draft.termsAccepted,
+        'phoneToken': phoneToken,
       },
     );
     final data = res['data'] as Map<String, dynamic>;

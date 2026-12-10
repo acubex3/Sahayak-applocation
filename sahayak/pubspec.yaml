@@ -33,6 +33,8 @@ dependencies:
   geocoding: ^5.0.1
   google_sign_in: ^7.2.0
   google_sign_in_web: ^1.1.3
+  flutter_svg: ^2.5.1
+  firebase_auth: ^7.1.0
 
 dev_dependencies:
   flutter_test:

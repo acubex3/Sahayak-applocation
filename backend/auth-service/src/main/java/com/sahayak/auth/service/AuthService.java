@@ -5,6 +5,7 @@ import com.sahayak.auth.domain.OtpPurpose;
 import com.sahayak.auth.domain.User;
 import com.sahayak.auth.domain.UserRole;
 import com.sahayak.auth.repository.UserRepository;
+import com.sahayak.auth.security.FirebasePhoneVerifier;
 import com.sahayak.auth.security.GoogleTokenVerifier;
 import com.sahayak.auth.security.GoogleTokenVerifier.GoogleIdentity;
 import com.sahayak.auth.security.JwtService;
@@ -23,8 +24,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -37,6 +43,7 @@ public class AuthService {
     private final OtpService otpService;
     private final SahayakProperties properties;
     private final GoogleTokenVerifier googleTokenVerifier;
+    private final FirebasePhoneVerifier firebasePhoneVerifier;
 
     @Transactional
     public AuthResponse registerCustomer(RegisterCustomerRequest request) {
@@ -51,8 +58,10 @@ public class AuthService {
             validateCoordinates(request.latitude(), request.longitude());
         }
         ensureAvailable(mobile, email);
+        requireVerifiedMobile(request.phoneToken(), mobile);
 
         User user = new User(UserRole.CUSTOMER, name, mobile, email, passwordEncoder.encode(request.password()));
+        user.markMobileVerified();
         user.recordConsent(dateOfBirth, Instant.now(), PrivacyRules.POLICY_VERSION);
         if (hasLocation) {
             user.setCustomerLocation(trimOrNull(request.address()), request.latitude(), request.longitude());
@@ -71,14 +80,53 @@ public class AuthService {
         validateCoordinates(request.latitude(), request.longitude());
         requireTerms(request.termsAccepted());
         ensureAvailable(mobile, email);
+        requireVerifiedMobile(request.phoneToken(), mobile);
 
         User user = new User(UserRole.SAHAYAK, name, mobile, email, passwordEncoder.encode(request.password()));
+        user.markMobileVerified();
         user.recordConsent(dateOfBirth, Instant.now(), PrivacyRules.POLICY_VERSION);
         user.setPartnerDetails(request.categoryId().trim(), trimOrNull(request.shopName()),
                 trimOrNull(request.address()), request.latitude(), request.longitude(), request.idProofUrl());
         user.awaitApproval();
         users.save(user);
         return issueTokens(user);
+    }
+
+    /** Pre-check so the app does not send an SMS to a number that already has an account. */
+    @Transactional(readOnly = true)
+    public void requireMobileAvailable(String rawMobile) {
+        if (users.existsByMobile(Validation.requireIndianMobile(rawMobile))) {
+            throw ApiException.conflict("An account with this mobile number already exists");
+        }
+    }
+
+    /** The phone token proves the user received the SMS code for the account's registered mobile. */
+    @Transactional
+    public void resetPassword(String phoneToken, String newPassword) {
+        String mobile = firebasePhoneVerifier.verifiedMobile(phoneToken);
+        User user = users.findByMobile(mobile)
+                .filter(candidate -> !candidate.isErased())
+                .orElseThrow(() -> ApiException.notFound("No account is registered with this mobile number"));
+        requireResetPassword(newPassword);
+        user.changePasswordHash(passwordEncoder.encode(newPassword));
+    }
+
+    private void requireVerifiedMobile(String phoneToken, String mobile) {
+        if (!mobile.equals(firebasePhoneVerifier.verifiedMobile(phoneToken))) {
+            throw ApiException.badRequest("The verified number does not match the mobile number entered");
+        }
+    }
+
+    private static void requireResetPassword(String password) {
+        if (password == null || password.length() < 6) {
+            throw ApiException.badRequest("Password must be at least 6 characters long");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw ApiException.badRequest("Password is too long");
+        }
+        if (password.chars().distinct().count() == 1) {
+            throw ApiException.badRequest("Choose a less predictable password");
+        }
     }
 
     private static void requireTerms(boolean termsAccepted) {

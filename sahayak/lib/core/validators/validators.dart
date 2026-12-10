@@ -1,3 +1,5 @@
+import 'dart:math';
+
 enum PasswordStrength { weak, fair, good, strong }
 
 class Validators {
@@ -58,6 +60,36 @@ class Validators {
       return 'Include at least one letter and one number or symbol';
     }
     return null;
+  }
+
+  /// Used when resetting a forgotten password: minimum 6 characters.
+  /// The backend applies the same rule.
+  static String? resetPassword(String? v) {
+    if (v == null || v.isEmpty) return 'Password is required';
+    if (v.length < 6) return 'Password must be at least 6 characters long';
+    if (RegExp(r'^(.)\1+$').hasMatch(v)) {
+      return 'Choose a less predictable password';
+    }
+    return null;
+  }
+
+  /// A random 12-character password with upper, lower, digit and symbol,
+  /// avoiding look-alike characters (0/O, 1/l/I).
+  static String generateStrongPassword() {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const symbols = '@#\$%&*!?';
+    final rnd = Random.secure();
+    String pick(String set) => set[rnd.nextInt(set.length)];
+    final chars = [
+      pick(upper),
+      pick(lower),
+      pick(digits),
+      pick(symbols),
+      for (var i = 0; i < 8; i++) pick(upper + lower + digits + symbols),
+    ]..shuffle(rnd);
+    return chars.join();
   }
 
   static PasswordStrength passwordStrength(String v) {

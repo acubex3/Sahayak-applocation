@@ -25,7 +25,8 @@ public final class AuthDtos {
             boolean termsAccepted,
             String address,
             Double latitude,
-            Double longitude) {
+            Double longitude,
+            @NotBlank(message = "Verify your mobile number to continue") String phoneToken) {
     }
 
     public record RegisterSahayakRequest(
@@ -40,7 +41,16 @@ public final class AuthDtos {
             @NotNull(message = "Latitude is required") Double latitude,
             @NotNull(message = "Longitude is required") Double longitude,
             String idProofUrl,
-            boolean termsAccepted) {
+            boolean termsAccepted,
+            @NotBlank(message = "Verify your mobile number to continue") String phoneToken) {
+    }
+
+    public record ResetPasswordRequest(
+            @NotBlank(message = "Phone verification is required") String phoneToken,
+            @NotBlank(message = "New password is required") String newPassword) {
+    }
+
+    public record MobileCheckRequest(@NotBlank(message = "Mobile number is required") String mobile) {
     }
 
     public record LoginRequest(

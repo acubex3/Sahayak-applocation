@@ -3,6 +3,8 @@ package com.sahayak.auth.web;
 import com.sahayak.auth.service.AuthService;
 import com.sahayak.auth.web.dto.AuthDtos.AuthResponse;
 import com.sahayak.auth.web.dto.AuthDtos.GoogleSignInRequest;
+import com.sahayak.auth.web.dto.AuthDtos.MobileCheckRequest;
+import com.sahayak.auth.web.dto.AuthDtos.ResetPasswordRequest;
 import com.sahayak.auth.web.dto.AuthDtos.LoginRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSendRequest;
 import com.sahayak.auth.web.dto.AuthDtos.OtpSentResponse;
@@ -64,5 +66,17 @@ public class AuthController {
     @PostMapping("/otp/verify")
     public ApiResponse<AuthResponse> verifyOtp(@Valid @RequestBody OtpVerifyRequest request) {
         return ApiResponse.ok(authService.loginWithOtp(request.mobile(), request.code()));
+    }
+
+    @PostMapping("/register/check-mobile")
+    public ApiResponse<Void> checkMobile(@Valid @RequestBody MobileCheckRequest request) {
+        authService.requireMobileAvailable(request.mobile());
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/password/reset")
+    public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request.phoneToken(), request.newPassword());
+        return ApiResponse.ok(null, "Password updated. Please sign in.");
     }
 }

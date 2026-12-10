@@ -62,6 +62,7 @@ class AuthRepository {
     required String password,
     required String dateOfBirth,
     required bool termsAccepted,
+    required String phoneToken,
     String? address,
     double? latitude,
     double? longitude,
@@ -75,6 +76,7 @@ class AuthRepository {
         'password': password,
         'dateOfBirth': dateOfBirth,
         'termsAccepted': termsAccepted,
+        'phoneToken': phoneToken,
         if (address != null && address.isNotEmpty) 'address': address,
         if (latitude != null) 'latitude': latitude,
         if (longitude != null) 'longitude': longitude,
@@ -107,6 +109,22 @@ class AuthRepository {
     } on ServerException {
       return fallback;
     }
+  }
+
+  /// Fails with a conflict when the number already has an account, before any SMS is sent.
+  Future<void> checkMobileAvailable(String mobile) async {
+    await _api.post(ApiEndpoints.checkMobile, body: {'mobile': mobile});
+  }
+
+  /// [phoneToken] is the Firebase ID token proving the user owns the registered mobile.
+  Future<void> resetPassword({
+    required String phoneToken,
+    required String newPassword,
+  }) async {
+    await _api.post(
+      ApiEndpoints.resetPassword,
+      body: {'phoneToken': phoneToken, 'newPassword': newPassword},
+    );
   }
 
   /// Sends a one-time code to [mobile] for completing the profile.

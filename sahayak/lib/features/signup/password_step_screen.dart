@@ -6,6 +6,8 @@ import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+import '../../core/services/phone_verification.dart';
+import '../../data/providers.dart';
 import '../../data/signup.dart';
 import 'signup_widgets.dart';
 
@@ -35,17 +37,28 @@ class _PasswordStepScreenState extends ConsumerState<PasswordStepScreen> {
     if (_busy) return; // blocks duplicate submissions
     if (!_formKey.currentState!.validate()) return;
     final draft = ref.read(partnerSignupProvider);
+    final mobile = draft.normalizedMobile ?? draft.mobile.trim();
+    final repo = ref.read(authRepositoryProvider);
     setState(() {
       _busy = true;
       _error = null;
       _progress = 0;
     });
     try {
+      await repo.checkMobileAvailable(mobile);
+      if (!mounted) return;
+      final phoneToken = await PhoneVerification.verify(context, mobile);
+      if (phoneToken == null) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      if (!mounted) return;
       final result = await ref
           .read(signupRepositoryProvider)
           .registerPartner(
             draft,
             _password.text,
+            phoneToken: phoneToken,
             onProgress: (p) {
               if (mounted) setState(() => _progress = p);
             },
