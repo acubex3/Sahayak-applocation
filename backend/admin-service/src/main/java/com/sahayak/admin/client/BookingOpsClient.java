@@ -60,6 +60,15 @@ public class BookingOpsClient {
                 .body(ENVELOPE_TYPE));
     }
 
+    public JsonNode put(String path, Map<String, String> body) {
+        return call(() -> rest.put()
+                .uri(BASE + path)
+                .header(TOKEN_HEADER, internalToken)
+                .body(body)
+                .retrieve()
+                .body(ENVELOPE_TYPE));
+    }
+
     private JsonNode call(Supplier<Envelope> request) {
         try {
             Envelope envelope = request.get();

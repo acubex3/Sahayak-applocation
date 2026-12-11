@@ -127,6 +127,26 @@ class ApiClient {
     }
   }
 
+  /// Downloads a binary response (e.g. a PDF invoice) with the current auth token.
+  Future<List<int>> getBytes(String path) async {
+    try {
+      final res = await _http.get(Uri.parse('$baseUrl$path'), headers: {
+        if (tokenManager.isAuthenticated)
+          'Authorization': 'Bearer ${tokenManager.accessToken}',
+      }).timeout(AppConfig.receiveTimeout);
+      if (res.statusCode != 200) {
+        throw const ServerException('Invoice is not available yet.');
+      }
+      return res.bodyBytes;
+    } on http.ClientException {
+      throw const NetworkException(
+          'Could not connect. Please check your internet and try again.');
+    } on TimeoutException {
+      throw const NetworkException(
+          'The request took too long. Please try again.');
+    }
+  }
+
   /// Uploads a single file as multipart/form-data. [fields] are sent as text parts.
   Future<Map<String, dynamic>> postFile(
     String path, {

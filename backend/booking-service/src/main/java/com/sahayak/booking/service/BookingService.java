@@ -166,6 +166,13 @@ public class BookingService {
         return BookingDto.from(visible(user, id));
     }
 
+    public byte[] invoice(AuthUser user, UUID id) {
+        return invoices.render(visible(user, id));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private InvoiceService invoices;
+
     public BookingDto proposePrice(AuthUser user, UUID id, int amount, Long version) {
         Booking booking = visible(user, id);
         if (!user.isCustomer() && !user.isPartner()) {

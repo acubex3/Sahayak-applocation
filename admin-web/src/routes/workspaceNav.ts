@@ -57,6 +57,7 @@ export const WORKSPACE_NAV: Record<WorkspaceId, NavItem[]> = {
     { label: 'Payments', path: '/admin/payments', icon: CreditCard },
     { label: 'Refunds', path: '/admin/refunds', icon: RotateCcw },
     { label: 'Subscriptions', path: '/admin/subscriptions', icon: Award },
+    { label: 'Invoice Template', path: '/admin/invoice-template', icon: CreditCard },
     { label: 'Technical Errors', path: '/admin/errors', icon: AlertTriangle },
     { label: 'Categories', path: '/admin/categories', icon: Grid },
     { label: 'Commission', path: '/admin/commission', icon: Percent },

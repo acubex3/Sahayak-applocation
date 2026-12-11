@@ -52,6 +52,8 @@ public class InternalAdminController {
     private final String internalToken;
     private final PartnerAccessService access;
     private final SubscriptionPlanService plans;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.sahayak.booking.service.InvoiceService invoices;
 
     public InternalAdminController(AdminOpsService ops, @Value("${sahayak.internal.token}") String internalToken,
                                    PartnerAccessService access, SubscriptionPlanService plans) {
@@ -65,6 +67,21 @@ public class InternalAdminController {
                                @NotBlank @Size(max = 255) String performedBy) {}
     public record RevokeGrantRequest(@NotBlank @Size(max = 255) String performedBy) {}
     public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+
+    @GetMapping("/invoice-template")
+    public ApiResponse<java.util.Map<String, String>> invoiceTemplate(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(invoices.template());
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/invoice-template")
+    public ApiResponse<java.util.Map<String, String>> updateInvoiceTemplate(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @RequestBody java.util.Map<String, String> body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(invoices.updateTemplate(body));
+    }
 
     @GetMapping("/subscription-plans")
     public ApiResponse<List<PlanDto>> plans(@RequestHeader(value = HEADER, required = false) String token) {

@@ -80,6 +80,21 @@ public class OperationsController {
     private final AdminAccess access;
     private final AdminActivityRepository activity;
 
+    @GetMapping("/invoice-template")
+    public ApiResponse<JsonNode> invoiceTemplate(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(ops.get("/invoice-template"));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/invoice-template")
+    public ApiResponse<JsonNode> updateInvoiceTemplate(@AuthenticationPrincipal AdminPrincipal admin,
+                                                       @RequestBody java.util.Map<String, String> body) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.put("/invoice-template", body);
+        record(admin, "INVOICE_TEMPLATE_UPDATED", "INVOICE_TEMPLATE", "default", "fields=" + body.keySet());
+        return ApiResponse.ok(result);
+    }
+
     @GetMapping("/subscription-plans")
     public ApiResponse<JsonNode> plans(@AuthenticationPrincipal AdminPrincipal admin) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);

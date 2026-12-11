@@ -13,6 +13,7 @@ import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../booking/booking_widgets.dart';
+import '../booking/invoice_button.dart';
 import '../booking/price_negotiation_card.dart';
 import 'partner_widgets.dart';
 
@@ -263,6 +264,10 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
             BillSummary(details: b.completion!, completedAt: b.completedAt),
             const SizedBox(height: 12),
+            if (b.status == BookingStatus.completed) ...[
+              InvoiceButton(bookingId: b.id),
+              const SizedBox(height: 12),
+            ],
           ],
           if (b.status == BookingStatus.completionSubmitted) ...[
             OtpEntryCard(

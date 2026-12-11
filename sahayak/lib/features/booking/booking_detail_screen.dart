@@ -15,6 +15,7 @@ import '../../data/booking_store.dart';
 import '../../data/providers.dart';
 import '../../data/models.dart';
 import 'booking_widgets.dart';
+import 'invoice_button.dart';
 import 'price_negotiation_card.dart';
 
 /// Customer view of one booking: status, Sahayak, calling, View on Map,
@@ -422,6 +423,8 @@ class BookingDetailScreen extends ConsumerWidget {
           ],
           if (b.status == BookingStatus.completed) ...[
             const SizedBox(height: 14),
+            InvoiceButton(bookingId: b.id),
+            const SizedBox(height: 10),
             AppButton(
               label: 'Book again',
               variant: AppButtonVariant.outline,

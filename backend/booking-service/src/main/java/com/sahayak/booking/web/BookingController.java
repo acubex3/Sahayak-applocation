@@ -64,6 +64,15 @@ public class BookingController {
         return ApiResponse.ok(service.get(user, id));
     }
 
+    @GetMapping(value = "/{id}/invoice", produces = "application/pdf")
+    public org.springframework.http.ResponseEntity<byte[]> invoice(@AuthenticationPrincipal AuthUser user,
+                                                                    @PathVariable UUID id) {
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition", "inline; filename=\"SAHAYAK-invoice.pdf\"")
+                .header("Cache-Control", "private, no-store")
+                .body(service.invoice(user, id));
+    }
+
     @PostMapping("/{id}/accept")
     public ApiResponse<BookingDto> accept(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
                                           @Valid @RequestBody(required = false) AcceptBookingRequest request) {

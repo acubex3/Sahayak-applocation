@@ -19,6 +19,7 @@ import { TicketDetailPage } from '@/pages/super-admin/TicketDetailPage';
 import { PaymentsPage } from '@/pages/super-admin/PaymentsPage';
 import { RefundsPage } from '@/pages/super-admin/RefundsPage';
 import { SubscriptionsPage } from '@/pages/super-admin/SubscriptionsPage';
+import { InvoiceTemplatePage } from '@/pages/super-admin/InvoiceTemplatePage';
 import { CategoriesPage } from '@/pages/super-admin/CategoriesPage';
 import { CommissionPage } from '@/pages/super-admin/CommissionPage';
 import { NotificationsPage } from '@/pages/super-admin/NotificationsPage';
@@ -58,7 +59,7 @@ function RequireWorkspace({
     return <AccessDenied />;
   }
   const livePaths: Partial<Record<WorkspaceId, string[]>> = {
-    super_admin: ['/admin/dashboard', '/admin/sahayaks', '/admin/bookings', '/admin/bookings/:id', '/admin/tickets', '/admin/tickets/:id', '/admin/staff', '/admin/roles', '/admin/audit-logs', '/admin/notifications', '/admin/subscriptions'],
+    super_admin: ['/admin/dashboard', '/admin/sahayaks', '/admin/bookings', '/admin/bookings/:id', '/admin/tickets', '/admin/tickets/:id', '/admin/staff', '/admin/roles', '/admin/audit-logs', '/admin/notifications', '/admin/subscriptions', '/admin/invoice-template'],
     help_support: ['/support/assigned', '/support/tickets/:id'],
     booking_manager: ['/booking-mgr/overview', '/booking-mgr/list', '/booking-mgr/bookings/:id'],
     verification_exec: ['/verification/applications'],
@@ -102,6 +103,7 @@ export function AppRoutes() {
         <Route path="/admin/payments" element={<RequireWorkspace workspace="super_admin"><PaymentsPage /></RequireWorkspace>} />
         <Route path="/admin/refunds" element={<RequireWorkspace workspace="super_admin"><RefundsPage /></RequireWorkspace>} />
         <Route path="/admin/subscriptions" element={<RequireWorkspace workspace="super_admin"><SubscriptionsPage /></RequireWorkspace>} />
+        <Route path="/admin/invoice-template" element={<RequireWorkspace workspace="super_admin"><InvoiceTemplatePage /></RequireWorkspace>} />
         <Route path="/admin/categories" element={<RequireWorkspace workspace="super_admin"><CategoriesPage /></RequireWorkspace>} />
         <Route path="/admin/commission" element={<RequireWorkspace workspace="super_admin"><CommissionPage /></RequireWorkspace>} />
         <Route path="/admin/notifications" element={<RequireWorkspace workspace="super_admin"><NotificationsPage /></RequireWorkspace>} />

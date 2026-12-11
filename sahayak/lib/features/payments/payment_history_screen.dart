@@ -43,8 +43,9 @@ class PaymentHistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(paymentHistoryProvider);
     final isPartner = ref.watch(sessionProvider).role == UserRole.partner;
-    final jobs = ref
-        .watch(bookingStoreProvider)
+    final jobs = (isPartner
+            ? ref.watch(partnerBookingsProvider)
+            : ref.watch(bookingStoreProvider))
         .where((b) => b.status == BookingStatus.completed && b.completion != null)
         .toList()
       ..sort((a, b) =>

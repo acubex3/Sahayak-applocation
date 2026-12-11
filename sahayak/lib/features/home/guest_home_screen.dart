@@ -7,6 +7,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
 import 'guest_home_sections.dart';
+import 'top_rated_section.dart';
 
 class GuestHomeScreen extends StatelessWidget {
   const GuestHomeScreen({super.key});
@@ -72,6 +73,7 @@ class GuestHomeScreen extends StatelessWidget {
           onTap: (id) => context.go('/g/search/category/$id'),
         ),
         const WhyChooseSection(),
+        const TopRatedSection(),
         const BenefitsSection(),
         const BecomeSahayakSection(),
         const HomeFaqSection(),
