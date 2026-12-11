@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../network/api_client.dart';
@@ -41,7 +42,7 @@ class PushService {
       FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
       await _local.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_stat_sahayak'),
         ),
       );
       await _local
@@ -52,7 +53,9 @@ class PushService {
             const AndroidNotificationChannel(
               _channelId,
               _channelName,
-              importance: Importance.high,
+              importance: Importance.max,
+              playSound: true,
+              enableVibration: true,
             ),
           );
       await FirebaseMessaging.instance.requestPermission();
@@ -74,8 +77,11 @@ class PushService {
         android: AndroidNotificationDetails(
           _channelId,
           _channelName,
-          importance: Importance.high,
+          importance: Importance.max,
           priority: Priority.high,
+          icon: 'ic_stat_sahayak',
+          largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          color: Color(0xFF0B5D2E),
         ),
       ),
     );
@@ -83,20 +89,26 @@ class PushService {
 
   /// Registers this device's FCM token for the signed-in user. Best-effort.
   Future<void> registerDevice() async {
-    if (!_ready) return;
+    if (!_supported) return;
     try {
+      if (!_ready) await initialize();
+      if (!_ready) return;
       _refreshSub ??= FirebaseMessaging.instance.onRegistered.listen((t) {
         _token = t;
         unawaited(_saveToken(t).catchError((_) {}));
       });
-      await FirebaseMessaging.instance.register();
-      final token = _token;
-      if (token != null) await _saveToken(token);
+      // ignore: deprecated_member_use
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        _token = token;
+        await _saveToken(token);
+      } else {
+        await FirebaseMessaging.instance.register();
+      }
     } catch (e) {
       debugPrint('Push registration failed: $e');
     }
   }
-
   /// Removes this device's token so a signed-out phone stops receiving alerts. Best-effort.
   Future<void> unregisterDevice() async {
     if (!_ready) return;

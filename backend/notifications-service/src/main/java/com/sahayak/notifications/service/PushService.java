@@ -3,6 +3,8 @@ package com.sahayak.notifications.service;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.AndroidNotification;
 import com.google.firebase.messaging.BatchResponse;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
@@ -94,6 +96,17 @@ public class PushService {
         MulticastMessage message = MulticastMessage.builder()
                 .addAllTokens(batch)
                 .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+                .setAndroidConfig(AndroidConfig.builder()
+                        .setPriority(AndroidConfig.Priority.HIGH)
+                        .setTtl(24L * 60 * 60 * 1000)
+                        .setNotification(AndroidNotification.builder()
+                                .setChannelId("sahayak_updates")
+                                .setSound("default")
+                                .setIcon("ic_stat_sahayak")
+                                .setColor("#0B5D2E")
+                                .setPriority(AndroidNotification.Priority.HIGH)
+                                .build())
+                        .build())
                 .build();
         try {
             BatchResponse response = messaging.sendEachForMulticast(message);

@@ -23,7 +23,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _remember = false;
   int _role = 0; // 0 = user, 1 = Sahayak
   StreamSubscription<String>? _webGoogleSub;
   Widget? _webGoogleButton;
@@ -148,33 +147,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 12),
         Row(
           children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _remember = !_remember),
-              child: Row(
-                children: [
-                  Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: _remember ? AppColors.primary : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _remember ? AppColors.primary : AppColors.border,
-                      ),
-                    ),
-                    child: _remember
-                        ? const Icon(Icons.check, size: 11, color: Colors.white)
-                        : null,
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'Remember me',
-                    style: TextStyle(fontSize: 10.5, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
             const Spacer(),
             GestureDetector(
               onTap: () => context.push('/forgot-password'),

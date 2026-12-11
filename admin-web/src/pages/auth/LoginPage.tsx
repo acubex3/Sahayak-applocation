@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/Button';
 const loginSchema = z.object({
   email: z.string().min(3, 'Enter your authorized email or username'),
   password: z.string().min(4, 'Password must be at least 4 characters'),
-  remember: z.boolean().optional(),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -35,7 +34,6 @@ export function LoginPage() {
     defaultValues: {
       email: '',
       password: '',
-      remember: true,
     },
   });
 
@@ -141,11 +139,7 @@ export function LoginPage() {
               {errors.password && <p className="text-xs text-red-600 mt-1">{errors.password.message}</p>}
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <label className="flex items-center gap-2 text-gray-600 cursor-pointer">
-                <input type="checkbox" {...register('remember')} className="rounded border-gray-300 text-[#0B4619]" />
-                <span>Remember session</span>
-              </label>
+            <div className="flex items-center justify-end text-xs">
               <button
                 type="button"
                 onClick={() =>
