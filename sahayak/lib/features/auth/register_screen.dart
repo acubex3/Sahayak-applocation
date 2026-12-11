@@ -80,7 +80,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _submit() async {
     final valid = _formKey.currentState!.validate();
     setState(() => _termsError = !_terms);
-    if (_busy || !valid || !_terms || _dobValue == null) return;
+    if (_busy) return;
+    if (!valid || !_terms || _dobValue == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            !valid
+                ? 'Please fix the highlighted fields. Tap "Detect" to capture your location.'
+                : _dobValue == null
+                    ? 'Please select your date of birth.'
+                    : 'Please accept the Terms & Conditions.',
+          ),
+        ),
+      );
+      return;
+    }
     final repo = ref.read(authRepositoryProvider);
     final mobile = _phone.text.trim();
     setState(() => _busy = true);
