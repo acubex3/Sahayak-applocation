@@ -9,6 +9,8 @@ import '../../core/services/media_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/phone_verify_field.dart';
+import '../../data/providers.dart';
 import '../../data/signup.dart';
 import '../auth/auth_widgets.dart';
 import 'signup_widgets.dart';
@@ -29,6 +31,8 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
   DateTime? _dobValue;
   String? _photoPath;
   bool _photoError = false;
+  String? _phoneToken;
+  String? _verifiedMobile;
 
   @override
   void initState() {
@@ -42,6 +46,8 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
       text: d.dateOfBirth == null ? '' : Validators.formatDate(d.dateOfBirth!),
     );
     _photoPath = d.photoPath;
+    _phoneToken = d.phoneToken;
+    _verifiedMobile = d.verifiedMobile;
   }
 
   @override
@@ -72,6 +78,9 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
           dateOfBirth: _dobValue,
           photoPath: _photoPath,
           clearPhoto: _photoPath == null,
+          phoneToken: _phoneToken,
+          verifiedMobile: _verifiedMobile,
+          clearPhoneToken: _phoneToken == null,
         ),
       );
 
@@ -214,17 +223,20 @@ class _PersonalStepScreenState extends ConsumerState<PersonalStepScreen> {
                 validator: (v) => Validators.required(v, 'Full name'),
               ),
               const SizedBox(height: 10),
-              AppTextField(
+              PhoneVerifyField(
                 hint: 'Mobile number (e.g. 98765 43210)',
-                icon: Icons.phone_outlined,
                 controller: _mobile,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
                   LengthLimitingTextInputFormatter(16),
                 ],
-                validator: Validators.phone,
+                initialToken: ref.read(partnerSignupProvider).phoneToken,
+                initialVerifiedMobile: ref.read(partnerSignupProvider).verifiedMobile,
+                beforeSend: ref.read(authRepositoryProvider).checkMobileAvailable,
+                onChanged: (token, mobile) {
+                  _phoneToken = token;
+                  _verifiedMobile = mobile;
+                },
               ),
               const SizedBox(height: 10),
               AppTextField(

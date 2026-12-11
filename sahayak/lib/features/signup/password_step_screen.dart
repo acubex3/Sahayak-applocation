@@ -6,7 +6,6 @@ import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
-import '../../core/services/phone_verification.dart';
 import '../../data/providers.dart';
 import '../../data/signup.dart';
 import 'signup_widgets.dart';
@@ -47,10 +46,11 @@ class _PasswordStepScreenState extends ConsumerState<PasswordStepScreen> {
     try {
       await repo.checkMobileAvailable(mobile);
       if (!mounted) return;
-      final phoneToken = await PhoneVerification.verify(context, mobile);
+      final phoneToken = draft.phoneVerified ? draft.phoneToken : null;
       if (phoneToken == null) {
-        if (mounted) setState(() => _busy = false);
-        return;
+        throw const AppException(
+          'Please go back and verify your mobile number with OTP.',
+        );
       }
       if (!mounted) return;
       final result = await ref

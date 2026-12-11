@@ -27,6 +27,8 @@ class PartnerSignupDraft {
     this.idProofSize,
     this.dateOfBirth,
     this.termsAccepted = false,
+    this.phoneToken,
+    this.verifiedMobile,
   });
 
   final String fullName;
@@ -44,6 +46,13 @@ class PartnerSignupDraft {
   final int? idProofSize;
   final DateTime? dateOfBirth;
   final bool termsAccepted;
+
+  /// Firebase token proving [verifiedMobile] (10-digit) was confirmed by OTP.
+  final String? phoneToken;
+  final String? verifiedMobile;
+
+  bool get phoneVerified =>
+      phoneToken != null && verifiedMobile != null && verifiedMobile == normalizedMobile;
 
   bool get isEmpty =>
       fullName.isEmpty &&
@@ -75,7 +84,12 @@ class PartnerSignupDraft {
     bool clearIdProof = false,
     DateTime? dateOfBirth,
     bool? termsAccepted,
+    String? phoneToken,
+    String? verifiedMobile,
+    bool clearPhoneToken = false,
   }) => PartnerSignupDraft(
+    phoneToken: clearPhoneToken ? null : (phoneToken ?? this.phoneToken),
+    verifiedMobile: clearPhoneToken ? null : (verifiedMobile ?? this.verifiedMobile),
     fullName: fullName ?? this.fullName,
     mobile: mobile ?? this.mobile,
     email: email ?? this.email,

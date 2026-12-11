@@ -6,7 +6,7 @@ import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
-import '../../core/services/phone_verification.dart';
+import '../../core/widgets/phone_verify_field.dart';
 import '../../data/providers.dart';
 import 'auth_widgets.dart';
 
@@ -34,6 +34,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   double? _lng;
   bool _locating = false;
   bool _busy = false;
+  String? _phoneToken;
 
   @override
   void dispose() {
@@ -101,8 +102,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     try {
       await repo.checkMobileAvailable(mobile);
       if (!mounted) return;
-      final phoneToken = await PhoneVerification.verify(context, mobile);
-      if (phoneToken == null || !mounted) return;
+      final phoneToken = _phoneToken;
+      if (phoneToken == null) {
+        throw const AppException('Please verify your mobile number with OTP.');
+      }
       final session = await repo.registerCustomer(
         name: _name.text.trim(),
         mobile: mobile,
@@ -178,13 +181,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 validator: Validators.email,
               ),
               const SizedBox(height: 10),
-              AppTextField(
-                hint: 'Phone number',
-                icon: Icons.phone_outlined,
+              PhoneVerifyField(
                 controller: _phone,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                validator: Validators.phone,
+                beforeSend: ref.read(authRepositoryProvider).checkMobileAvailable,
+                onChanged: (token, _) => _phoneToken = token,
               ),
               const SizedBox(height: 10),
               AppTextField(

@@ -25,7 +25,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Paid subscriptions and verified free trials'), findsOneWidget);
+    expect(find.textContaining('No plans published yet'), findsOneWidget);
     expect(find.textContaining('₹199'), findsNothing);
   });
 

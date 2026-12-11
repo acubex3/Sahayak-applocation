@@ -141,3 +141,66 @@ class _State {
   int? resendToken;
   PhoneAuthCredential? instantCredential;
 }
+
+/// Inline OTP flow: [send] triggers the SMS, [confirm] exchanges the code for a Firebase ID token.
+class PhoneOtpSession {
+  PhoneOtpSession(String mobile)
+    : _phone = '+91${Validators.normalizeIndianMobile(mobile) ?? mobile.trim()}';
+
+  final String _phone;
+  final _State _state = _State();
+
+  /// Returns a token straight away when Android verified the SMS automatically, otherwise null.
+  Future<String?> send() async {
+    if (kIsWeb) {
+      throw const AppException(
+        'Mobile verification is available in the Sahayak Android app.',
+      );
+    }
+    try {
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+      final auth = FirebaseAuth.instance;
+      await PhoneVerification._send(auth, _phone, _state);
+      final instant = _state.instantCredential;
+      if (instant != null) return await PhoneVerification._idToken(auth, instant);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      throw PhoneVerification._friendly(e);
+    } on FirebaseException catch (e) {
+      throw AppException(
+        'Phone verification is not available right now (${e.code}).',
+      );
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw AppException('Phone verification failed: $e');
+    }
+  }
+
+  Future<String> confirm(String code) async {
+    final id = _state.verificationId;
+    if (id == null) {
+      throw const AppException('Please request an OTP first.');
+    }
+    try {
+      return await PhoneVerification._idToken(
+        FirebaseAuth.instance,
+        PhoneAuthProvider.credential(verificationId: id, smsCode: code),
+      );
+    } on FirebaseAuthException catch (e) {
+      throw switch (e.code) {
+        'invalid-verification-code' => const AppException(
+          'Incorrect OTP. Please try again.',
+        ),
+        'session-expired' || 'code-expired' => const AppException(
+          'This OTP has expired. Tap Resend OTP.',
+        ),
+        _ => PhoneVerification._friendly(e),
+      };
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw AppException('Phone verification failed: $e');
+    }
+  }
+}

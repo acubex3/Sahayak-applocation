@@ -38,7 +38,7 @@ public class FirebasePhoneVerifier {
     private static final URI CERTS = URI.create(
             "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com");
     private static final Duration KEY_TTL = Duration.ofHours(1);
-    private static final Duration MAX_AUTH_AGE = Duration.ofMinutes(10);
+    private static final Duration MAX_AUTH_AGE = Duration.ofMinutes(50);
 
     private final String projectId;
     private final ObjectMapper objectMapper;
