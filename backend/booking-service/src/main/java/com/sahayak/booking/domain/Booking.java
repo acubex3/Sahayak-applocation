@@ -19,6 +19,8 @@ import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -161,6 +163,7 @@ public class Booking {
     @Column(name = "sahayak_phone", length = 15)
     private String sahayakPhone;
 
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(name = "rating")
     private Integer rating;
 
