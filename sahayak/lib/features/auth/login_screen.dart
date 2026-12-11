@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +10,7 @@ import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/language_picker.dart';
 import '../../data/providers.dart';
 import 'auth_widgets.dart';
 
@@ -107,6 +109,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthScaffold(
       children: [
         const SizedBox(height: 44),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Consumer(
+            builder: (context, ref, _) => TextButton.icon(
+              onPressed: () => showLanguageSheet(context, ref),
+              icon: const Icon(Icons.translate, size: 16),
+              label: const Text('Language'),
+            ),
+          ),
+        ),
         const AuthTitle(
           'Log In',
           'Enter your email and password to securely access your account and manage your services.',

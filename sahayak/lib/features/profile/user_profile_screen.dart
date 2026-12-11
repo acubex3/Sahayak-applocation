@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +10,7 @@ import '../../core/services/app_prefs.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
@@ -102,6 +104,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         const SectionHeader('Support & Legal'),
         MenuCard(
           children: [
+            const LanguageMenuRow(),
             MenuRow(
               icon: Icons.support_agent_outlined,
               title: 'Help & Support',

@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -618,11 +619,18 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    L10nHost.watch(context);
+    final v = validator;
     return TextFormField(
       controller: controller,
       obscureText: obscure,
       keyboardType: keyboardType,
-      validator: validator,
+      validator: v == null
+          ? null
+          : (s) {
+              final e = v(s);
+              return e == null ? null : L10n.tr(e);
+            },
       maxLines: maxLines,
       readOnly: readOnly,
       onTap: onTap,
@@ -635,7 +643,7 @@ class AppTextField extends StatelessWidget {
       style: const TextStyle(fontSize: 13, color: AppColors.text),
       decoration: InputDecoration(
         counterText: '',
-        hintText: hint,
+        hintText: L10n.tr(hint),
         hintStyle: const TextStyle(fontSize: 12.5, color: AppColors.muted),
         prefixIcon: icon == null
             ? null

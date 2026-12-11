@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/faq_content.dart';
 
@@ -15,6 +17,8 @@ class GuestProfileScreen extends StatelessWidget {
     return ScrollPage(
       children: [
         const HomeTopBar(),
+        const SizedBox(height: 14),
+        const MenuCard(children: [LanguageMenuRow(showDivider: false)]),
         const SizedBox(height: 14),
         SoftCard(
           color: AppColors.panel,
