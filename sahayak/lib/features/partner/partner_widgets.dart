@@ -134,8 +134,8 @@ class RequestCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: AppButton(
-                  label: b.priceAgreementEnabled ? 'Review price' : 'Accept',
-                  onPressed: b.priceAgreementEnabled ? onOpen : onAccept,
+                  label: 'Accept',
+                  onPressed: onAccept,
                 ),
               ),
             ],

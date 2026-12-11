@@ -181,11 +181,7 @@ extension BookingStatusX on BookingStatus {
       this == BookingStatus.declined ||
       this == BookingStatus.cancelled;
 
-  bool get customerCanCancel =>
-      this == BookingStatus.pending ||
-      this == BookingStatus.accepted ||
-      this == BookingStatus.onTheWay ||
-      this == BookingStatus.arrived;
+  bool get customerCanCancel => this == BookingStatus.pending;
 
   bool get canReschedule =>
       this == BookingStatus.pending || this == BookingStatus.accepted;

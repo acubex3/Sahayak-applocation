@@ -257,7 +257,6 @@ class _Body extends StatelessWidget {
               ),
               Row(
                 children: [
-                  _stat('${s.etaMinutes} mins', 'Arrival'),
                   _stat('${s.jobsDone}', 'Jobs done'),
                   _stat('Verified', 'ID checked', color: AppColors.success),
                 ],

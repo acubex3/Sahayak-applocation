@@ -160,12 +160,6 @@ class TrackSahayakMapScreen extends ConsumerWidget {
                                         style: AppText.title,
                                       ),
                                     ),
-                                    if (snapshot.etaMinutes != null)
-                                      Tag(
-                                        '~${snapshot.etaMinutes} min',
-                                        bg: AppColors.successBg,
-                                        fg: AppColors.success,
-                                      ),
                                   ],
                                 ),
                                 const SizedBox(height: 6),

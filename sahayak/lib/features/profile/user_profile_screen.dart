@@ -14,7 +14,6 @@ import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
-import '../../data/providers.dart';
 import 'profile_header_card.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
@@ -157,13 +156,6 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           ),
         ],
         const SizedBox(height: 14),
-        LogoutButton(
-          onPressed: () {
-            unawaited(ref.read(sessionProvider.notifier).signOut());
-            context.go('/g/home');
-          },
-        ),
-        const SizedBox(height: 12),
         Center(
           child: Text(
             versionAsync.valueOrNull?.formatted ?? 'Version 1.0.0 (Build 1)',

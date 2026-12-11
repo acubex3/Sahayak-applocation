@@ -20,33 +20,6 @@ import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
 import 'partner_widgets.dart';
 
-/// Going offline is always allowed. Going online re-checks admin approval on
-/// the server first, so a Sahayak whose verification is still pending stays offline.
-Future<void> _toggleOnline(
-  BuildContext context,
-  WidgetRef ref,
-  bool online,
-) async {
-  if (online) {
-    ref.read(partnerOnlineProvider.notifier).toggle();
-    return;
-  }
-  try {
-    final session = await ref.read(sessionProvider.notifier).refreshAccount();
-    if (!context.mounted) return;
-    if (!session.approved) {
-      showToast(
-        context,
-        'Complete verification to go online. Admin approval is pending.',
-      );
-      return;
-    }
-    ref.read(partnerOnlineProvider.notifier).toggle();
-  } on AppException catch (e) {
-    if (context.mounted) showToast(context, e.message);
-  }
-}
-
 class PartnerListingBanner extends ConsumerWidget {
   const PartnerListingBanner({super.key});
 
@@ -116,7 +89,6 @@ class PartnerHomeScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final all = ref.watch(partnerBookingsProvider);
     final loadState = ref.watch(bookingLoadStateProvider);
-    final online = ref.watch(partnerOnlineProvider);
     final store = ref.read(bookingStoreProvider.notifier);
     final bookingsUnavailable = loadState.hasError || loadState.isLoading;
     final now = DateTime.now();
@@ -204,34 +176,7 @@ class PartnerHomeScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Semantics(
-                    button: true,
-                    toggled: online,
-                    label: online ? 'Online' : 'Offline',
-                    child: GestureDetector(
-                      onTap: () => _toggleOnline(context, ref, online),
-                      child: Tag(
-                        online ? 'Online' : 'Offline',
-                        dot: true,
-                        bg: online ? AppColors.accent : AppColors.chip,
-                        fg: online ? AppColors.primaryDark : AppColors.muted,
-                      ),
-                    ),
-                  ),
                 ],
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  online
-                      ? 'Receiving live job requests'
-                      : 'You are offline. Go online to receive requests.',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: Color(0xFFDDEFD8),
-                  ),
-                ),
               ),
               const SizedBox(height: 12),
               Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),

@@ -217,12 +217,18 @@ public class Booking {
         }
     }
 
-    /** Phone numbers are only shared while the job is accepted and under way. */
+    /** Phone numbers are shared while the job is under way; far-ahead bookings reveal them 2 hours before the slot. */
     public boolean contactVisible() {
-        return switch (status) {
+        boolean live = switch (status) {
             case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS, COMPLETION_SUBMITTED -> true;
             default -> false;
         };
+        if (!live) return false;
+        if (status == BookingStatus.ACCEPTED && acceptedAt != null
+                && !scheduledAt.isBefore(acceptedAt.plus(java.time.Duration.ofDays(2)))) {
+            return !Instant.now().isBefore(scheduledAt.minus(java.time.Duration.ofHours(2)));
+        }
+        return true;
     }
 
     public boolean isRated() {

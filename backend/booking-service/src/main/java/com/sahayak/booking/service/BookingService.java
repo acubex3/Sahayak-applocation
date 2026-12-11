@@ -233,6 +233,9 @@ public class BookingService {
 
     public BookingDto cancel(AuthUser user, UUID id) {
         Booking booking = customerBooking(user, id);
+        if (booking.getStatus() != PENDING) {
+            throw ApiException.conflict("This booking has been accepted and can no longer be cancelled");
+        }
         booking.moveTo(CANCELLED, "Cancelled by customer", clock.instant());
         notifyPartner(booking, JOB_ALERT, "Booking cancelled",
                 booking.getReference() + " was cancelled by the customer");

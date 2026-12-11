@@ -133,9 +133,7 @@ class _ActiveCard extends ConsumerWidget {
         ? ref.read(bookingStoreProvider.notifier).otpFor(b.id, OtpKind.start)
         : null;
     final line = switch (b.status) {
-      BookingStatus.onTheWay => b.etaMinutes == null
-          ? 'On the way'
-          : 'On the way · about ${b.etaMinutes} min',
+      BookingStatus.onTheWay => 'On the way',
       BookingStatus.arrived => 'Arrived · share your Start OTP',
       BookingStatus.inProgress => 'Service in progress',
       BookingStatus.completionSubmitted => 'Review bill & share completion OTP',

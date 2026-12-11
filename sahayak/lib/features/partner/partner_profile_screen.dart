@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -156,13 +154,6 @@ class PartnerProfileScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 14),
-        LogoutButton(
-          onPressed: () {
-            unawaited(ref.read(sessionProvider.notifier).signOut());
-            context.go('/g/home');
-          },
-        ),
-        const SizedBox(height: 10),
         AppButton(
           label: 'Switch to Customer Mode',
           icon: Icons.swap_horiz,

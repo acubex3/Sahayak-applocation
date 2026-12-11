@@ -213,6 +213,11 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     }
   }
 
+  Future<void> _logout() async {
+    await ref.read(sessionProvider.notifier).signOut();
+    if (mounted) context.go('/g/home');
+  }
+
   Future<void> _deleteAccount() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -319,6 +324,12 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
           const SectionHeader('Account Settings'),
           MenuCard(
             children: [
+              MenuRow(
+                icon: Icons.logout,
+                title: 'Log Out',
+                subtitle: 'Sign out of this device',
+                onTap: _logout,
+              ),
               MenuRow(
                 icon: Icons.person_remove_outlined,
                 title: 'Delete Account',
@@ -558,7 +569,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     super.dispose();
   }
 
-  bool get _ready => _understood && _controller.text.trim() == 'DELETE';
+  bool get _ready => _understood && _controller.text == 'DELETE';
 
   @override
   Widget build(BuildContext context) {

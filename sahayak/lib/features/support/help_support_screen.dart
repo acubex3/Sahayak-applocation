@@ -41,6 +41,12 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => ref.read(supportTicketsProvider.notifier).refresh());
+  }
+
+  @override
   void dispose() {
     _subject.dispose();
     _description.dispose();
@@ -183,7 +189,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
             ),
           ),
           const SectionHeader('Your Support Requests'),
-          for (final t in tickets)
+          for (final t in tickets.where((t) => t.status != SupportTicketStatus.resolved))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: SoftCard(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/calling_service.dart';
 import '../../core/theme/app_colors.dart';
@@ -15,7 +16,6 @@ import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../booking/booking_widgets.dart';
 import '../booking/invoice_button.dart';
-import '../booking/price_negotiation_card.dart';
 import 'partner_widgets.dart';
 
 /// Sahayak view of one booking, with calling and live location sharing during travel.
@@ -23,63 +23,37 @@ class PartnerBookingScreen extends ConsumerWidget {
   const PartnerBookingScreen({super.key, required this.bookingId});
   final String bookingId;
 
-  Future<void> _pickEta(
+  Future<void> _startTravel(
     BuildContext context,
     WidgetRef ref,
     BookingStore store,
     Booking b,
   ) async {
-    final eta = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Estimated arrival time', style: AppText.h2),
-              const SizedBox(height: 4),
-              const Text(
-                'Your live travel status will be shared until you arrive.',
-                style: AppText.caption,
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final m in const [5, 10, 15, 20, 30, 45])
-                    FilterChipPill(
-                      label: '$m min',
-                      selected: false,
-                      onTap: () => Navigator.pop(ctx, m),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    final (lat, lng) = defaultBengaluruCoords(b.id);
+    ref.read(liveLocationProvider.notifier).updateLocation(
+      b.id,
+      lat: lat,
+      lng: lng,
+      etaMinutes: 15,
     );
-    if (eta != null && context.mounted) {
-      final (lat, lng) = defaultBengaluruCoords(b.id);
-      ref.read(liveLocationProvider.notifier).updateLocation(
-        b.id,
-        lat: lat,
-        lng: lng,
-        etaMinutes: eta,
-      );
-      runBookingAction(
-        context,
-        () => store.startTravel(b.id, eta),
-        success: 'Customer notified. Live travel status active.',
-      );
-    }
+    runBookingAction(
+      context,
+      () => store.startTravel(b.id, 15),
+      success: 'Customer notified. Live travel status active.',
+    );
+  }
+
+  Future<void> _openMaps(BuildContext context, String address) async {
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': address,
+      'travelmode': 'driving',
+    });
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok && context.mounted) showToast(context, 'Could not open Google Maps.');
   }
 
   @override
@@ -143,11 +117,6 @@ class PartnerBookingScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
 
-          if (b.status == BookingStatus.pending && b.priceAgreementEnabled) ...[
-            PriceNegotiationCard(booking: b, isPartner: true),
-            const SizedBox(height: 12),
-          ],
-
           if (b.status == BookingStatus.pending) ...[
             Row(
               children: [
@@ -173,9 +142,7 @@ class PartnerBookingScreen extends ConsumerWidget {
                   child: AppButton(
                     label: 'Accept Booking',
                     height: 46,
-                    onPressed: b.priceAgreementEnabled && b.offerId != null
-                        ? null
-                        : () => runBookingAction(
+                    onPressed: () => runBookingAction(
                       context,
                       () => store.accept(b.id),
                       success: 'Booking accepted.',
@@ -191,16 +158,14 @@ class PartnerBookingScreen extends ConsumerWidget {
               label: 'Start travel',
               icon: Icons.directions_walk,
               height: 46,
-              onPressed: () => _pickEta(context, ref, store, b),
+              onPressed: () => _startTravel(context, ref, store, b),
             ),
             const SizedBox(height: 12),
           ],
           if (b.status == BookingStatus.onTheWay) ...[
-            SoftCard(
+            const SoftCard(
               child: Text(
-                b.etaMinutes == null
-                    ? 'You are on the way. Location sharing is active.'
-                    : 'Estimated arrival in about ${b.etaMinutes} min. Location sharing stops when you arrive.',
+                'You are on the way. Location sharing stops when you arrive.',
                 style: AppText.body,
               ),
             ),
@@ -309,11 +274,11 @@ class PartnerBookingScreen extends ConsumerWidget {
                         b.customerName,
                         style: AppText.title.copyWith(fontSize: 14),
                       ),
-                      if (b.status.canCall)
-                        Text(
-                          b.customerPhone.isEmpty
-                              ? 'Number not shared'
-                              : '+91 ${b.customerPhone}',
+                      if (b.status.canCall && b.customerPhone.isNotEmpty)
+                        Text('+91 ${b.customerPhone}', style: AppText.caption)
+                      else if (b.status.canCall)
+                        const Text(
+                          'Number will be shared 2 hours before the booking time',
                           style: AppText.caption,
                         )
                       else
@@ -324,7 +289,7 @@ class PartnerBookingScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (b.status.canCall)
+                if (b.status.canCall && b.customerPhone.isNotEmpty)
                   CircleIconButton(
                     icon: Icons.phone_outlined,
                     size: 42,
@@ -357,6 +322,17 @@ class PartnerBookingScreen extends ConsumerWidget {
                   'Service location',
                   b.address,
                 ),
+                if (b.status.canCall)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 4),
+                    child: AppButton(
+                      label: 'Location',
+                      icon: Icons.navigation_outlined,
+                      variant: AppButtonVariant.outline,
+                      height: 42,
+                      onPressed: () => _openMaps(context, b.address),
+                    ),
+                  ),
                 InfoRow(Icons.schedule, 'When', formatWhen(b.scheduledAt)),
                 InfoRow(
                   Icons.payments_outlined,

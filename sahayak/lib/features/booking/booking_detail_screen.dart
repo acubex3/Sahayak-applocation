@@ -17,7 +17,6 @@ import '../../data/providers.dart';
 import '../../data/models.dart';
 import 'booking_widgets.dart';
 import 'invoice_button.dart';
-import 'price_negotiation_card.dart';
 
 /// Customer view of one booking: status, Sahayak, calling, View on Map,
 /// reschedule, direct-payment info, rating, OTPs, timer, bill.
@@ -30,10 +29,7 @@ class BookingDetailScreen extends ConsumerWidget {
       'Waiting for ${b.sahayakName} to accept your request.',
     BookingStatus.accepted =>
       '${b.sahayakName} accepted. They will start travelling closer to your time slot.',
-    BookingStatus.onTheWay =>
-      b.etaMinutes == null
-          ? '${b.sahayakName} is on the way.'
-          : '${b.sahayakName} is on the way. Estimated arrival in about ${b.etaMinutes} min.',
+    BookingStatus.onTheWay => '${b.sahayakName} is on the way.',
     BookingStatus.arrived =>
       '${b.sahayakName} has arrived. Share your Start OTP to begin.',
     BookingStatus.startOtpVerified ||
@@ -185,11 +181,6 @@ class BookingDetailScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-
-          if (b.status == BookingStatus.pending && b.priceAgreementEnabled) ...[
-            PriceNegotiationCard(booking: b, isPartner: false),
-            const SizedBox(height: 12),
-          ],
 
           if (startOtp != null || b.status == BookingStatus.arrived) ...[
             OtpDisplayCard(
