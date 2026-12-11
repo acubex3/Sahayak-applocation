@@ -64,6 +64,10 @@ class PhoneVerification {
       throw AppException(
         'Phone verification is not available right now (${e.code}).',
       );
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw AppException('Phone verification failed: $e');
     }
   }
 
@@ -91,7 +95,12 @@ class PhoneVerification {
       },
       codeAutoRetrievalTimeout: (id) => state.verificationId ??= id,
     );
-    await done.future;
+    await done.future.timeout(
+      const Duration(seconds: 90),
+      onTimeout: () => throw const AppException(
+        'We could not send the OTP. Check your internet connection and try again.',
+      ),
+    );
   }
 
   static Future<String> _idToken(

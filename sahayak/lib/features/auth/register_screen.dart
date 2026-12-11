@@ -33,6 +33,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   double? _lat;
   double? _lng;
   bool _locating = false;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -79,9 +80,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _submit() async {
     final valid = _formKey.currentState!.validate();
     setState(() => _termsError = !_terms);
-    if (!valid || !_terms || _dobValue == null) return;
+    if (_busy || !valid || !_terms || _dobValue == null) return;
     final repo = ref.read(authRepositoryProvider);
     final mobile = _phone.text.trim();
+    setState(() => _busy = true);
     try {
       await repo.checkMobileAvailable(mobile);
       if (!mounted) return;
@@ -102,11 +104,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (!mounted) return;
       ref.read(sessionProvider.notifier).setSession(session);
       context.go('/home');
-    } on AppException catch (e) {
+    } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is AppException
+                ? e.message
+                : 'We could not complete your registration. Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -216,7 +226,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        AppButton(label: 'Create Account', onPressed: _submit, height: 46),
+        AppButton(
+          label: _busy ? 'Please wait...' : 'Create Account',
+          onPressed: _busy ? null : _submit,
+          height: 46,
+        ),
         const SizedBox(height: 14),
         SwitchAuthLine(
           prompt: 'Already have an account?',
