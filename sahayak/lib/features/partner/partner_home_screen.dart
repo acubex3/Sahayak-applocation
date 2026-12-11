@@ -173,6 +173,8 @@ class PartnerHomeScreen extends ConsumerWidget {
                     size: 46,
                     ring: true,
                     bg: Colors.white,
+                    photoPath:
+                        ref.watch(sahayakProfileProvider).valueOrNull?.photoPath,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

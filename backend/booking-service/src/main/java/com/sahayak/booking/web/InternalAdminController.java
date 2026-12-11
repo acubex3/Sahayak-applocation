@@ -89,6 +89,13 @@ public class InternalAdminController {
         return ApiResponse.ok(plans.list());
     }
 
+    @PostMapping("/subscription-plans/publish")
+    public ApiResponse<List<SubscriptionPlanService.PublishedPlanDto>> publishPlans(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(plans.publish());
+    }
+
     @PostMapping("/subscription-plans/{type}")
     public ApiResponse<PlanDto> configurePlan(@RequestHeader(value = HEADER, required = false) String token,
                                                @PathVariable String type, @Valid @RequestBody PlanRequest body) {

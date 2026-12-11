@@ -101,6 +101,14 @@ public class OperationsController {
         return ApiResponse.ok(ops.get("/subscription-plans"));
     }
 
+    @PostMapping("/subscription-plans/publish")
+    public ApiResponse<JsonNode> publishPlans(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/subscription-plans/publish", Map.of());
+        record(admin, "SUBSCRIPTION_PLANS_PUBLISHED", "SUBSCRIPTION_PLAN", "paid", "Prices published");
+        return ApiResponse.ok(result);
+    }
+
     @PostMapping("/subscription-plans/{type}")
     public ApiResponse<JsonNode> configurePlan(@AuthenticationPrincipal AdminPrincipal admin,
                                                @PathVariable String type, @Valid @RequestBody PlanBody body) {

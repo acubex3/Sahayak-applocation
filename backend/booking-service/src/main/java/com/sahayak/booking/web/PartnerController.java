@@ -4,6 +4,7 @@ import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.service.AvailabilityService;
 import com.sahayak.booking.service.BookingService;
 import com.sahayak.booking.service.PartnerAccessService;
+import com.sahayak.booking.service.SubscriptionPlanService;
 import com.sahayak.booking.service.PartnerAccessService.GrantDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.AvailabilityDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.BlockDto;
@@ -35,11 +36,19 @@ public class PartnerController {
     private final BookingService service;
     private final AvailabilityService availability;
     private final PartnerAccessService access;
+    private final SubscriptionPlanService plans;
 
-    public PartnerController(BookingService service, AvailabilityService availability, PartnerAccessService access) {
+    public PartnerController(BookingService service, AvailabilityService availability, PartnerAccessService access,
+                             SubscriptionPlanService plans) {
         this.service = service;
         this.availability = availability;
         this.access = access;
+        this.plans = plans;
+    }
+
+    @GetMapping("/subscription-plans")
+    public ApiResponse<List<SubscriptionPlanService.PublishedPlanDto>> plans() {
+        return ApiResponse.ok(plans.published());
     }
 
     @GetMapping("/access")

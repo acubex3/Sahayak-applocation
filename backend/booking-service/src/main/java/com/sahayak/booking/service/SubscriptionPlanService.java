@@ -42,4 +42,27 @@ public class SubscriptionPlanService {
         plan.configure(price, enabled, clock.instant());
         return PlanDto.from(plan);
     }
+
+    public record PublishedPlanDto(String type, int price) {}
+
+    @Transactional(readOnly = true)
+    public List<PublishedPlanDto> published() {
+        return plans.findAll().stream()
+                .filter(p -> p.getPublishedPrice() != null)
+                .map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice()))
+                .toList();
+    }
+
+    @Transactional
+    public List<PublishedPlanDto> publish() {
+        List<SubscriptionPlanPrice> all = plans.findAll();
+        if (all.size() != TYPES.size()
+                || !all.stream().map(SubscriptionPlanPrice::getPlanType).collect(java.util.stream.Collectors.toSet()).equals(TYPES)
+                || all.stream().anyMatch(p -> p.getPrice() == null)) {
+            throw ApiException.badRequest("Save prices for all three plans before publishing");
+        }
+        Instant now = clock.instant();
+        all.forEach(p -> p.publish(now));
+        return all.stream().map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice())).toList();
+    }
 }

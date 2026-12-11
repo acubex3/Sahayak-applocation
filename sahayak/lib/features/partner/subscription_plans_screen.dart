@@ -27,6 +27,30 @@ final _accessProvider = FutureProvider.autoDispose<List<_AccessGrant>>((ref) asy
   ];
 });
 
+class _PublishedPlan {
+  const _PublishedPlan(this.type, this.price);
+  factory _PublishedPlan.fromJson(Map<String, dynamic> json) =>
+      _PublishedPlan(json['type'] as String, json['price'] as int);
+  final String type;
+  final int price;
+
+  String get label => switch (type) {
+        'WEEKLY' => 'Weekly',
+        'MONTHLY' => 'Monthly',
+        'SINGLE' => 'Single booking',
+        _ => type,
+      };
+}
+
+final _plansProvider = FutureProvider.autoDispose<List<_PublishedPlan>>((ref) async {
+  ref.watch(sessionProvider.select((session) => session.id));
+  final response = await ref.read(apiClientProvider).get('/partner/subscription-plans');
+  return [
+    for (final item in response['data'] as List)
+      _PublishedPlan.fromJson(item as Map<String, dynamic>),
+  ];
+});
+
 class SubscriptionPlansScreen extends ConsumerWidget {
   const SubscriptionPlansScreen({super.key});
 
@@ -36,8 +60,25 @@ class SubscriptionPlansScreen extends ConsumerWidget {
       children: [
         const PageHeader(title: 'Subscription Plans'),
         const SizedBox(height: 12),
-        const Text('Paid subscriptions and verified free trials are not available yet.',
+        const Text('Purchases are not available yet.',
             style: AppText.body),
+        const SectionHeader('Available plans'),
+        AsyncBody<List<_PublishedPlan>>(
+          value: ref.watch(_plansProvider),
+          onRetry: () => ref.invalidate(_plansProvider),
+          builder: (plans) => plans.isEmpty
+              ? const Text('No plans published yet.', style: AppText.caption)
+              : Column(
+                  children: [
+                    for (final plan in plans)
+                      SoftCard(child: ListTile(
+                        title: Text(plan.label),
+                        trailing: Text('₹${plan.price}'),
+                        subtitle: const Text('Purchases coming soon'),
+                      )),
+                  ],
+                ),
+        ),
         const SectionHeader('Complimentary access'),
         AsyncBody<List<_AccessGrant>>(
           value: ref.watch(_accessProvider),

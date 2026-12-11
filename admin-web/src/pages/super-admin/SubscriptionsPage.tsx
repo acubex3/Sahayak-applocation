@@ -12,7 +12,6 @@ const labels: Record<PlanType, string> = {
 
 function PlanEditor({ plan, onSaved }: { plan: Plan; onSaved: () => Promise<void> }) {
   const [price, setPrice] = useState(plan.price?.toString() ?? '');
-  const [enabled, setEnabled] = useState(plan.enabled);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const save = async () => {
@@ -23,7 +22,7 @@ function PlanEditor({ plan, onSaved }: { plan: Plan; onSaved: () => Promise<void
     setSaving(true);
     setError('');
     try {
-      await httpClient.post(`/subscription-plans/${plan.type}`, { price: Number(price), enabled });
+      await httpClient.post(`/subscription-plans/${plan.type}`, { price: Number(price), enabled: plan.enabled });
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save plan');
@@ -34,10 +33,6 @@ function PlanEditor({ plan, onSaved }: { plan: Plan; onSaved: () => Promise<void
   return <Card className="p-4 space-y-3">
     <h2 className="font-semibold">{labels[plan.type]}</h2>
     <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" placeholder="Price (₹)" />
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-      Enable when payments are available
-    </label>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <Button disabled={saving} onClick={() => void save()}>Save price</Button>
   </Card>;
@@ -47,6 +42,8 @@ export function SubscriptionsPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [message, setMessage] = useState('');
   const load = async () => {
     setLoading(true);
     setError('');
@@ -59,13 +56,29 @@ export function SubscriptionsPage() {
     }
   };
   useEffect(() => { void load(); }, []);
+  const publish = async () => {
+    setPublishing(true);
+    setError('');
+    setMessage('');
+    try {
+      await httpClient.post('/subscription-plans/publish');
+      setMessage('Saved prices are now visible to Sahayaks. Purchases remain unavailable.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to publish plans');
+    } finally {
+      setPublishing(false);
+    }
+  };
   return <div className="space-y-4">
     <h1 className="text-xl font-bold">Subscription prices</h1>
-    <p className="text-sm">Prices can be configured now. Purchases remain unavailable until secure payment verification is integrated.</p>
+    <p className="text-sm">Save all three prices, then publish them. Purchases remain unavailable until secure payment verification is integrated.</p>
     {loading && <p>Loading plans...</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
+    {message && <p role="status" className="text-green-700">{message}</p>}
     <div className="grid gap-4 md:grid-cols-3">
       {plans.map((plan) => <PlanEditor key={plan.type} plan={plan} onSaved={load} />)}
     </div>
+    <Button disabled={loading || publishing || plans.length !== 3 || plans.some((plan) => plan.price === null)}
+      onClick={() => void publish()}>{publishing ? 'Publishing...' : 'Publish paid plans'}</Button>
   </div>;
 }
