@@ -10,6 +10,7 @@ import '../../core/widgets/common.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
+import 'work_gallery.dart';
 
 class SahayakDetailsScreen extends ConsumerStatefulWidget {
   const SahayakDetailsScreen({super.key, required this.sahayakId});
@@ -269,18 +270,29 @@ class _Body extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                s.about,
+                s.about.isEmpty
+                    ? '${s.name} offers ${s.title.toLowerCase()} services.'
+                    : s.about,
                 style: AppText.body.copyWith(color: AppColors.text),
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [for (final k in s.skills) Tag(k)],
-              ),
+              if (s.skills.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [for (final k in s.skills) Tag(k)],
+                ),
+              ],
             ],
           ),
         ),
+        if (s.media.isNotEmpty) ...[
+          SectionHeader(
+            'Previous Work',
+            trailing: Text('${s.media.length} items', style: AppText.caption),
+          ),
+          WorkGallery(media: s.media),
+        ],
         const SectionHeader('Transparent Rates'),
         if (s.rates.isEmpty)
           const Text(

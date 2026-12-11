@@ -35,6 +35,8 @@ public class SecurityConfig {
                                 "/api/v1/categories",
                                 "/api/v1/sahayaks",
                                 "/api/v1/sahayaks/*",
+                                "/api/v1/sahayaks/*/media",
+                                "/api/v1/sahayaks/*/media/*",
                                 "/api/v1/search/suggestions").permitAll()
                         .requestMatchers("/actuator/health", "/internal/**").permitAll()
                         .anyRequest().authenticated())

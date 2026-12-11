@@ -102,6 +102,12 @@ class PartnerProfileScreen extends ConsumerWidget {
               onTap: () => context.push('/p/edit-profile'),
             ),
             MenuRow(
+              icon: Icons.photo_library_outlined,
+              title: 'About, Skills & Previous Work',
+              subtitle: 'Describe your work and add up to 10 photos & videos',
+              onTap: () => context.push('/p/work-profile'),
+            ),
+            MenuRow(
               icon: Icons.schedule_outlined,
               title: 'Working Hours & Availability',
               subtitle: 'Weekly hours, breaks, holidays & blocked slots',

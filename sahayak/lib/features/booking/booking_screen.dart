@@ -9,12 +9,14 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/async_states.dart';
+import '../../core/widgets/brand_loader.dart';
 import '../../core/widgets/common.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'booking_widgets.dart';
+import '../sahayak/work_gallery.dart';
 import 'common_problems.dart';
 
 /// Stage 1: customer books a Sahayak with Calendar date selection, dynamic IST
@@ -286,7 +288,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   Widget build(BuildContext context) {
     final value = ref.watch(sahayakProvider(widget.sahayakId));
     return Scaffold(
-      body: SafeArea(
+      body: LoadingOverlay(
+        visible: _submitting,
+        message: 'Booking your Sahayak...\nThis takes a few seconds',
+        child: SafeArea(
         child: Column(
           children: [
             const Padding(
@@ -309,6 +314,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -330,7 +336,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       );
     }
     if (!availabilityState.hasValue) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 80),
+        child: Center(child: BrandLoader(message: 'Loading availability...')),
+      );
     }
     final availability = availabilityState.requireValue;
     final weekly = availability.weeklyHours;
@@ -371,6 +380,32 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               ],
             ),
           ),
+          const SectionHeader('About & Skills'),
+          SoftCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.about.isEmpty
+                      ? '${s.name} offers ${s.title.toLowerCase()} services.'
+                      : s.about,
+                  style: AppText.body.copyWith(color: AppColors.text),
+                ),
+                if (s.skills.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [for (final k in s.skills) Tag(k)],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (s.media.isNotEmpty) ...[
+            const SectionHeader('Previous Work'),
+            WorkGallery(media: s.media),
+          ],
           const SectionHeader('Service'),
           for (var i = 0; i < s.rates.length; i++)
             Padding(

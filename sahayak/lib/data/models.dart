@@ -39,6 +39,13 @@ class Review {
   final String text;
 }
 
+class WorkMedia {
+  const WorkMedia({required this.id, required this.isVideo, required this.url});
+  final String id;
+  final bool isVideo;
+  final String url;
+}
+
 class Sahayak {
   const Sahayak({
     required this.id,
@@ -63,6 +70,7 @@ class Sahayak {
     this.photoPath,
     this.lat,
     this.lng,
+    this.media = const [],
   });
 
   final String id;
@@ -87,8 +95,35 @@ class Sahayak {
   final String? photoPath;
   final double? lat;
   final double? lng;
+  final List<WorkMedia> media;
 
   bool get isAvailable => availability == Availability.available;
+
+  Sahayak withMedia(List<WorkMedia> items) => Sahayak(
+        id: id,
+        name: name,
+        title: title,
+        shortTitle: shortTitle,
+        categoryId: categoryId,
+        experienceYears: experienceYears,
+        rating: rating,
+        reviewCount: reviewCount,
+        distanceKm: distanceKm,
+        visitFee: visitFee,
+        availability: availability,
+        busyUntil: busyUntil,
+        verified: verified,
+        jobsDone: jobsDone,
+        etaMinutes: etaMinutes,
+        about: about,
+        skills: skills,
+        rates: rates,
+        reviews: reviews,
+        photoPath: photoPath,
+        lat: lat,
+        lng: lng,
+        media: items,
+      );
 
   bool get hasDistance => distanceKm > 0;
 

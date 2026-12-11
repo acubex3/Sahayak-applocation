@@ -117,6 +117,12 @@ public class Sahayak {
         this.lng = lng;
     }
 
+    public void updateProfile(String about, List<String> skills) {
+        this.about = about;
+        this.skills.clear();
+        this.skills.addAll(skills);
+    }
+
     public void applyRating(BigDecimal average, int count) {
         this.rating = average;
         this.reviewCount = count;

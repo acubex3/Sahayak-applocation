@@ -135,7 +135,7 @@ class ApiClient {
           'Authorization': 'Bearer ${tokenManager.accessToken}',
       }).timeout(AppConfig.receiveTimeout);
       if (res.statusCode != 200) {
-        throw const ServerException('Invoice is not available yet.');
+        throw const ServerException('This file is not available right now.');
       }
       return res.bodyBytes;
     } on http.ClientException {
@@ -163,6 +163,10 @@ class ApiClient {
       'png' => MediaType('image', 'png'),
       'webp' => MediaType('image', 'webp'),
       'pdf' => MediaType('application', 'pdf'),
+      'mp4' => MediaType('video', 'mp4'),
+      'mov' => MediaType('video', 'quicktime'),
+      '3gp' => MediaType('video', '3gpp'),
+      'webm' => MediaType('video', 'webm'),
       _ => throw const ValidationException('Unsupported file type.'),
     };
     try {

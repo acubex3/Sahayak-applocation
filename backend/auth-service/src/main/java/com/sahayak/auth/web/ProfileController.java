@@ -14,6 +14,10 @@ import com.sahayak.common.api.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -48,6 +52,15 @@ public class ProfileController {
     public ApiResponse<PhotoResponse> uploadPhoto(Authentication authentication,
                                                   @RequestParam("file") MultipartFile file) {
         return ApiResponse.ok(profileService.uploadPhoto(SecurityUtils.currentUserId(authentication), file));
+    }
+
+    @GetMapping("/photo")
+    public ResponseEntity<Resource> ownPhoto(Authentication authentication) {
+        Resource photo = profileService.adminPartnerPhoto(SecurityUtils.currentUserId(authentication));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaTypeFactory.getMediaType(photo).orElseThrow())
+                .body(photo);
     }
 
     @DeleteMapping("/photo")

@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/network/api_client.dart';
 import '../core/network/api_endpoints.dart';
 import '../core/services/app_prefs.dart';
 import '../core/services/media_service.dart';
@@ -334,16 +336,34 @@ Map<String, dynamic> _profileUpdateBody({
       'longitude': longitude,
     };
 
+/// Customer photos are private, so they are downloaded with the user's token and cached as a local file.
+Future<String?> _downloadOwnPhoto(ApiClient api, Map<String, dynamic> profile) async {
+  final photo = profile['photoUrl'] as String?;
+  if (photo == null) return null;
+  try {
+    final bytes = await api.getBytes(ApiEndpoints.profilePhoto);
+    final file = File('${Directory.systemTemp.path}/sahayak-profile-${photo.hashCode}.img');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  } catch (_) {
+    return null;
+  }
+}
+
 class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
   @override
   Future<UserProfileData> build() async {
     ref.watch(sessionProvider.select((s) => s.isGuest));
-    final res = await ref.read(apiClientProvider).get(ApiEndpoints.profile);
-    return _userProfileFromJson(res['data'] as Map<String, dynamic>);
+    final api = ref.read(apiClientProvider);
+    final res = await api.get(ApiEndpoints.profile);
+    final data = res['data'] as Map<String, dynamic>;
+    return _userProfileFromJson(data).copyWith(photoPath: await _downloadOwnPhoto(api, data));
   }
 
   Future<void> save(UserProfileData updated) async {
-    final res = await ref.read(apiClientProvider).put(
+    final api = ref.read(apiClientProvider);
+    final previousPhoto = state.valueOrNull?.photoPath;
+    final res = await api.put(
           ApiEndpoints.profile,
           body: _profileUpdateBody(
             fullName: updated.fullName,
@@ -353,10 +373,21 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
             longitude: updated.longitude,
           ),
         );
-    final saved = _userProfileFromJson(res['data'] as Map<String, dynamic>);
+    var data = res['data'] as Map<String, dynamic>;
+    if (updated.photoPath != previousPhoto) {
+      if (updated.photoPath == null) {
+        await api.delete(ApiEndpoints.profilePhoto);
+      } else {
+        await api.postFile(ApiEndpoints.profilePhoto, filePath: updated.photoPath!);
+      }
+      data = (await api.get(ApiEndpoints.profile))['data'] as Map<String, dynamic>;
+    }
+    final saved = _userProfileFromJson(data);
     state = AsyncData(
       saved.copyWith(
-        photoPath: updated.photoPath,
+        photoPath: updated.photoPath == previousPhoto
+            ? previousPhoto
+            : await _downloadOwnPhoto(api, data),
         clearPhoto: updated.photoPath == null,
       ),
     );

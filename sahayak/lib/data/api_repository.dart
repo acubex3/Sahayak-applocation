@@ -70,7 +70,24 @@ class ApiSahayakRepository implements SahayakRepository {
       },
     );
     final data = res['data'] as Map<String, dynamic>;
-    return _summary(data['summary'] as Map<String, dynamic>, detail: data);
+    final sahayak = _summary(data['summary'] as Map<String, dynamic>, detail: data);
+    return sahayak.withMedia(await fetchMedia(id));
+  }
+
+  Future<List<WorkMedia>> fetchMedia(String sahayakId) async {
+    try {
+      final res = await _api.get('/sahayaks/${Uri.encodeComponent(sahayakId)}/media');
+      return [
+        for (final m in (res['data'] as List? ?? const []).cast<Map<String, dynamic>>())
+          WorkMedia(
+            id: m['id'] as String,
+            isVideo: m['kind'] == 'VIDEO',
+            url: '${_api.baseUrl}${m['url']}',
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
   }
 
   List<Map<String, dynamic>> _list(Map<String, dynamic> res) =>

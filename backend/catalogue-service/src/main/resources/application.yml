@@ -14,6 +14,10 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 26MB
+      max-request-size: 27MB
 
 management:
   endpoints:
