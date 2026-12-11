@@ -5,6 +5,27 @@ import { Input } from '@/components/ui/FormControls';
 import { httpClient } from '@/services/api/httpClient';
 import { API_ENDPOINTS } from '@/services/api/endpoints';
 import { PartnerDto } from '@/services/api/adminMappers';
+import { ENV } from '@/config/env';
+
+function PartnerPhoto({ id, name, hasPhoto, size = 40 }: { id: string; name: string; hasPhoto?: boolean; size?: number }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!hasPhoto) { setSrc(''); return; }
+    let url = '';
+    let active = true;
+    fetch(`${ENV.API_BASE_URL}/partners/${id}/photo`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('sahayak_admin_token') ?? ''}` },
+    })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no photo'))))
+      .then((blob) => { if (active) { url = URL.createObjectURL(blob); setSrc(url); } })
+      .catch(() => { if (active) setSrc(''); });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [id, hasPhoto]);
+  const style = { width: size, height: size };
+  return src
+    ? <img src={src} alt={name} style={style} className="rounded-full object-cover shrink-0" />
+    : <span style={style} className="rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0">{name.charAt(0).toUpperCase()}</span>;
+}
 
 interface PartnerRates {
   approved: { title: string; subtitle: string; price: number }[];
@@ -145,14 +166,18 @@ export function SahayaksPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4 space-y-2">
           {partners.map((partner) => (
-            <button key={partner.id} disabled={saving} onClick={() => setSelectedId(partner.id)} className="w-full text-left p-3 rounded-lg border hover:bg-gray-50">
-              <span className="font-semibold">{partner.name}</span>
-              <span className="block text-xs text-gray-500">{partner.email} · {partner.approvalStatus}</span>
+            <button key={partner.id} disabled={saving} onClick={() => setSelectedId(partner.id)} className="w-full text-left p-3 rounded-lg border hover:bg-gray-50 flex items-center gap-3">
+              <PartnerPhoto id={partner.id} name={partner.name} hasPhoto={partner.hasPhoto} />
+              <span>
+                <span className="font-semibold">{partner.name}</span>
+                <span className="block text-xs text-gray-500">{partner.email} · {partner.approvalStatus}</span>
+              </span>
             </button>
           ))}
         </Card>
         {selected && (
           <Card className="p-5 space-y-3 text-sm">
+            <PartnerPhoto id={selected.id} name={selected.name} hasPhoto={selected.hasPhoto} size={96} />
             <h2 className="font-bold">{selected.name}</h2>
             <p>ID: {selected.id}</p>
             <p>Email: {selected.email}</p>

@@ -2,6 +2,10 @@ package com.sahayak.auth.web;
 
 import com.sahayak.auth.domain.ApprovalStatus;
 import com.sahayak.auth.service.PartnerApprovalService;
+import com.sahayak.auth.service.ProfileService;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import com.sahayak.auth.web.dto.PartnerAdminDtos.PartnerView;
 import com.sahayak.auth.web.dto.PartnerAdminDtos.RejectRequest;
 import com.sahayak.common.api.ApiResponse;
@@ -31,11 +35,13 @@ public class InternalPartnerController {
     private static final String HEADER = "X-Internal-Token";
 
     private final PartnerApprovalService approvals;
+    private final ProfileService profiles;
     private final String internalToken;
 
-    public InternalPartnerController(PartnerApprovalService approvals,
+    public InternalPartnerController(PartnerApprovalService approvals, ProfileService profiles,
                                      @Value("${sahayak.internal.token}") String internalToken) {
         this.approvals = approvals;
+        this.profiles = profiles;
         this.internalToken = internalToken;
     }
 
@@ -45,6 +51,17 @@ public class InternalPartnerController {
             @RequestParam(defaultValue = "PENDING") ApprovalStatus status) {
         requireInternalToken(token);
         return ApiResponse.ok(approvals.listByStatus(status).stream().map(PartnerView::from).toList());
+    }
+
+    @GetMapping("/{id}/photo")
+    public ResponseEntity<Resource> photo(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id) {
+        requireInternalToken(token);
+        Resource photo = profiles.adminPartnerPhoto(id);
+        return ResponseEntity.ok()
+                .contentType(MediaTypeFactory.getMediaType(photo).orElseThrow())
+                .body(photo);
     }
 
     @PostMapping("/{id}/approve")

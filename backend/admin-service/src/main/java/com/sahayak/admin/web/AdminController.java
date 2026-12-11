@@ -1,6 +1,8 @@
 package com.sahayak.admin.web;
 
+import com.sahayak.admin.client.AuthPartnerClient;
 import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
+import org.springframework.http.ResponseEntity;
 import com.sahayak.admin.client.CatalogueListingClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sahayak.admin.domain.AdminActivity;
@@ -58,6 +60,17 @@ public class AdminController {
     private final AdminNotificationService notifications;
     private final AdminActivityRepository activity;
     private final CatalogueListingClient catalogue;
+    private final AuthPartnerClient authPartners;
+
+    @GetMapping("/partners/{id}/photo")
+    public ResponseEntity<byte[]> partnerPhoto(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
+        access.require(admin, PARTNER_WORKSPACES);
+        AuthPartnerClient.Photo photo = authPartners.photo(id);
+        return ResponseEntity.ok()
+                .header("Content-Type", photo.contentType())
+                .header("Cache-Control", "private, no-store")
+                .body(photo.bytes());
+    }
 
     @GetMapping("/dashboard")
     public ApiResponse<PartnerAdminService.Dashboard> dashboard(@AuthenticationPrincipal AdminPrincipal admin) {

@@ -25,7 +25,8 @@ public final class PartnerAdminDtos {
             ApprovalStatus approvalStatus,
             String rejectionReason,
             Instant createdAt,
-            Instant reviewedAt) {
+            Instant reviewedAt,
+            boolean hasPhoto) {
 
         public static PartnerView from(User user) {
             return new PartnerView(
@@ -42,7 +43,8 @@ public final class PartnerAdminDtos {
                     user.getApprovalStatus(),
                     user.getRejectionReason(),
                     user.getCreatedAt(),
-                    user.getReviewedAt());
+                    user.getReviewedAt(),
+                    user.getPhotoUrl() != null);
         }
     }
 

@@ -113,6 +113,23 @@ public class ProfileService {
         return new PhotoResponse(photoUrl);
     }
 
+    /** Photo for the admin portal; unlike the public one it is available before approval. */
+    @Transactional(readOnly = true)
+    public Resource adminPartnerPhoto(UUID userId) {
+        User user = findUser(userId);
+        String photo = user.getPhotoUrl();
+        if (user.isErased() || photo == null
+                || !photo.matches("/uploads/" + userId + "-[0-9a-f-]{36}\\.(jpg|png|webp)")) {
+            throw ApiException.notFound("Photo not found");
+        }
+        Path directory = Path.of(properties.storage().uploadDir()).toAbsolutePath().normalize();
+        Path path = directory.resolve(photo.substring("/uploads/".length())).normalize();
+        if (!path.startsWith(directory) || !Files.isRegularFile(path)) {
+            throw ApiException.notFound("Photo not found");
+        }
+        return new FileSystemResource(path);
+    }
+
     @Transactional(readOnly = true)
     public Resource publicPartnerPhoto(UUID userId) {
         User user = findUser(userId);

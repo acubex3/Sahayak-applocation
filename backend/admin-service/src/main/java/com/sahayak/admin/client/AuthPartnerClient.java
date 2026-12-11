@@ -45,7 +45,27 @@ public class AuthPartnerClient {
             String approvalStatus,
             String rejectionReason,
             Instant createdAt,
-            Instant reviewedAt) {
+            Instant reviewedAt,
+            boolean hasPhoto) {
+    }
+
+    public record Photo(byte[] bytes, String contentType) {
+    }
+
+    public Photo photo(UUID partnerId) {
+        try {
+            var response = rest.get()
+                    .uri("/internal/v1/partners/{id}/photo", partnerId)
+                    .header(TOKEN_HEADER, internalToken)
+                    .retrieve()
+                    .toEntity(byte[].class);
+            var type = response.getHeaders().getContentType();
+            return new Photo(response.getBody(), type == null ? "image/jpeg" : type.toString());
+        } catch (RestClientResponseException e) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Photo not found");
+        } catch (ResourceAccessException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Partner service is unavailable");
+        }
     }
 
     private record Envelope<T>(boolean success, T data, String message) {

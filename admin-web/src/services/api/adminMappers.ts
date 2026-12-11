@@ -27,6 +27,7 @@ export interface PartnerDto {
   rejectionReason: string | null;
   createdAt: string;
   reviewedAt: string | null;
+  hasPhoto?: boolean;
 }
 
 export interface AdminDto {
