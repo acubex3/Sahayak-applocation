@@ -1,6 +1,9 @@
 services:
   live-jobs:
     image: sahayak-live-jobs
+    build:
+      context: ./backend
+      dockerfile: live-jobs-service/Dockerfile
     restart: unless-stopped
     depends_on:
       - db
@@ -17,5 +20,9 @@ services:
       CATALOGUE_URL: http://catalogue:8080
 
   gateway:
+    image: sahayak-api-gateway:live-jobs
+    build:
+      context: ./backend
+      dockerfile: api-gateway/Dockerfile
     environment:
       LIVE_JOBS_URL: http://live-jobs:8080
