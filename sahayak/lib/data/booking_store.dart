@@ -79,6 +79,13 @@ class BookingStore extends Notifier<List<Booking>> {
     }
   }
 
+  /// Background poll: updates bookings without flashing loading or error states.
+  Future<void> silentRefresh() async {
+    try {
+      await _loadBookings();
+    } catch (_) {}
+  }
+
   Future<void> _loadBookings() async {
     if (_session.role == UserRole.guest) {
       _startOtps.clear();

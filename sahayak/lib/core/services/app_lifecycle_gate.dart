@@ -111,16 +111,43 @@ class _AppLifecycleGateState extends ConsumerState<AppLifecycleGate>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _check();
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _pollTick());
+    unawaited(_pollTick());
+  }
+
+  Timer? _poll;
+  bool _polling = false;
+  bool _foreground = true;
+
+  Future<void> _pollTick() async {
+    if (!_foreground || _polling || ref.read(sessionProvider).isGuest) return;
+    _polling = true;
+    try {
+      await ref.read(bookingStoreProvider.notifier).silentRefresh();
+      ref.invalidate(notificationsProvider);
+      ref.invalidate(supportTicketsProvider);
+      ref.invalidate(unreadNotificationsCountProvider);
+      ref.invalidate(userProfileProvider);
+      ref.invalidate(sahayakProfileProvider);
+      ref.invalidate(activeSubscriptionProvider);
+      ref.invalidate(subscriptionPlansProvider);
+      ref.invalidate(categoriesProvider);
+      ref.invalidate(sahayaksProvider);
+    } finally {
+      _polling = false;
+    }
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.paused) {
       _pausedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
