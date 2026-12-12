@@ -1,11 +1,13 @@
 package com.sahayak.auth.web;
 
 import com.sahayak.auth.domain.UserRole;
+import com.sahayak.auth.domain.User;
 import com.sahayak.auth.repository.UserRepository;
 import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,6 +28,14 @@ public class InternalUserController {
     private static final String HEADER = "X-Internal-Token";
 
     public record UserSummary(long customers, long sahayaks) {
+    }
+
+    public record LiveJobsProfile(UUID id, String role, String name, boolean mobileVerified,
+                                  boolean profileComplete, Double latitude, Double longitude) {
+        static LiveJobsProfile from(User user) {
+            return new LiveJobsProfile(user.getId(), user.getRole().name(), user.getName(),
+                    user.isMobileVerified(), user.isProfileComplete(), user.getLatitude(), user.getLongitude());
+        }
     }
 
     private final UserRepository users;
@@ -50,6 +60,17 @@ public class InternalUserController {
                                              @RequestParam UserRole role) {
         requireInternalToken(token);
         return ApiResponse.ok(users.findIdsByRole(role));
+    }
+
+    @GetMapping("/{id}/live-jobs-profile")
+    public ApiResponse<LiveJobsProfile> liveJobsProfile(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id) {
+        requireInternalToken(token);
+        User user = users.findById(id)
+                .filter(account -> !account.isErased())
+                .orElseThrow(() -> ApiException.notFound("Account not found"));
+        return ApiResponse.ok(LiveJobsProfile.from(user));
     }
 
     private void requireInternalToken(String provided) {

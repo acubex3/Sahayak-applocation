@@ -64,6 +64,13 @@ public class NotificationService {
     }
 
     @Transactional
+    public void delete(UUID userId, UUID notificationId) {
+        Notification notification = repository.findByIdAndUserId(notificationId, userId)
+                .orElseThrow(() -> ApiException.notFound("Notification not found"));
+        repository.delete(notification);
+    }
+
+    @Transactional
     public int markAllRead(UUID userId) {
         return repository.markAllRead(userId);
     }

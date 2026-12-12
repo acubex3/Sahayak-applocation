@@ -23,6 +23,7 @@
         <module>catalogue-service</module>
         <module>booking-service</module>
         <module>notifications-service</module>
+        <module>live-jobs-service</module>
         <module>admin-service</module>
         <module>api-gateway</module>
     </modules>

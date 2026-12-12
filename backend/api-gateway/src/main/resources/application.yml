@@ -24,6 +24,10 @@ spring:
           uri: ${NOTIFICATIONS_URL:http://localhost:8084}
           predicates:
             - Path=/api/v1/notifications/**
+        - id: live-jobs
+          uri: ${LIVE_JOBS_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/v1/live-jobs,/api/v1/live-jobs/**
         - id: admin
           uri: ${ADMIN_URL:http://localhost:8085}
           predicates:

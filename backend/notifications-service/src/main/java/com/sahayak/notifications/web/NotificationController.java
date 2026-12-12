@@ -65,6 +65,12 @@ public class NotificationController {
         return ApiResponse.ok(service.markRead(user.id(), id));
     }
 
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id) {
+        service.delete(user.id(), id);
+        return ApiResponse.ok(null);
+    }
+
     @PostMapping("/read-all")
     public ApiResponse<ReadAllDto> markAllRead(@AuthenticationPrincipal AuthUser user) {
         return ApiResponse.ok(new ReadAllDto(service.markAllRead(user.id())));

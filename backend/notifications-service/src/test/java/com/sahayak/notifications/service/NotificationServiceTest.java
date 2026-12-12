@@ -1,5 +1,6 @@
 package com.sahayak.notifications.service;
 
+import com.sahayak.common.error.ApiException;
 import com.sahayak.notifications.domain.DeviceTokenRepository;
 import com.sahayak.notifications.domain.Notification;
 import com.sahayak.notifications.domain.NotificationKind;
@@ -13,12 +14,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,5 +56,32 @@ class NotificationServiceTest {
             assertFalse(row.isRead());
             assertEquals("Maintenance", row.getTitle());
         });
+    }
+
+    @Test
+    void deletesOnlyTheSignedInUsersNotification() {
+        UUID userId = UUID.randomUUID();
+        Notification notification = new Notification(
+                userId, NotificationKind.UPDATE, "Update", "Body", null, java.time.Instant.now());
+        when(repository.findByIdAndUserId(notification.getId(), userId))
+                .thenReturn(Optional.of(notification));
+
+        new NotificationService(repository, deviceTokens, pushService)
+                .delete(userId, notification.getId());
+
+        verify(repository).delete(notification);
+    }
+
+    @Test
+    void cannotDeleteAnotherUsersNotification() {
+        UUID userId = UUID.randomUUID();
+        UUID notificationId = UUID.randomUUID();
+        when(repository.findByIdAndUserId(notificationId, userId)).thenReturn(Optional.empty());
+
+        assertThrows(ApiException.class, () ->
+                new NotificationService(repository, deviceTokens, pushService)
+                        .delete(userId, notificationId));
+
+        verify(repository, never()).delete(any(Notification.class));
     }
 }

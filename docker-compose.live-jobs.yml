@@ -1,0 +1,21 @@
+services:
+  live-jobs:
+    image: sahayak-live-jobs
+    restart: unless-stopped
+    depends_on:
+      - db
+      - auth
+      - catalogue
+    environment:
+      SERVER_PORT: "8080"
+      DB_URL: ${DB_URL:?DB_URL must be set}
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME must be set}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN must be set}
+      AUTH_URL: http://auth:8080
+      CATALOGUE_URL: http://catalogue:8080
+
+  gateway:
+    environment:
+      LIVE_JOBS_URL: http://live-jobs:8080
