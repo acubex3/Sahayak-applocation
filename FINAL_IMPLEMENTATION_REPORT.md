@@ -2,22 +2,28 @@
 
 ## Release status
 
-**This is not a completed release.** The current local feature branch is
-`admin/live-backend-only` at `4743d9e`, with extensive uncommitted changes.
-Production still points to `prod` at `80c5e54`; the local changes have not been
-promoted or deployed. AWS CLI authentication and SSM access to the production
-EC2 instance were verified, but no production mutation or deployment has been
-performed. The existing public API health check and app-config endpoint
-previously returned HTTP 200. The published APK metadata still reports version
-1.0.6, build 7. No APK was built or published for the current local changes.
+**The committed implementation was deployed to production.** Code commit
+`67652a1` is on `prod`; the auth, booking, catalogue, admin, Live Jobs, and
+gateway containers were rebuilt from that commit's backend source and
+restarted. The admin portal bundle was uploaded to the production S3 website
+bucket `sahayak-admin-web-268489081807`.
 
-The worktree includes implementation for the requested Live Jobs, service
-management, admin configuration, and Raju improvements, but the full Admin
-Dashboard backend integration and all requirements are not complete. This
-report replaces earlier release claims in this file; do not treat them as
-evidence that the current feature branch was deployed.
+Production Flyway versions are admin 5, auth 6, booking 15, catalogue 13,
+notifications 2, and Live Jobs 5. The pre-deployment duplicate checks for
+pending payments and free-trial grants both returned zero. Private database
+backups were created at
+`/var/backups/sahayak/20261216T175907Z-67652a1`. The gateway health endpoint
+returned `UP`, `/api/v1/app/config` returned HTTP 200 after service startup,
+and the S3 admin website serves the new bundle. Raju is enabled and its API
+key is configured as a production secret; a live Gemini response was not
+verified.
 
-## Changes implemented in the current worktree
+This deployment does **not** mean every requirement is complete. The Admin
+Dashboard still has unsupported modules/actions, Raju still lacks some
+Section 8 actions, live payment/device checks remain outstanding, and no new
+signed APK was built. The published APK remains version 1.0.6, build 7.
+
+## Changes implemented in production commit `67652a1`
 
 - **Live Jobs:** Added the `Others` category, job duration choices, an expiry
   countdown, city-only public location display, and worker-only access to the
@@ -80,15 +86,10 @@ evidence that the current feature branch was deployed.
 - Raju does not yet implement every Section 8 action or a bespoke articulated
   avatar. Live model responses and all supported user actions have not been
   verified end-to-end.
-- New Admin V4/V5, Catalogue V12/V13, Booking V15, and Live Jobs V5 migrations
-  are local and have not been applied to production.
-- Production's `prod` branch is behind this feature branch. Promotion,
-  migration readiness, service configuration, and production API compatibility
-  must be verified before publishing the new client.
-- The remote repository does not currently have `dev` or `QA` branches. The
-  documented feature → `dev` → `QA` → `prod` promotion path cannot be followed
-  until the authorized promotion flow is established; do not deploy the dirty
-  feature branch directly.
+- Admin V4/V5, Catalogue V12/V13, Booking V15, and Live Jobs V5 were applied
+  during this deployment. The remote repository still lacks `dev` and `QA`;
+  this release was promoted directly to `prod` at the user's explicit
+  direction. Future releases should restore the normal promotion flow.
 - The prior signed APK and S3 metadata are still version 1.0.6 build 7 and
   predate these changes. They must not be presented as the requested updated
   release.
@@ -113,26 +114,29 @@ evidence that the current feature branch was deployed.
   from booking-service. Customer notes are stored as scoped admin-activity
   audit records; this addition requires no new database migration.
 
-These migrations and endpoints are **not confirmed deployed**.
+These migrations and endpoints were applied and verified in production during
+the deployment of `67652a1`.
 
 ## Verification completed
 
 | Check | Result |
 |---|---|
-| Backend tests after customer integration | Passed: 78 tests across common, auth, booking, and admin modules |
-| Full backend Maven reactor | Previously passed: 101 tests, before the latest customer integration |
+| Full backend Maven reactor | Passed: 108 tests |
 | Flutter app tests | Passed: 54 (latest full suite) |
-| Flutter app analysis | Passed: targeted Raju, signup, and UI test analysis; no issues |
+| Flutter app analysis | Passed: full app analysis; no issues |
 | Live Jobs Flutter test | Passed: 1 |
 | Live Jobs Flutter analysis | Passed: no issues |
 | Raju/UI refinement tests | Included in app suite; passed |
-| Admin TypeScript/Vite production build | Passed after customer integration |
-| `git diff --check` | Passed after customer integration (only existing line-ending warnings) |
-| Existing production `/actuator/health` | HTTP 200 |
-| Existing production `/api/v1/app/config` | HTTP 200 |
+| Admin TypeScript/Vite production build | Passed |
+| `git diff --check` | Passed (only existing line-ending warnings) |
+| Production `/actuator/health` | HTTP 200; response `UP` |
+| Production `/api/v1/app/config` | HTTP 200 after container startup |
+| Production database migrations | Verified at admin 5, auth 6, booking 15, catalogue 13, notifications 2, Live Jobs 5 |
+| Admin S3 website | New index and hashed assets uploaded; website served the updated index |
+| Production source | `prod` at code commit `67652a1` |
+| Raju deployment configuration | Enabled and API key present; live Gemini response not verified |
 | Published APK metadata | Still version 1.0.6, build 7 |
-| New release APK/signature | Not built: compatible backend changes remain undeployed |
-| Current feature branch deployment | Not performed |
+| New release APK/signature | Not built |
 
 ## Required next steps before claiming completion
 
@@ -143,10 +147,9 @@ These migrations and endpoints are **not confirmed deployed**.
 2. Complete the remaining Section 8 Raju actions with authenticated data,
    explicit confirmation for mutations, and tests; do not fabricate unavailable
    wallet, coupon, referral, or support data.
-3. Run full tests/builds after those changes and review all new migrations.
-4. Promote through the documented branch process, apply migrations only after
-   readiness checks, and verify service health and API compatibility in AWS.
-5. Build a fresh signed ad-free APK only after backend compatibility is
-   confirmed; verify package, version, signature, and launch behavior.
-6. Publish the verified APK and version metadata, then replace this report's
-   release-status section with the actual deployment and validation evidence.
+3. Run full tests/builds after any remaining implementation and review future
+   migrations before applying them.
+4. Verify live payment provider behavior, a real Gemini response, and Android
+   device launch/OTP behavior.
+5. Build and verify a fresh signed ad-free APK against the deployed HTTPS API,
+   then publish its version metadata. Do not present the old APK as current.

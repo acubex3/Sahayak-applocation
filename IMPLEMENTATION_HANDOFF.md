@@ -7,51 +7,60 @@ the requirements PDF before making further changes:
 
 ## Latest continuation findings
 
-- The local feature work remains on `admin/live-backend-only` and has not been
-  deployed. The AWS EC2 production host is already running the `prod` branch at
-  commit `80c5e54`, with its Docker Compose services running.
-- The production gateway health endpoint and `/api/v1/app/config` both returned
-  HTTP 200 during the latest verification. The deployed S3 admin bundle configures
-  `https://54-253-204-153.sslip.io/api/v1/admin`, and the HTTPS health endpoint
-  at that host returns `UP`. The existing APK binary and local production
-  default previously used `https://api.sahayak.app/api/v1`, which does not
-  resolve from this environment; the local production default and build
-  instructions now point to the verified existing API host. The S3 website is
-  only the static admin frontend.
+- Implementation commit `67652a1` was pushed to `prod` at the user's explicit
+  direction and deployed to the AWS EC2 Docker Compose stack. Auth, booking,
+  catalogue, admin, Live Jobs, and gateway images were rebuilt from a fresh
+  snapshot of that commit and restarted. The admin portal bundle was uploaded
+  to `sahayak-admin-web-268489081807`.
+- Production database versions now report admin 5, auth 6, booking 15,
+  catalogue 13, notifications 2, and Live Jobs 5. Pending-payment duplicate
+  checks and free-trial duplicate checks returned zero before migration.
+  Private pre-deployment database backups are at
+  `/var/backups/sahayak/20261216T175907Z-67652a1`.
+- The production gateway health endpoint returned `UP` and
+  `/api/v1/app/config` returned HTTP 200 after service startup. The admin S3
+  website served the new bundle. The host still uses the existing HTTPS API
+  host `https://54-253-204-153.sslip.io`; do not create a replacement domain
+  or CloudFront distribution.
+- Raju is enabled and its API key is configured as a production secret (value
+  must not be read or copied). A live Gemini response is still unverified.
+  No new APK was built; the published APK remains version 1.0.6, build 7.
+- The production deployment does not complete every requirement. The remaining
+  Admin Dashboard integrations and Raju Section 8 actions are listed in
+  `FINAL_IMPLEMENTATION_REPORT.md`.
 - A public Route 53 zone was created and then deleted with the user's approval;
   Route 53 now shows zero hosted zones. No CloudFront distribution was created.
   No application deployment or database migration was performed. CloudShell
   is available, but command input through the control layer was unreliable;
   SSH to the EC2 host was rejected because no authorized public key was
   available.
-- Latest local validation passed: 101 backend Maven tests; 51 Flutter app
-  tests and analysis; 1 Live Jobs Flutter test and analysis; and the admin
-  TypeScript/Vite production build. The current implementation report records
-  outstanding work and release blockers.
+- Latest validation passed: 108 backend Maven tests; 54 Flutter app tests and
+  full Flutter analysis; 1 Live Jobs Flutter test and analysis; and the admin
+  TypeScript/Vite production build. Remaining work and release limitations are
+  documented in the implementation report.
 - Responsive signup/legal, working-hours, booking-review, reschedule, and
   search-filter forms now use full-screen layouts. Admin notification
   broadcasts have persisted history with per-broadcast progress/failure state
   (Admin V5). Customer and technical-error live screens no longer claim mock
   data as production data; their missing backend connections are explicit.
 - No APK was rebuilt after the latest code changes. The previously generated
-  APK predates those changes and is not a verified release for the current
-  backend.
+  APK predates the deployed backend and is not a verified release for it.
 
 ## Repository state
 
 - Branch: `admin/live-backend-only`
 - Base commit: `d90ab17`
-- The worktree contains extensive uncommitted changes from this task. Do not
-  reset, clean, or discard them.
-- No deployment of the local feature work has been made. The AWS CLI is
-  installed at
+- The implementation code is committed at `67652a1`. Do not reset, clean, or
+  discard any subsequent user changes.
+- The AWS CLI is installed at
   `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\aws.exe`; authenticated identity
   verification succeeded and the production EC2 instance is Online in SSM.
   The repository documents Render hosting and contains a Render Blueprint,
-  but no AWS infrastructure definitions or automated AWS deployment workflow.
-- Origin has the feature branch and `prod`; `dev` and `QA` exist locally but
-  are not published to origin. Keep the dirty feature branch out of production
-  and follow the documented promotion process.
+  but has no automated AWS deployment workflow. The production host has
+  untracked Compose/secrets files; preserve them and never add secrets to Git.
+- Origin has the feature branch and `prod`; `dev` and `QA` remain unpublished.
+  This release was directly promoted at the user's instruction. Use the normal
+  promotion flow for future releases when those branches are restored.
 - A previously generated signed APK is recorded at
   `sahayak\build\app\outputs\flutter-apk\app-release.apk`; it predates the
   latest code changes and must not be presented as the final release.
@@ -136,32 +145,34 @@ the requirements PDF before making further changes:
      model-driven authenticated tools and confirmation-gated actions still
      need implementation and tests.
 5. **Final verification and release**
-   - Latest validation passed: the full backend Maven reactor; 47 Flutter app
-     tests and analysis; 1 Live Jobs Flutter test and analysis; the admin
-     TypeScript/Vite build; and the focused Raju/UI refinement tests.
-   - The earlier signed APK predates the latest local changes. Do not build or
-     distribute a release APK until a valid HTTPS production API hostname and
-     the compatible deployed backend have been verified. The signing key is
-     local; do not copy it or its passwords into this file or source control.
-   - Live Gemini invocation remains unverified until a Gemini API key is
-     configured in the deployment secret store. Wallet, coupon, referral, and
-     support-ticket data still lack supported authenticated APIs.
+   - Latest validation passed: 108 backend Maven tests, 54 Flutter app tests
+     and full analysis, 1 Live Jobs Flutter test and analysis, and the admin
+     TypeScript/Vite build.
+   - The earlier signed APK predates the deployed backend and remains version
+     1.0.6, build 7. No APK was built for commit `67652a1`. Do not distribute
+     the old APK as the current release. The signing key is local; do not copy
+     it or its passwords into this file or source control.
+   - Live Gemini invocation remains unverified even though the production
+     setting is enabled and its API key is configured. Wallet, coupon,
+     referral, and support-ticket data still lack supported authenticated APIs.
 6. **AWS deployment**
-   - The existing AWS target is the EC2 host in `ap-southeast-2`, currently
-     running the `prod` deployment at commit `80c5e54`. The local feature
-     changes have not been promoted or deployed.
-   - The gateway health check and production app-config route returned HTTP 200
-     during the latest check. The deployed S3 admin bundle identifies the existing HTTPS API
-     as `https://54-253-204-153.sslip.io`; its health endpoint is `UP`. The current
-     APK binary uses the unresolved `api.sahayak.app` host, while the local
-     production default and build instructions now target the existing API host.
-     A Route 53 zone was created and then deleted with approval; no hosted zone
-     remains. Do not create a replacement domain or CloudFront distribution.
-   - No production application changes or migrations were applied. Before
-     release, validate the HTTPS hostname, database migration readiness
-     (including duplicate pending payment orders before V14), runtime
-     secrets/service URLs, and shared internal-token configuration. Follow
-     feature → `dev` → `QA` → `prod`; do not deploy this dirty branch directly.
+   - The existing AWS target is the EC2 host in `ap-southeast-2`, now running
+     code commit `67652a1` on `prod`. Auth, booking, catalogue, admin, Live
+     Jobs, and gateway images were rebuilt from
+     `/tmp/sahayak-deploy-67652a1` and restarted. The S3 admin bundle was
+     uploaded to `sahayak-admin-web-268489081807`.
+   - The gateway health endpoint returned `UP`; `/api/v1/app/config` returned
+     HTTP 200 after startup. Database versions were verified at admin 5,
+     auth 6, booking 15, catalogue 13, notifications 2, and Live Jobs 5.
+     Duplicate checks required by the pending-payment and free-trial indexes
+     returned zero. Private database backups are at
+     `/var/backups/sahayak/20261216T175907Z-67652a1`.
+   - The deployed HTTPS API is `https://54-253-204-153.sslip.io`. Do not
+     create a replacement domain or CloudFront distribution. The production
+     host has untracked Compose/secrets files; preserve them, and never print
+     or commit secret values. This deployment bypassed `dev` and `QA` at the
+     user's explicit direction; use the documented promotion process for
+     future releases.
 
 ## Credentials and configuration another agent may need
 
