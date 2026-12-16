@@ -8,6 +8,13 @@ gateway containers were rebuilt from that commit's backend source and
 restarted. The admin portal bundle was uploaded to the production S3 website
 bucket `sahayak-admin-web-268489081807`.
 
+The admin portal was subsequently updated in commit `1f08b75` to remove an
+overly restrictive route allowlist that hid workspace pages behind a generic
+"backend integration" message. The refreshed bundle is live in the same S3
+website bucket; Categories and Customers were verified to render and load
+production data. This routing fix does not add missing APIs: finance/refunds
+and other unsupported modules remain incomplete, as listed below.
+
 Production Flyway versions are admin 5, auth 6, booking 15, catalogue 13,
 notifications 2, and Live Jobs 5. The pre-deployment duplicate checks for
 pending payments and free-trial grants both returned zero. Private database
@@ -137,6 +144,7 @@ the deployment of `67652a1`.
 | Production `/api/v1/app/config` | HTTP 200 after container startup |
 | Production database migrations | Verified at admin 5, auth 6, booking 15, catalogue 13, notifications 2, Live Jobs 5 |
 | Admin S3 website | New index and hashed assets uploaded; website served the updated index |
+| Admin route fix | Commit `1f08b75` deployed; Categories and Customers load production data |
 | Production source | `prod` at code commit `67652a1` |
 | Raju deployment configuration | Enabled and API key present; live Gemini response not verified |
 | Previously published APK metadata | Version 1.0.6, build 7 |

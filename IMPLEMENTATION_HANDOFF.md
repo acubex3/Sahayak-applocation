@@ -22,6 +22,12 @@ the requirements PDF before making further changes:
   website served the new bundle. The host still uses the existing HTTPS API
   host `https://54-253-204-153.sslip.io`; do not create a replacement domain
   or CloudFront distribution.
+- Admin route fix `1f08b75` is pushed to `prod` and its rebuilt bundle is
+  uploaded to the S3 website. It removes the workspace route allowlist that
+  incorrectly replaced most screens with a generic unavailable message.
+  Categories and Customers were verified to load data in production. Payments
+  still reports that finance/refund APIs are not connected; this is a real
+  backend gap, not a routing issue.
 - Raju is enabled and its API key is configured as a production secret (value
   must not be read or copied). A live Gemini response is still unverified.
   The published APK remains version 1.0.6, build 7; a signed 1.0.7+8 APK is
