@@ -11,9 +11,6 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
-    schemas: admin
-    create-schemas: true
-    default-schema: admin
 
 server:
   port: ${SERVER_PORT:8085}
@@ -25,6 +22,11 @@ management:
         include: health
 
 sahayak:
+  security:
+    app-config-encryption-key: ${APP_CONFIG_ENCRYPTION_KEY:}
+  schemas: admin
+  create-schemas: true
+  default-schema: admin
   jwt:
     # Same secret as auth-service; admin tokens carry typ=admin-access so customer services reject them.
     secret: ${JWT_SECRET}

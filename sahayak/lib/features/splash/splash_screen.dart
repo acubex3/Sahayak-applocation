@@ -40,7 +40,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final results = await Future.wait<dynamic>([
       AppPrefs.onboardingSeen(),
       Future<void>.delayed(const Duration(milliseconds: 1100)),
-      PushService.initialize(),
+      PushService.initialize().catchError((_) {}),
     ]);
     final seen = results[0] as bool;
     if (!mounted || _navigated) return;

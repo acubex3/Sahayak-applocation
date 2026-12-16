@@ -76,6 +76,7 @@ class PhoneVerification {
     String phone,
     _State state,
   ) async {
+    state.instantCredential = null;
     final done = Completer<void>();
     await auth.verifyPhoneNumber(
       phoneNumber: phone,
@@ -98,7 +99,7 @@ class PhoneVerification {
     await done.future.timeout(
       const Duration(seconds: 90),
       onTimeout: () => throw const AppException(
-        'We could not send the OTP. Check your internet connection and try again.',
+        'The security check did not finish. If a verification prompt is open, complete it, then try again. Check your connection and retry.',
       ),
     );
   }
@@ -126,11 +127,17 @@ class PhoneVerification {
         'SMS limit reached for now. Please try again later.',
       'network-request-failed' =>
         'Could not connect. Please check your internet and try again.',
+      'web-network-request-failed' =>
+        'Could not connect. Please check your internet and try again.',
+      'captcha-check-failed' =>
+        'We could not complete the security check. Please try again.',
+      'web-context-cancelled' =>
+        'The security check was cancelled. Tap Verify to try again.',
       'app-not-authorized' ||
       'missing-client-identifier' ||
       'invalid-app-credential' =>
         'This app build is not authorised for phone verification yet.',
-      _ => 'Could not verify your number (${e.code}). Please try again.',
+      _ => 'We could not verify your number. Please try again.',
     };
     return AppException(message);
   }
@@ -143,7 +150,16 @@ class _State {
 }
 
 /// Inline OTP flow: [send] triggers the SMS, [confirm] exchanges the code for a Firebase ID token.
-class PhoneOtpSession {
+abstract interface class PhoneOtpVerificationSession {
+  Future<String?> send();
+  Future<String> confirm(String code);
+}
+
+typedef PhoneOtpSessionFactory = PhoneOtpVerificationSession Function(
+  String mobile,
+);
+
+class PhoneOtpSession implements PhoneOtpVerificationSession {
   PhoneOtpSession(String mobile)
     : _phone = '+91${Validators.normalizeIndianMobile(mobile) ?? mobile.trim()}';
 
@@ -151,6 +167,7 @@ class PhoneOtpSession {
   final _State _state = _State();
 
   /// Returns a token straight away when Android verified the SMS automatically, otherwise null.
+  @override
   Future<String?> send() async {
     if (kIsWeb) {
       throw const AppException(
@@ -162,7 +179,9 @@ class PhoneOtpSession {
       final auth = FirebaseAuth.instance;
       await PhoneVerification._send(auth, _phone, _state);
       final instant = _state.instantCredential;
-      if (instant != null) return await PhoneVerification._idToken(auth, instant);
+      if (instant != null) {
+        return await PhoneVerification._idToken(auth, instant);
+      }
       return null;
     } on FirebaseAuthException catch (e) {
       throw PhoneVerification._friendly(e);
@@ -177,6 +196,7 @@ class PhoneOtpSession {
     }
   }
 
+  @override
   Future<String> confirm(String code) async {
     final id = _state.verificationId;
     if (id == null) {

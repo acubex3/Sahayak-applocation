@@ -30,7 +30,12 @@ class RazorpayCheckoutResult {
 class RazorpayCheckoutService {
   Razorpay? _razorpay;
 
-  bool get isLiveConfigured => AppConfig.razorpayKeyId.isNotEmpty;
+  bool get isLiveConfigured =>
+      AppConfig.paymentRuntimeConfigLoaded &&
+      AppConfig.paymentsEnabled &&
+      AppConfig.paymentMode == 'ONLINE' &&
+      AppConfig.paymentGateway == 'RAZORPAY' &&
+      AppConfig.runtimeRazorpayKeyId.isNotEmpty;
 
   Future<RazorpayCheckoutResult> openCheckout({
     required String orderId,
@@ -42,7 +47,7 @@ class RazorpayCheckoutService {
   }) async {
     if (!isLiveConfigured) {
       throw StateError(
-        'RAZORPAY_KEY_ID is not configured. Use --dart-define=RAZORPAY_KEY_ID=rzp_... for live checkout.',
+        'Runtime Razorpay configuration is not available for online checkout.',
       );
     }
 
@@ -88,7 +93,7 @@ class RazorpayCheckoutService {
     });
 
     final options = {
-      'key': AppConfig.razorpayKeyId,
+      'key': AppConfig.runtimeRazorpayKeyId,
       'amount': amountInr * 100, // paise
       'name': 'SAHAYAK',
       'order_id': orderId,

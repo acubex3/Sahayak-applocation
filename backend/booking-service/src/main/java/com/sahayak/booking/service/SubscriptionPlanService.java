@@ -45,6 +45,28 @@ public class SubscriptionPlanService {
 
     public record PublishedPlanDto(String type, int price) {}
 
+    public record PaymentPlan(String type, int price, int durationDays) {}
+
+    @Transactional(readOnly = true)
+    public PaymentPlan requirePublished(String type) {
+        if (!TYPES.contains(type)) {
+            throw ApiException.badRequest("Invalid subscription plan");
+        }
+        SubscriptionPlanPrice plan = plans.findById(type)
+                .filter(p -> p.getPublishedPrice() != null && p.getPublishedPrice() > 0)
+                .orElseThrow(() -> ApiException.notFound("Subscription plan is not published"));
+        return new PaymentPlan(type, plan.getPublishedPrice(), durationDays(type));
+    }
+
+    public int durationDays(String type) {
+        return switch (type) {
+            case "WEEKLY" -> 7;
+            case "MONTHLY" -> 30;
+            case "SINGLE" -> 1;
+            default -> throw ApiException.badRequest("Invalid subscription plan");
+        };
+    }
+
     @Transactional(readOnly = true)
     public List<PublishedPlanDto> published() {
         return plans.findAll().stream()

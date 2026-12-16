@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -77,6 +78,9 @@ public class Sahayak {
     @Column(name = "photo_path")
     private String photoPath;
 
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "sahayak_skills", joinColumns = @JoinColumn(name = "sahayak_id"))
     @OrderColumn(name = "sort_order")
@@ -130,6 +134,10 @@ public class Sahayak {
 
     public void accept() {
         this.listingStatus = ListingStatus.ACTIVE;
+    }
+
+    public void heartbeat(Instant now) {
+        this.lastSeenAt = now;
     }
 
     public boolean isListed() {

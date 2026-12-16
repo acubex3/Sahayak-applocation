@@ -79,13 +79,10 @@ class GuestProfileScreen extends StatelessWidget {
           ),
         ),
         const SectionHeader('Frequently Asked Questions'),
-        for (var i = 0; i < FaqContent.guestFaqs.length; i++)
-          FaqTile(
-            question: FaqContent.guestFaqs[i].question,
-            answer: FaqContent.guestFaqs[i].answer,
-            initiallyExpanded: i == 0,
-          ),
-
+        const FaqList(
+          items: FaqContent.guestFaqs,
+          initiallyExpandedIndex: 0,
+        ),
       ],
     );
   }

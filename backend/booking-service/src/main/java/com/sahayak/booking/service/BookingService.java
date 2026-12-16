@@ -4,8 +4,11 @@ import com.sahayak.booking.client.CatalogueClient;
 import com.sahayak.booking.client.CatalogueClient.Rate;
 import com.sahayak.booking.client.CatalogueClient.SahayakDetail;
 import com.sahayak.booking.client.NotificationClient.Kind;
+import com.sahayak.booking.client.PaymentConfigClient;
+import com.sahayak.booking.client.PaymentConfigClient.PaymentSettings;
 import com.sahayak.booking.config.BookingProperties;
 import com.sahayak.booking.domain.Booking;
+import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.Booking.OtpKind;
 import com.sahayak.booking.domain.BookingLocation;
 import com.sahayak.booking.domain.BookingStatus;
@@ -83,12 +86,15 @@ public class BookingService {
     private final Clock clock;
     private final BookingLocationRepository locations;
     private final PartnerAccessService access;
+    private final SubscriptionExpiryFollowUpScheduler expiryFollowUps;
+    private final PaymentConfigClient paymentConfig;
     private final SecureRandom random = new SecureRandom();
 
     public BookingService(BookingRepository bookings, PartnerLinkRepository partnerLinks,
                           CatalogueClient catalogue, OutboxService outbox,
                           BookingProperties properties, Clock clock, BookingLocationRepository locations,
-                          PartnerAccessService access) {
+                          PartnerAccessService access, SubscriptionExpiryFollowUpScheduler expiryFollowUps,
+                          PaymentConfigClient paymentConfig) {
         this.bookings = bookings;
         this.partnerLinks = partnerLinks;
         this.catalogue = catalogue;
@@ -97,6 +103,8 @@ public class BookingService {
         this.clock = clock;
         this.locations = locations;
         this.access = access;
+        this.expiryFollowUps = expiryFollowUps;
+        this.paymentConfig = paymentConfig;
     }
 
     public BookingDto create(AuthUser user, CreateBookingRequest req) {
@@ -140,10 +148,31 @@ public class BookingService {
                 rate.title(), requirements, address, req.scheduledAt(), rate.price(), req.urgent(), now);
         booking.enablePriceAgreement();
         booking.attachCustomerPhone(req.customerPhone());
+        booking.setPaymentStatus(bookingPaymentStatus());
         bookings.save(booking);
         notifyPartner(booking, JOB_ALERT, "New booking request",
                 booking.getReference() + " for " + booking.getService() + " is waiting for your response");
         return BookingDto.from(booking);
+    }
+
+    private BookingPaymentStatus bookingPaymentStatus() {
+        try {
+            PaymentSettings config = paymentConfig.get();
+            if (config == null || !config.enabled()
+                    || "FREE".equalsIgnoreCase(config.mode())) {
+                return BookingPaymentStatus.FREE;
+            }
+            if ("PAY_AFTER_SERVICE".equalsIgnoreCase(config.mode())) {
+                return BookingPaymentStatus.PAY_AFTER_SERVICE;
+            }
+            if ("ONLINE".equalsIgnoreCase(config.mode())) {
+                return BookingPaymentStatus.PAYMENT_REQUIRED;
+            }
+            return BookingPaymentStatus.PAY_AFTER_SERVICE;
+        } catch (RuntimeException ex) {
+            log.warn("Runtime payment config unavailable; using legacy pay-after-service behavior", ex);
+            return BookingPaymentStatus.PAY_AFTER_SERVICE;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -412,6 +441,7 @@ public class BookingService {
         booking.markCompleted(now);
         notifyCustomer(booking, UPDATE, "Booking completed",
                 booking.getReference() + " is complete. Thank you for using Sahayak");
+        expiryFollowUps.schedule(booking, now);
         return BookingDto.from(booking);
     }
 

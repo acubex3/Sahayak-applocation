@@ -29,11 +29,12 @@ class ConnectivityState {
     bool? isOnline,
     bool? checking,
     bool? justRestored,
-  }) => ConnectivityState(
-    isOnline: isOnline ?? this.isOnline,
-    checking: checking ?? this.checking,
-    justRestored: justRestored ?? this.justRestored,
-  );
+  }) =>
+      ConnectivityState(
+        isOnline: isOnline ?? this.isOnline,
+        checking: checking ?? this.checking,
+        justRestored: justRestored ?? this.justRestored,
+      );
 }
 
 class ConnectivityNotifier extends Notifier<bool> {
@@ -196,7 +197,7 @@ class _OfflineBannerState extends ConsumerState<OfflineBanner> {
                         final ok = await ref
                             .read(connectivityProvider.notifier)
                             .retryCheck();
-                        if (!mounted) return;
+                        if (!context.mounted || !mounted) return;
                         setState(() => _retrying = false);
                         if (ok && widget.onRetry != null) widget.onRetry!();
                       },
@@ -279,7 +280,7 @@ class _NoInternetScreenState extends ConsumerState<NoInternetScreen> {
                         final ok = await ref
                             .read(connectivityProvider.notifier)
                             .retryCheck();
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         setState(() => _retrying = false);
                         if (ok) {
                           widget.onRetry();

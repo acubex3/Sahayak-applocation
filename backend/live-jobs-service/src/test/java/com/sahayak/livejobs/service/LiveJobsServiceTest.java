@@ -40,6 +40,7 @@ class LiveJobsServiceTest {
     private final LiveJobReportRepository reports = mock(LiveJobReportRepository.class);
     private final AuthProfileClient authProfiles = mock(AuthProfileClient.class);
     private final CatalogueClient catalogue = mock(CatalogueClient.class);
+    private final LiveJobAccessGuard accessGuard = mock(LiveJobAccessGuard.class);
     private final Clock clock = Clock.fixed(Instant.parse("2025-01-01T00:00:00Z"), ZoneOffset.UTC);
 
     private LiveJobsService service;
@@ -47,7 +48,7 @@ class LiveJobsServiceTest {
     @BeforeEach
     void setUp() {
         service = new LiveJobsService(
-                jobs, categories, assignments, notifications, reports, authProfiles, catalogue, clock);
+                jobs, categories, assignments, notifications, reports, authProfiles, catalogue, accessGuard, clock);
     }
 
     @Test
@@ -132,6 +133,7 @@ class LiveJobsServiceTest {
                 false,
                 "Test area",
                 "Test city",
+                "577201",
                 "",
                 null,
                 null,

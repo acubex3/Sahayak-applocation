@@ -101,6 +101,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       children: [
         const SizedBox(height: 40),
         ..._phoneToken == null ? _mobileStep() : _passwordStep(),
+        if (_busy && _phoneToken == null) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: Text(
+              'Connecting to secure phone verification. If a security check appears, complete it to continue. This can take up to 90 seconds.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 10),
           Text(
@@ -108,6 +120,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: AppColors.error),
           ),
+          if (_phoneToken == null)
+            TextButton(
+              onPressed: _busy ? null : _verifyMobile,
+              child: const Text('Try phone verification again'),
+            ),
         ],
         const SizedBox(height: 14),
         SwitchAuthLine(
@@ -120,29 +137,29 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   List<Widget> _mobileStep() => [
-    const AuthTitle(
-      'Forgot Password',
-      'Enter your registered mobile number. We will send a 6-digit OTP by SMS to verify it.',
-    ),
-    const SizedBox(height: 20),
-    Form(
-      key: _mobileKey,
-      child: AppTextField(
-        hint: 'Registered mobile number',
-        icon: Icons.phone_outlined,
-        controller: _mobile,
-        keyboardType: TextInputType.phone,
-        validator: Validators.phone,
-        onSubmitted: (_) => _verifyMobile(),
-      ),
-    ),
-    const SizedBox(height: 14),
-    AppButton(
-      label: _busy ? 'Sending...' : 'Send OTP',
-      onPressed: _busy ? null : _verifyMobile,
-      height: 46,
-    ),
-  ];
+        const AuthTitle(
+          'Forgot Password?',
+          'Enter your registered mobile number. We will send a 6-digit OTP by SMS to verify it.',
+        ),
+        const SizedBox(height: 20),
+        Form(
+          key: _mobileKey,
+          child: AppTextField(
+            hint: 'Registered mobile number',
+            icon: Icons.phone_outlined,
+            controller: _mobile,
+            keyboardType: TextInputType.phone,
+            validator: Validators.phone,
+            onSubmitted: (_) => _verifyMobile(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppButton(
+          label: _busy ? 'Sending...' : 'Send OTP',
+          onPressed: _busy ? null : _verifyMobile,
+          height: 46,
+        ),
+      ];
 
   List<Widget> _passwordStep() {
     final strength = Validators.passwordStrength(_password.text);

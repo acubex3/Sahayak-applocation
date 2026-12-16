@@ -1,6 +1,7 @@
 package com.sahayak.booking.service;
 
 import com.sahayak.booking.client.CatalogueClient;
+import com.sahayak.booking.client.PaymentConfigClient;
 import com.sahayak.booking.config.BookingProperties;
 import com.sahayak.booking.domain.Booking;
 import com.sahayak.booking.domain.PartnerLink;
@@ -43,7 +44,8 @@ class PriceNegotiationTest {
                         List.of(new CatalogueClient.Rate("Repair", "", 600)))));
         BookingService service = new BookingService(bookings, links, catalogue,
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
-                mock(BookingLocationRepository.class), mock(PartnerAccessService.class));
+                mock(BookingLocationRepository.class), mock(PartnerAccessService.class),
+                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentConfigClient.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
 
         CreateBookingRequest stale = new CreateBookingRequest("Customer", partnerId, "Repair",
@@ -78,7 +80,8 @@ class PriceNegotiationTest {
         PartnerAccessService access = mock(PartnerAccessService.class);
         BookingService service = new BookingService(bookings, links, mock(CatalogueClient.class),
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
-                mock(BookingLocationRepository.class), access);
+                mock(BookingLocationRepository.class), access, mock(SubscriptionExpiryFollowUpScheduler.class),
+                mock(PaymentConfigClient.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
         AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
 

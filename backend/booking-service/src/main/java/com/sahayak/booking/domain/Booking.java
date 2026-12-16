@@ -94,6 +94,10 @@ public class Booking {
     @Column(name = "status", nullable = false, length = 32)
     private BookingStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 32)
+    private BookingPaymentStatus paymentStatus = BookingPaymentStatus.PAY_AFTER_SERVICE;
+
     @Column(name = "urgent", nullable = false)
     private boolean urgent;
 
@@ -247,6 +251,10 @@ public class Booking {
 
     public void enablePriceAgreement() {
         priceAgreementEnabled = true;
+    }
+
+    public void setPaymentStatus(BookingPaymentStatus paymentStatus) {
+        this.paymentStatus = paymentStatus;
     }
 
     public void proposePrice(String actor, int amount, Instant now) {

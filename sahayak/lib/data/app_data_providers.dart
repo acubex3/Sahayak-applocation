@@ -129,90 +129,25 @@ final activeSubscriptionProvider =
 // ----------------------------------------- Razorpay & Payment History (Req 3)
 
 class PaymentHistoryNotifier extends Notifier<List<PaymentRecord>> {
-  final Set<String> _processedIdempotencyKeys = {};
-  final Set<String> _processedPaymentIds = {};
-
   @override
   List<PaymentRecord> build() => const [];
 
-  /// Simulates backend `POST /payments/orders` with idempotency protection.
-  String createBackendOrder({
-    required String idempotencyKey,
-    required int amountInr,
-  }) {
-    if (amountInr <= 0) {
-      throw ArgumentError('Amount must be positive');
-    }
-    return 'order_${idempotencyKey.hashCode.abs()}_${DateTime.now().millisecondsSinceEpoch}';
+  Future<void> refresh() async {
+    final response =
+        await ref.read(apiClientProvider).get(ApiEndpoints.paymentHistory);
+    final rows =
+        (response['data'] as List? ?? const []).cast<Map<String, dynamic>>();
+    state = rows.map(PaymentRecord.fromJson).toList();
   }
 
-  /// Simulates backend `POST /payments/verify` (HMAC-SHA256 + duplicate guard).
-  PaymentRecord verifyAndRecord({
-    required String idempotencyKey,
-    required String orderId,
-    required String? paymentId,
-    required String? signature,
-    required PaymentPurpose purpose,
-    required String title,
-    required int amountInr,
-    required PaymentStatus status,
-    double commissionRate = 0.10,
-    String? referenceLabel,
-    String? failureReason,
-  }) {
-    // Prevent duplicate transaction processing
-    if (_processedIdempotencyKeys.contains(idempotencyKey)) {
-      return state.firstWhere(
-        (p) => p.orderId == orderId,
-        orElse: () => state.first,
-      );
-    }
-    if (paymentId != null && _processedPaymentIds.contains(paymentId)) {
-      return state.firstWhere(
-        (p) => p.paymentId == paymentId,
-        orElse: () => state.first,
-      );
-    }
-
-    // Backend signature check simulation: paid requires non-empty paymentId & signature
-    final verified = status == PaymentStatus.paid &&
-        paymentId != null &&
-        paymentId.isNotEmpty &&
-        signature != null &&
-        signature.isNotEmpty;
-
-    final effectiveStatus = status == PaymentStatus.paid && !verified
-        ? PaymentStatus.failed
-        : status;
-
-    final record = PaymentRecord(
-      id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
-      orderId: orderId,
-      paymentId: paymentId,
-      purpose: purpose,
-      title: title,
-      amountInr: amountInr,
-      status: effectiveStatus,
-      createdAt: DateTime.now(),
-      referenceLabel: referenceLabel,
-      failureReason: effectiveStatus == PaymentStatus.failed
-          ? (failureReason ?? 'Signature verification failed')
-          : failureReason,
-      commission: purpose == PaymentPurpose.booking &&
-              effectiveStatus == PaymentStatus.paid
-          ? CommissionBreakdown.fromBookingAmount(
-              amountInr,
-              rate: commissionRate,
-            )
-          : null,
-    );
-
-    _processedIdempotencyKeys.add(idempotencyKey);
-    if (paymentId != null && effectiveStatus == PaymentStatus.paid) {
-      _processedPaymentIds.add(paymentId);
+  void recordVerified(PaymentRecord record) {
+    if (record.status != PaymentStatus.paid ||
+        record.paymentId == null ||
+        record.paymentId!.isEmpty ||
+        state.any((item) => item.id == record.id)) {
+      return;
     }
     state = [record, ...state];
-    return record;
   }
 }
 
@@ -364,15 +299,15 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
     final api = ref.read(apiClientProvider);
     final previousPhoto = state.valueOrNull?.photoPath;
     final res = await api.put(
-          ApiEndpoints.profile,
-          body: _profileUpdateBody(
-            fullName: updated.fullName,
-            email: updated.email,
-            address: updated.address,
-            latitude: updated.latitude,
-            longitude: updated.longitude,
-          ),
-        );
+      ApiEndpoints.profile,
+      body: _profileUpdateBody(
+        fullName: updated.fullName,
+        email: updated.email,
+        address: updated.address,
+        latitude: updated.latitude,
+        longitude: updated.longitude,
+      ),
+    );
     var data = res['data'] as Map<String, dynamic>;
     if (updated.photoPath != previousPhoto) {
       if (updated.photoPath == null) {
@@ -434,16 +369,16 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
     final api = ref.read(apiClientProvider);
     final previousPhoto = state.valueOrNull?.photoPath;
     final res = await api.put(
-          ApiEndpoints.profile,
-          body: _profileUpdateBody(
-            fullName: updated.fullName,
-            email: updated.email,
-            address: updated.serviceAddress,
-            shopName: updated.shopName,
-            latitude: updated.latitude,
-            longitude: updated.longitude,
-          ),
-        );
+      ApiEndpoints.profile,
+      body: _profileUpdateBody(
+        fullName: updated.fullName,
+        email: updated.email,
+        address: updated.serviceAddress,
+        shopName: updated.shopName,
+        latitude: updated.latitude,
+        longitude: updated.longitude,
+      ),
+    );
     if (updated.photoPath != previousPhoto) {
       if (updated.photoPath == null) {
         await api.delete(ApiEndpoints.profilePhoto);
@@ -745,30 +680,28 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
   }
 
   static SupportTicketStatus _status(String? s) => switch (s) {
-    'RESOLVED' || 'CLOSED' => SupportTicketStatus.resolved,
-    'IN_PROGRESS' ||
-    'WAITING_FOR_CUSTOMER' ||
-    'ESCALATED' => SupportTicketStatus.inProgress,
-    _ => SupportTicketStatus.open,
-  };
+        'RESOLVED' || 'CLOSED' => SupportTicketStatus.resolved,
+        'IN_PROGRESS' ||
+        'WAITING_FOR_CUSTOMER' ||
+        'ESCALATED' => SupportTicketStatus.inProgress,
+        _ => SupportTicketStatus.open,
+      };
 
   static SupportTicket _fromJson(Map<String, dynamic> j) => SupportTicket(
-    id: j['id'] as String,
-    reference: (j['reference'] as String?) ?? '',
-    category: (j['category'] as String?) ?? '',
-    subject: (j['subject'] as String?) ?? '',
-    description: (j['description'] as String?) ?? '',
-    status: _status(j['status'] as String?),
-    createdAt:
-        DateTime.tryParse((j['createdAt'] as String?) ?? '')?.toLocal() ??
-        DateTime.now(),
-  );
+        id: j['id'] as String,
+        reference: (j['reference'] as String?) ?? '',
+        category: (j['category'] as String?) ?? '',
+        subject: (j['subject'] as String?) ?? '',
+        description: (j['description'] as String?) ?? '',
+        status: _status(j['status'] as String?),
+        createdAt:
+            DateTime.tryParse((j['createdAt'] as String?) ?? '')?.toLocal() ??
+                DateTime.now(),
+      );
 
   Future<void> refresh() async {
     try {
-      final res = await ref
-          .read(apiClientProvider)
-          .get(ApiEndpoints.supportTickets);
+      final res = await ref.read(apiClientProvider).get(ApiEndpoints.supportTickets);
       final data = (res['data'] as List?) ?? const [];
       state = [
         for (final j in data) _fromJson(Map<String, dynamic>.from(j as Map)),
@@ -787,14 +720,14 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
     final res = await ref
         .read(apiClientProvider)
         .post(
-          ApiEndpoints.supportTickets,
-          body: {
-            'category': category,
-            'subject': subject.trim(),
-            'description': description.trim(),
-            'requesterName': ref.read(sessionProvider).name,
-          },
-        );
+      ApiEndpoints.supportTickets,
+      body: {
+        'category': category,
+        'subject': subject.trim(),
+        'description': description.trim(),
+        'requesterName': ref.read(sessionProvider).name,
+      },
+    );
     final ticket = _fromJson(Map<String, dynamic>.from(res['data'] as Map));
     state = [ticket, ...state];
     return ticket;

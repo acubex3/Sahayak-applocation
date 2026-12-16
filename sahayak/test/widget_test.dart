@@ -5,6 +5,7 @@ import 'package:sahayak/app/app.dart';
 void main() {
   testWidgets('SahayakApp builds without errors', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: SahayakApp()));
+    await tester.pump(const Duration(seconds: 2));
     expect(find.byType(SahayakApp), findsOneWidget);
   });
 }

@@ -35,9 +35,14 @@ public class PartnerAccessGrant {
     private String revokedBy;
 
     public PartnerAccessGrant(UUID partnerId, Instant expiresAt, String reason, String actor, Instant now) {
+        this(partnerId, now, expiresAt, reason, actor, now);
+    }
+
+    public PartnerAccessGrant(UUID partnerId, Instant startsAt, Instant expiresAt,
+                              String reason, String actor, Instant now) {
         this.id = UUID.randomUUID();
         this.partnerId = partnerId;
-        this.startsAt = now;
+        this.startsAt = startsAt;
         this.expiresAt = expiresAt;
         this.reason = reason;
         this.createdBy = actor;

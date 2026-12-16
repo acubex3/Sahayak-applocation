@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 interface ToastItem {
@@ -18,7 +18,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
-  const toast = (item: Omit<ToastItem, 'id'>) => {
+  const toast = useCallback((item: Omit<ToastItem, 'id'>) => {
     const id = `toast-${Date.now()}-${Math.random()}`;
     setItems((prev) => [...prev, { ...item, id }]);
     if (!item.persist) {
@@ -26,12 +26,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         setItems((prev) => prev.filter((t) => t.id !== id));
       }, 3500);
     }
-  };
+  }, []);
 
-  const dismiss = (id: string) => setItems((prev) => prev.filter((t) => t.id !== id));
+  const dismiss = useCallback((id: string) => setItems((prev) => prev.filter((t) => t.id !== id)), []);
+  const contextValue = useMemo(() => ({ toast }), [toast]);
 
   return (
-    <ToastContext.Provider value={{ toast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
         {items.map((item) => (

@@ -12,6 +12,7 @@ import '../../core/services/media_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/app_dialogs.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'auth_widgets.dart';
@@ -49,8 +50,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   bool _locating = false;
   bool _submitting = false;
 
-  bool get _isPartner =>
-      ref.read(sessionProvider).role == UserRole.partner;
+  bool get _isPartner => ref.read(sessionProvider).role == UserRole.partner;
 
   @override
   void dispose() {
@@ -107,8 +107,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       _locating = false;
       _lat = pos.latitude;
       _lng = pos.longitude;
-      _location.text =
-          addr ??
+      _location.text = addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     });
   }
@@ -151,6 +150,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       showToast(context, 'Detect your current location to continue.');
       return;
     }
+
     if (_idError || _termsError) return;
 
     setState(() => _submitting = true);
@@ -189,7 +189,16 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
   }
 
   Future<void> _logout() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Log out?',
+      message: 'You will return to the login screen.',
+      confirmLabel: 'Log out',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     await ref.read(sessionProvider.notifier).signOut();
+    if (mounted) context.go('/login');
   }
 
   @override
@@ -259,9 +268,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                     prefixIcon: Icon(Icons.handyman_outlined),
                   ),
                   items: [
-                    for (final c
-                        in ref.watch(categoriesProvider).value ??
-                            const <ServiceCategory>[])
+                    for (final c in ref.watch(categoriesProvider).value ??
+                        const <ServiceCategory>[])
                       DropdownMenuItem(value: c.id, child: Text(c.name)),
                   ],
                   validator: (v) =>
@@ -314,7 +322,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _idName ?? 'Upload Aadhaar, PAN or a government ID (max 5 MB)',
+                  _idName ??
+                      'Upload Aadhaar, PAN or a government ID (max 5 MB)',
                   style: const TextStyle(fontSize: 11.5, height: 1.4),
                 ),
                 const SizedBox(height: 10),
@@ -357,9 +366,10 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           label: _submitting ? 'Saving...' : 'Continue',
           onPressed: _submitting ? null : _submit,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         AppButton(
-          label: 'Log out',
+          label: 'Log Out',
+          icon: Icons.logout,
           variant: AppButtonVariant.outline,
           onPressed: _logout,
         ),

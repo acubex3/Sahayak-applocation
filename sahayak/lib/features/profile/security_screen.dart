@@ -25,11 +25,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   bool _location = true;
 
   Widget _check(bool on) => Icon(
-    on ? Icons.check_circle : Icons.radio_button_unchecked,
-    size: 22,
-    color: on ? AppColors.primary : AppColors.muted,
-  );
-
+        on ? Icons.check_circle : Icons.radio_button_unchecked,
+        size: 22,
+        color: on ? AppColors.primary : AppColors.muted,
+      );
 
   Future<void> _changePassword() async {
     final formKey = GlobalKey<FormState>();
@@ -145,9 +144,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     confirmPw.dispose();
     if (values == null || !mounted) return;
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .changePassword(
+      await ref.read(authRepositoryProvider).changePassword(
             currentPassword: values.$1,
             newPassword: values.$2,
           );
@@ -164,7 +161,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _editNominee() async {
@@ -174,9 +172,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     );
     if (result == null || !mounted) return;
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .updateNominee(
+      await ref.read(authRepositoryProvider).updateNominee(
             name: result.$1,
             relation: result.$2,
             mobile: result.$3,
@@ -213,11 +209,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    await ref.read(sessionProvider.notifier).signOut();
-    if (mounted) context.go('/g/home');
-  }
-
   Future<void> _deleteAccount() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -246,12 +237,26 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     if (mounted) context.go('/g/home');
   }
 
+  Future<void> _logOut() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Log out?',
+      message: 'Are you sure you want to log out?',
+      confirmLabel: 'Log out',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await ref.read(sessionProvider.notifier).signOut();
+    if (mounted) context.go('/g/home');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: ScrollPage(
         children: [
           const PageHeader(title: 'Security & Privacy'),
+          const SizedBox(height: 14),
           const SectionHeader('Security'),
           MenuCard(
             children: [
@@ -287,14 +292,15 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
             ),
             clipBehavior: Clip.antiAlias,
             child: Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
+              data:
+                  Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: Column(
                 children: [
                   MenuRow(
                     icon: Icons.policy_outlined,
                     title: 'Privacy, Terms & Policies',
-                    subtitle: 'Privacy, Terms, Location, Payment, Refund & Commission',
+                    subtitle:
+                        'Privacy, Terms, Location, Payment, Refund & Commission',
                     showDivider: false,
                     onTap: () => context.push('/legal'),
                   ),
@@ -314,7 +320,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
               MenuRow(
                 icon: Icons.support_agent_outlined,
                 title: 'Privacy Request or Grievance',
-                subtitle: 'Access, correction or complaint. We reply within 7 days',
+                subtitle:
+                    'Access, correction or complaint. We reply within 7 days',
                 showDivider: false,
                 onTap: _raisePrivacyRequest,
               ),
@@ -324,12 +331,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
           const SectionHeader('Account Settings'),
           MenuCard(
             children: [
-              MenuRow(
-                icon: Icons.logout,
-                title: 'Log Out',
-                subtitle: 'Sign out of this device',
-                onTap: _logout,
-              ),
               MenuRow(
                 icon: Icons.person_remove_outlined,
                 title: 'Delete Account',
@@ -350,6 +351,12 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                 ),
               );
             },
+          ),
+          const SizedBox(height: 16),
+          AppButton(
+            label: 'Log Out',
+            icon: Icons.logout,
+            onPressed: _logOut,
           ),
         ],
       ),
@@ -666,4 +673,3 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     );
   }
 }
-

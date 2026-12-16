@@ -92,9 +92,15 @@ class AuthRepository {
   /// valid to restore. Network failures keep the saved identity so the app
   /// still opens offline; only a rejected refresh token signs the user out.
   Future<Session?> restoreSession() async {
-    final stored = await _store.read();
+    StoredSession? stored;
+    try {
+      stored = await _store.read();
+    } catch (_) {
+      return null;
+    }
     if (stored == null) return null;
-    final role = stored.role == 'partner' ? UserRole.partner : UserRole.customer;
+    final role =
+        stored.role == 'partner' ? UserRole.partner : UserRole.customer;
     final fallback = Session(role: role, name: stored.name, id: stored.id);
     _tokens.setTokens(accessToken: '', refreshToken: stored.refreshToken);
     try {
@@ -193,7 +199,6 @@ class AuthRepository {
       return fallback;
     }
   }
-
 
   /// Refreshes the access token. Concurrent callers share one request because
   /// refresh tokens rotate; a second parallel refresh would invalidate the first.
@@ -314,4 +319,3 @@ class AuthRepository {
     );
   }
 }
-

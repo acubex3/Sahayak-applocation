@@ -58,13 +58,14 @@ public class LiveJobsService {
     private final LiveJobReportRepository reports;
     private final AuthProfileClient authProfiles;
     private final CatalogueClient catalogue;
+    private final LiveJobAccessGuard accessGuard;
     private final Clock clock;
 
     public LiveJobsService(LiveJobRepository jobs, JobCategoryRepository categories,
                            LiveJobAssignmentRepository assignments,
                            LiveJobNotificationRepository notifications,
                            LiveJobReportRepository reports, AuthProfileClient authProfiles,
-                           CatalogueClient catalogue, Clock clock) {
+                           CatalogueClient catalogue, LiveJobAccessGuard accessGuard, Clock clock) {
         this.jobs = jobs;
         this.categories = categories;
         this.assignments = assignments;
@@ -72,6 +73,7 @@ public class LiveJobsService {
         this.reports = reports;
         this.authProfiles = authProfiles;
         this.catalogue = catalogue;
+        this.accessGuard = accessGuard;
         this.clock = clock;
     }
 
@@ -92,6 +94,7 @@ public class LiveJobsService {
         int effectiveRadius = "NEARBY".equals(normalizedFilter) ? Math.min(radiusKm, 20) : radiusKm;
         List<LiveJob> found = jobs.discover(
                 LocalDate.now(clock),
+                clock.instant(),
                 StringUtils.hasText(search) ? search.trim() : null,
                 "ONE_DAY".equals(normalizedFilter) || "MULTIPLE_DAYS".equals(normalizedFilter)
                         ? normalizedFilter : null,
@@ -110,16 +113,22 @@ public class LiveJobsService {
     }
 
     public LiveJobDto create(AuthUser user, CreateJobRequest request) {
-        requireCustomer(user);
+        requireAuthenticated(user);
         validateCoordinates(request.latitude(), request.longitude());
+        boolean promotionalAccess = accessGuard.requireCanPost(user.id());
         LocalDate today = LocalDate.now(clock);
         if (!request.startDate().isAfter(today)) {
             throw ApiException.badRequest("Start date must be in the future");
         }
+        if (request.expiresAt() != null && !request.expiresAt().isAfter(clock.instant())) {
+            throw ApiException.badRequest("Live Job expiry must be in the future");
+        }
         JobCategory category = categories.findByIdAndActiveTrue(request.categoryId())
                 .orElseThrow(() -> ApiException.badRequest("Choose an available work category"));
         LiveJobsProfile profile = authProfiles.getProfile(user.id());
-        requireMatchingProfile(profile, "CUSTOMER");
+        if (!"CUSTOMER".equals(profile.role()) && !"SAHAYAK".equals(profile.role())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only signed-in customers or Sahayaks can post work");
+        }
         String clientName = cleanName(profile.name());
         Instant now = clock.instant();
         String jobCode = "JOB-" + jobs.nextReferenceNumber();
@@ -135,6 +144,7 @@ public class LiveJobsService {
                 profile.mobileVerified(),
                 request.area().trim(),
                 request.city().trim(),
+                clean(request.pincode()),
                 clean(request.landmarkNote()),
                 request.latitude(),
                 request.longitude(),
@@ -143,7 +153,11 @@ public class LiveJobsService {
                 request.workersNeeded(),
                 request.startDate(),
                 request.workingHours().trim(),
+                request.expiresAt(),
                 now);
+        if (promotionalAccess) {
+            job.markPromotionalAccess();
+        }
         jobs.save(job);
         return toJobDto(job, request.latitude(), request.longitude(), job.getStatus());
     }
@@ -201,11 +215,14 @@ public class LiveJobsService {
         requirePartner(user);
         LiveJob job = jobs.findForUpdate(jobId)
                 .orElseThrow(() -> ApiException.notFound("Live Job not found"));
+        Instant now = clock.instant();
         if (job.getClientId().equals(user.id())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You cannot accept your own job");
         }
         if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED
-                || job.getStatus() == LiveJobStatus.IN_PROGRESS || !job.getStartDate().isAfter(LocalDate.now(clock))) {
+                || job.getStatus() == LiveJobStatus.IN_PROGRESS || job.getStatus() == LiveJobStatus.EXPIRED
+                || (job.getExpiresAt() != null && !job.getExpiresAt().isAfter(now))
+                || !job.getStartDate().isAfter(LocalDate.now(clock))) {
             throw ApiException.conflict("This job is no longer accepting workers");
         }
         if (assignments.existsByJobIdAndWorkerId(jobId, user.id())) {
@@ -216,7 +233,6 @@ public class LiveJobsService {
         }
         LiveJobsProfile profile = authProfiles.getProfile(user.id());
         requireMatchingProfile(profile, "SAHAYAK");
-        Instant now = clock.instant();
         Double distance = distanceKm(job.getLatitude(), job.getLongitude(),
                 profile.latitude(), profile.longitude());
         LiveJobAssignment assignment = LiveJobAssignment.accept(
@@ -346,6 +362,11 @@ public class LiveJobsService {
         notifications.delete(notification);
     }
 
+    public int clearNotifications(AuthUser user) {
+        requireAuthenticated(user);
+        return notifications.deleteByUserId(user.id());
+    }
+
     public ReportReceipt report(AuthUser user, ReportRequest request) {
         requireAuthenticated(user);
         LiveJob job = jobs.findById(request.jobId())
@@ -367,15 +388,24 @@ public class LiveJobsService {
                 job.getId(), job.getJobCode(), job.getTitle(), job.getCategoryId(), job.getCategoryName(),
                 job.getDescription(), job.getDescription(), job.getExperiencePreferred(),
                 job.getClientName(), initials(job.getClientName()), job.isClientVerified(), jobsPosted, null,
-                job.getArea(), job.getCity(), job.getLandmarkNote(),
+                job.getArea(), job.getCity(), job.getPincode(), job.getLandmarkNote(),
                 distanceKm(job.getLatitude(), job.getLongitude(), viewerLat, viewerLng),
                 roundCoordinate(job.getLatitude()), roundCoordinate(job.getLongitude()),
                 job.getDailyRateInr(), job.getDurationDays(), job.getTotalVacancies(),
-                job.getAcceptedCount(), status, job.getStartDate(), job.getWorkingHours(), job.getCreatedAt());
+                job.getAcceptedCount(), status, job.getStartDate(), job.getWorkingHours(),
+                job.getExpiresAt(), job.getCreatedAt(), job.isPromotionalAccess());
     }
 
     private LiveJobStatus displayStatus(LiveJob job) {
-        if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED) {
+        if (job.getExpiresAt() != null && !job.getExpiresAt().isAfter(clock.instant())
+                && job.getStatus() != LiveJobStatus.CANCELLED
+                && job.getStatus() != LiveJobStatus.COMPLETED) {
+            job.markExpired(clock.instant());
+            jobs.save(job);
+            return LiveJobStatus.EXPIRED;
+        }
+        if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED
+                || job.getStatus() == LiveJobStatus.EXPIRED) {
             return job.getStatus();
         }
         if (!job.getStartDate().isAfter(LocalDate.now(clock)) && job.getAcceptedCount() > 0) {

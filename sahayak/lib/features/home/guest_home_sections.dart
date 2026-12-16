@@ -395,12 +395,11 @@ class HomeFaqSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('Frequently Asked Questions'),
-        for (final f in FaqContent.homeFaqs)
-          FaqTile(question: f.question, answer: f.answer),
+        SectionHeader('Frequently Asked Questions'),
+        FaqList(items: FaqContent.homeFaqs),
       ],
     );
   }

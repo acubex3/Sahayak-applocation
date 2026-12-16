@@ -18,4 +18,8 @@ public interface LiveJobNotificationRepository extends JpaRepository<LiveJobNoti
     @Modifying
     @Query("update LiveJobNotification n set n.read = true where n.userId = :userId and n.read = false")
     int markAllRead(@Param("userId") UUID userId);
+
+    @Modifying
+    @Query("delete from LiveJobNotification n where n.userId = :userId")
+    int deleteByUserId(@Param("userId") UUID userId);
 }

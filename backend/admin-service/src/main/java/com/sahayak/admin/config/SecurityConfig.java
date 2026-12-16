@@ -32,7 +32,8 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/admin/auth/login", "/actuator/health").permitAll()
+                        .requestMatchers("/internal/v1/app-config/payment").permitAll()
+                        .requestMatchers("/app/config", "/api/v1/app/config", "/api/v1/admin/auth/login", "/actuator/health").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) ->
                         writeUnauthorized(response, mapper)))

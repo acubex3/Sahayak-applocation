@@ -13,6 +13,7 @@ import '../../core/widgets/scroll_page.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
+import 'live_jobs_banner.dart';
 
 String _cityLabel(String? address) {
   final city = cityFromAddress(address ?? '');
@@ -75,7 +76,10 @@ class UserHomeScreen extends ConsumerWidget {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            _cityLabel(ref.watch(userProfileProvider).valueOrNull?.locationLabel),
+                            _cityLabel(ref
+                                .watch(userProfileProvider)
+                                .valueOrNull
+                                ?.locationLabel),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -129,6 +133,9 @@ class UserHomeScreen extends ConsumerWidget {
               ],
             ],
           ),
+        const SizedBox(height: 16),
+        const LiveJobsBanner(),
+        const SizedBox(height: 18),
         const SectionHeader(
           'Nearby Sahayaks',
           trailing: Text(
@@ -159,11 +166,15 @@ class UserHomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 6),
-        const AdCard(
-          title: 'Home Inverter & Battery Care',
-          body: 'Book an annual power-backup checkup with 20% off first visit.',
-          domain: 'powercare.example',
-          icon: Icons.battery_charging_full,
+        const MetaAdSlot(
+          placementId: 'customer-home-inline',
+          fallback: AdCard(
+            title: 'Home Inverter & Battery Care',
+            body:
+                'Book an annual power-backup checkup with 20% off first visit.',
+            domain: 'powercare.example',
+            icon: Icons.battery_charging_full,
+          ),
         ),
       ],
     );

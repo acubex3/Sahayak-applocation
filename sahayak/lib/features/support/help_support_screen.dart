@@ -24,7 +24,6 @@ class HelpSupportScreen extends ConsumerStatefulWidget {
 }
 
 class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
-
   final _formKey = GlobalKey<FormState>();
   final _subject = TextEditingController();
   final _description = TextEditingController();
@@ -80,10 +79,10 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
     setState(() => _submitting = true);
     try {
       final ticket = await ref.read(supportTicketsProvider.notifier).submit(
-        category: _category,
-        subject: _subject.text,
-        description: _description.text,
-      );
+            category: _category,
+            subject: _subject.text,
+            description: _description.text,
+          );
       if (!mounted) return;
       _subject.clear();
       _description.clear();
@@ -91,17 +90,20 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
       await showSuccessDialog(
         context,
         title: 'Support Request Submitted',
-        message: 'Reference ${ticket.reference}. Our support team will respond shortly.',
+        message:
+            'Reference ${ticket.reference}. Our support team will respond shortly.',
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      showToast(context, 'Could not send your request. Check your connection and try again.');
+      showToast(context,
+          'Could not send your request. Check your connection and try again.');
     }
   }
 
   @override
-  Widget build(BuildContext context) {    final role = ref.watch(sessionProvider).role;
+  Widget build(BuildContext context) {
+    final role = ref.watch(sessionProvider).role;
     final tickets = ref.watch(supportTicketsProvider);
     final faqs = role == UserRole.partner
         ? FaqContent.partnerFaqs
@@ -134,8 +136,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
             ],
           ),
           const SectionHeader('Frequently Asked Questions'),
-          for (final f in faqs)
-            FaqTile(question: f.question, answer: f.answer),
+          FaqList(items: faqs),
           const SectionHeader('Report an Issue'),
           SoftCard(
             child: Form(
@@ -189,7 +190,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
             ),
           ),
           const SectionHeader('Your Support Requests'),
-          for (final t in tickets.where((t) => t.status != SupportTicketStatus.resolved))
+          for (final t
+              in tickets.where((t) => t.status != SupportTicketStatus.resolved))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: SoftCard(

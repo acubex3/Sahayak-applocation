@@ -70,6 +70,8 @@ class Sahayak {
     this.photoPath,
     this.lat,
     this.lng,
+    this.online = false,
+    this.lastSeenAt,
     this.media = const [],
   });
 
@@ -95,6 +97,8 @@ class Sahayak {
   final String? photoPath;
   final double? lat;
   final double? lng;
+  final bool online;
+  final DateTime? lastSeenAt;
   final List<WorkMedia> media;
 
   bool get isAvailable => availability == Availability.available;
@@ -122,6 +126,8 @@ class Sahayak {
         photoPath: photoPath,
         lat: lat,
         lng: lng,
+        online: online,
+        lastSeenAt: lastSeenAt,
         media: items,
       );
 
@@ -150,18 +156,18 @@ enum BookingStatus {
 
 extension BookingStatusX on BookingStatus {
   String get label => switch (this) {
-    BookingStatus.pending => 'Pending',
-    BookingStatus.accepted => 'Accepted',
-    BookingStatus.onTheWay => 'On the way',
-    BookingStatus.arrived => 'Arrived',
-    BookingStatus.startOtpVerified => 'Starting service',
-    BookingStatus.inProgress => 'In progress',
-    BookingStatus.completionSubmitted => 'Awaiting completion OTP',
-    BookingStatus.completionOtpVerified => 'Finishing',
-    BookingStatus.completed => 'Completed',
-    BookingStatus.declined => 'Declined',
-    BookingStatus.cancelled => 'Cancelled',
-  };
+        BookingStatus.pending => 'Pending',
+        BookingStatus.accepted => 'Accepted',
+        BookingStatus.onTheWay => 'On the way',
+        BookingStatus.arrived => 'Arrived',
+        BookingStatus.startOtpVerified => 'Starting service',
+        BookingStatus.inProgress => 'In progress',
+        BookingStatus.completionSubmitted => 'Awaiting completion OTP',
+        BookingStatus.completionOtpVerified => 'Finishing',
+        BookingStatus.completed => 'Completed',
+        BookingStatus.declined => 'Declined',
+        BookingStatus.cancelled => 'Cancelled',
+      };
 
   /// Service has been accepted and is under way (travel -> completion).
   bool get isActive =>
@@ -265,14 +271,14 @@ class Booking {
     this.offerBy,
     this.isPaid = false,
     this.paymentTransactionId,
+    this.paymentStatus = 'PAY_AFTER_SERVICE',
     this.destinationLat,
     this.destinationLng,
     this.rating,
     this.review,
   });
 
-  /// Maps a booking-service `BookingDto`. Phone numbers, destination
-  /// coordinates and payment status are not part of that API yet.
+  /// Maps a booking-service `BookingDto`.
   factory Booking.fromJson(Map<String, dynamic> j) {
     final c = j['completion'] as Map<String, dynamic>?;
     return Booking(
@@ -327,6 +333,7 @@ class Booking {
       offerId: j['offerId'] as String?,
       offerAmount: (j['offerAmount'] as num?)?.toInt(),
       offerBy: j['offerBy'] as String?,
+      paymentStatus: j['paymentStatus'] as String? ?? 'PAY_AFTER_SERVICE',
       rating: (j['rating'] as num?)?.toInt(),
       review: j['review'] as String?,
     );
@@ -374,6 +381,7 @@ class Booking {
 
   final bool isPaid;
   final String? paymentTransactionId;
+  final String paymentStatus;
   final double? destinationLat;
   final double? destinationLng;
 
@@ -398,47 +406,52 @@ class Booking {
     int? version,
     bool? isPaid,
     String? paymentTransactionId,
-  }) => Booking(
-    id: id,
-    reference: reference,
-    customerId: customerId,
-    customerName: customerName,
-    customerPhone: customerPhone,
-    sahayakId: sahayakId,
-    sahayakName: sahayakName,
-    sahayakTitle: sahayakTitle,
-    sahayakPhone: sahayakPhone,
-    categoryName: categoryName,
-    service: service,
-    requirements: requirements,
-    address: address,
-    scheduledAt: scheduledAt ?? this.scheduledAt,
-    baseAmount: baseAmount,
-    status: status ?? this.status,
-    createdAt: createdAt,
-    urgent: urgent,
-    etaMinutes: etaMinutes ?? this.etaMinutes,
-    acceptedAt: acceptedAt ?? this.acceptedAt,
-    startedAt: startedAt ?? this.startedAt,
-    completedAt: completedAt ?? this.completedAt,
-    declineReason: declineReason ?? this.declineReason,
-    completion: completion ?? this.completion,
-    history: history ?? this.history,
-    version: version ?? this.version,
-    priceAgreementEnabled: priceAgreementEnabled,
-    offerId: offerId,
-    offerAmount: offerAmount,
-    offerBy: offerBy,
-    isPaid: isPaid ?? this.isPaid,
-    paymentTransactionId: paymentTransactionId ?? this.paymentTransactionId,
-    destinationLat: destinationLat,
-    destinationLng: destinationLng,
-    rating: rating,
-    review: review,
-  );
+    String? paymentStatus,
+  }) =>
+      Booking(
+        id: id,
+        reference: reference,
+        customerId: customerId,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        sahayakId: sahayakId,
+        sahayakName: sahayakName,
+        sahayakTitle: sahayakTitle,
+        sahayakPhone: sahayakPhone,
+        categoryName: categoryName,
+        service: service,
+        requirements: requirements,
+        address: address,
+        scheduledAt: scheduledAt ?? this.scheduledAt,
+        baseAmount: baseAmount,
+        status: status ?? this.status,
+        createdAt: createdAt,
+        urgent: urgent,
+        etaMinutes: etaMinutes ?? this.etaMinutes,
+        acceptedAt: acceptedAt ?? this.acceptedAt,
+        startedAt: startedAt ?? this.startedAt,
+        completedAt: completedAt ?? this.completedAt,
+        declineReason: declineReason ?? this.declineReason,
+        completion: completion ?? this.completion,
+        history: history ?? this.history,
+        version: version ?? this.version,
+        priceAgreementEnabled: priceAgreementEnabled,
+        offerId: offerId,
+        offerAmount: offerAmount,
+        offerBy: offerBy,
+        isPaid: isPaid ?? this.isPaid,
+        paymentTransactionId: paymentTransactionId ?? this.paymentTransactionId,
+        paymentStatus: paymentStatus ?? this.paymentStatus,
+        destinationLat: destinationLat,
+        destinationLng: destinationLng,
+        rating: rating,
+        review: review,
+      );
 }
 
 enum NotificationKind { booking, update, jobAlert, commission }
+
+enum NotificationSource { notifications, liveJobs }
 
 class AppNotification {
   const AppNotification({
@@ -451,6 +464,9 @@ class AppNotification {
     this.unread = false,
     this.highlight = false,
     this.bookingId,
+    this.jobId,
+    this.source = NotificationSource.notifications,
+    this.createdAt,
   });
 
   final String id;
@@ -464,18 +480,24 @@ class AppNotification {
 
   /// When set, tapping the notification opens that booking.
   final String? bookingId;
+  final String? jobId;
+  final NotificationSource source;
+  final DateTime? createdAt;
 
   AppNotification copyWith({bool? unread}) => AppNotification(
-    id: id,
-    title: title,
-    body: body,
-    timeLabel: timeLabel,
-    icon: icon,
-    kind: kind,
-    unread: unread ?? this.unread,
-    highlight: highlight,
-    bookingId: bookingId,
-  );
+        id: id,
+        title: title,
+        body: body,
+        timeLabel: timeLabel,
+        icon: icon,
+        kind: kind,
+        unread: unread ?? this.unread,
+        highlight: highlight,
+        bookingId: bookingId,
+        jobId: jobId,
+        source: source,
+        createdAt: createdAt,
+      );
 }
 
 class Session {
@@ -510,7 +532,13 @@ class FaqItem {
 
 // ------------------------------------------------------------ Subscriptions
 
-enum SubscriptionStatus { none, pendingVerification, active, expired, cancelled }
+enum SubscriptionStatus {
+  none,
+  pendingVerification,
+  active,
+  expired,
+  cancelled
+}
 
 class SubscriptionPlan {
   const SubscriptionPlan({
@@ -628,6 +656,39 @@ class PaymentRecord {
   final CommissionBreakdown? commission;
   final String? referenceLabel;
   final String? failureReason;
+
+  factory PaymentRecord.fromJson(Map<String, dynamic> json) {
+    final purpose = switch (json['purpose'] as String) {
+      'BOOKING' => PaymentPurpose.booking,
+      'COMMISSION_SETTLEMENT' => PaymentPurpose.commissionSettlement,
+      'SUBSCRIPTION' => PaymentPurpose.subscription,
+      _ => throw const FormatException('Unknown payment purpose'),
+    };
+    final status = switch (json['status'] as String) {
+      'PAID' => PaymentStatus.paid,
+      'FAILED' => PaymentStatus.failed,
+      'CANCELLED' => PaymentStatus.cancelled,
+      'REFUNDED' => PaymentStatus.refunded,
+      'PENDING' => PaymentStatus.pending,
+      _ => PaymentStatus.created,
+    };
+    return PaymentRecord(
+      id: json['id'] as String,
+      orderId: json['orderId'] as String? ?? '',
+      paymentId: json['paymentId'] as String?,
+      purpose: purpose,
+      title: switch (purpose) {
+        PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
+        PaymentPurpose.subscription =>
+          'Sahayak Subscription${json['referenceId'] == null ? '' : ' · ${json['referenceId']}'}',
+        PaymentPurpose.booking => 'Service Booking Payment',
+      },
+      amountInr: (json['amountInr'] as num).toInt(),
+      status: status,
+      createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+      referenceLabel: json['referenceId'] as String?,
+    );
+  }
 }
 
 // ------------------------------------------------------ Editable Profiles
@@ -668,18 +729,19 @@ class UserProfileData {
     String? photoPath,
     bool clearPhoto = false,
     bool? mobileVerified,
-  }) => UserProfileData(
-    id: id,
-    fullName: fullName ?? this.fullName,
-    mobile: mobile ?? this.mobile,
-    email: email ?? this.email,
-    address: address ?? this.address,
-    locationLabel: locationLabel ?? this.locationLabel,
-    latitude: latitude ?? this.latitude,
-    longitude: longitude ?? this.longitude,
-    photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
-    mobileVerified: mobileVerified ?? this.mobileVerified,
-  );
+  }) =>
+      UserProfileData(
+        id: id,
+        fullName: fullName ?? this.fullName,
+        mobile: mobile ?? this.mobile,
+        email: email ?? this.email,
+        address: address ?? this.address,
+        locationLabel: locationLabel ?? this.locationLabel,
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+        mobileVerified: mobileVerified ?? this.mobileVerified,
+      );
 }
 
 class SahayakProfileData {
@@ -733,23 +795,24 @@ class SahayakProfileData {
     String? photoPath,
     bool clearPhoto = false,
     bool? mobileVerified,
-  }) => SahayakProfileData(
-    id: id,
-    fullName: fullName ?? this.fullName,
-    mobile: mobile ?? this.mobile,
-    email: email ?? this.email,
-    shopName: shopName ?? this.shopName,
-    serviceAddress: serviceAddress ?? this.serviceAddress,
-    locationLabel: locationLabel ?? this.locationLabel,
-    about: about ?? this.about,
-    categoryIds: categoryIds ?? this.categoryIds,
-    upiId: upiId ?? this.upiId,
-    serviceRadiusKm: serviceRadiusKm ?? this.serviceRadiusKm,
-    latitude: latitude ?? this.latitude,
-    longitude: longitude ?? this.longitude,
-    photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
-    mobileVerified: mobileVerified ?? this.mobileVerified,
-  );
+  }) =>
+      SahayakProfileData(
+        id: id,
+        fullName: fullName ?? this.fullName,
+        mobile: mobile ?? this.mobile,
+        email: email ?? this.email,
+        shopName: shopName ?? this.shopName,
+        serviceAddress: serviceAddress ?? this.serviceAddress,
+        locationLabel: locationLabel ?? this.locationLabel,
+        about: about ?? this.about,
+        categoryIds: categoryIds ?? this.categoryIds,
+        upiId: upiId ?? this.upiId,
+        serviceRadiusKm: serviceRadiusKm ?? this.serviceRadiusKm,
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+        mobileVerified: mobileVerified ?? this.mobileVerified,
+      );
 }
 
 // ------------------------------------------- Working Hours & Scheduling
@@ -802,21 +865,24 @@ class WorkingHoursDay {
     bool clearBreak = false,
     int? slotDurationMinutes,
     int? bufferMinutes,
-  }) => WorkingHoursDay(
-    weekday: weekday,
-    isWorking: isWorking ?? this.isWorking,
-    startHour: startHour ?? this.startHour,
-    startMinute: startMinute ?? this.startMinute,
-    endHour: endHour ?? this.endHour,
-    endMinute: endMinute ?? this.endMinute,
-    breakStartHour: clearBreak ? null : (breakStartHour ?? this.breakStartHour),
-    breakStartMinute:
-        clearBreak ? null : (breakStartMinute ?? this.breakStartMinute),
-    breakEndHour: clearBreak ? null : (breakEndHour ?? this.breakEndHour),
-    breakEndMinute: clearBreak ? null : (breakEndMinute ?? this.breakEndMinute),
-    slotDurationMinutes: slotDurationMinutes ?? this.slotDurationMinutes,
-    bufferMinutes: bufferMinutes ?? this.bufferMinutes,
-  );
+  }) =>
+      WorkingHoursDay(
+        weekday: weekday,
+        isWorking: isWorking ?? this.isWorking,
+        startHour: startHour ?? this.startHour,
+        startMinute: startMinute ?? this.startMinute,
+        endHour: endHour ?? this.endHour,
+        endMinute: endMinute ?? this.endMinute,
+        breakStartHour:
+            clearBreak ? null : (breakStartHour ?? this.breakStartHour),
+        breakStartMinute:
+            clearBreak ? null : (breakStartMinute ?? this.breakStartMinute),
+        breakEndHour: clearBreak ? null : (breakEndHour ?? this.breakEndHour),
+        breakEndMinute:
+            clearBreak ? null : (breakEndMinute ?? this.breakEndMinute),
+        slotDurationMinutes: slotDurationMinutes ?? this.slotDurationMinutes,
+        bufferMinutes: bufferMinutes ?? this.bufferMinutes,
+      );
 }
 
 class BlockedSlot {

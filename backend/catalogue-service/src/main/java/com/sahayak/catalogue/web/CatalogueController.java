@@ -82,6 +82,12 @@ public class CatalogueController {
         return ApiResponse.ok(catalogueService.listingStatus(authentication.getName()));
     }
 
+    @PostMapping("/sahayaks/me/heartbeat")
+    public ApiResponse<Void> heartbeat(Authentication authentication) {
+        catalogueService.heartbeat(authentication.getName());
+        return ApiResponse.ok(null);
+    }
+
     @PostMapping("/sahayaks/me/accept")
     public ApiResponse<ListingStatusDto> acceptListing(Authentication authentication) {
         return ApiResponse.ok(catalogueService.acceptListing(authentication.getName()),

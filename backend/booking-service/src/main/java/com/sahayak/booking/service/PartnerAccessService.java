@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +45,27 @@ public class PartnerAccessService {
     }
 
     @Transactional
+    public GrantDto grantPaidSubscription(UUID partnerId, String planType, UUID paymentOrderId, int durationDays) {
+        if (durationDays <= 0) {
+            throw ApiException.badRequest("Subscription duration is invalid");
+        }
+        String reason = "SUBSCRIPTION:" + planType + ":" + paymentOrderId;
+        var existing = grants.findByPartnerIdAndReason(partnerId, reason);
+        if (existing.isPresent()) {
+            return GrantDto.from(existing.get());
+        }
+        Instant now = clock.instant();
+        Instant startsAt = grants.findByPartnerIdOrderByCreatedAtDesc(partnerId).stream()
+                .filter(grant -> grant.getRevokedAt() == null && grant.getExpiresAt().isAfter(now))
+                .map(PartnerAccessGrant::getExpiresAt)
+                .max(Instant::compareTo)
+                .orElse(now);
+        Instant expiresAt = startsAt.plus(Duration.ofDays(durationDays));
+        return GrantDto.from(grants.save(new PartnerAccessGrant(
+                partnerId, startsAt, expiresAt, reason, "PAYMENT", now)));
+    }
+
+    @Transactional
     public GrantDto revoke(UUID partnerId, UUID grantId, String actor) {
         PartnerAccessGrant grant = grants.findForUpdate(grantId, partnerId)
                 .orElseThrow(() -> ApiException.notFound("Access grant not found"));
@@ -55,5 +77,12 @@ public class PartnerAccessService {
         if (grants.findActiveForUpdate(partnerId, clock.instant()).isEmpty()) {
             throw ApiException.conflict("No active access. Contact admin; subscriptions are not available yet");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasActiveAccess(UUID partnerId) {
+        Instant now = clock.instant();
+        return grants.existsByPartnerIdAndRevokedAtIsNullAndStartsAtLessThanEqualAndExpiresAtGreaterThan(
+                partnerId, now, now);
     }
 }

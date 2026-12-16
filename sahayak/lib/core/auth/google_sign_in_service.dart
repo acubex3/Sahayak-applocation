@@ -30,6 +30,11 @@ class GoogleSignInService {
     return account.authentication.idToken;
   }
 
+  Future<void> signOut() async {
+    await _ensureInitialized();
+    await GoogleSignIn.instance.signOut();
+  }
+
   /// Web: the rendered Google button emits sign-in events. Yields one ID token per sign-in.
   Stream<String> webIdTokens() async* {
     await _ensureInitialized();

@@ -2,15 +2,18 @@ package com.sahayak.booking.repository;
 
 import com.sahayak.booking.domain.Booking;
 import com.sahayak.booking.domain.BookingStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
@@ -20,6 +23,12 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     List<Booking> findTop500ByOrderByCreatedAtDesc();
 
     Page<Booking> findBySahayakIdOrderByScheduledAtDesc(String sahayakId, Pageable pageable);
+
+    List<Booking> findBySahayakIdAndStatus(String sahayakId, BookingStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> findForUpdate(@Param("id") UUID id);
 
     boolean existsByCustomerIdAndSahayakIdAndStatusAndScheduledAt(UUID customerId, String sahayakId,
                                                                   BookingStatus status, Instant scheduledAt);

@@ -34,6 +34,12 @@ sahayak:
   internal:
     # Guards /internal/** endpoints called by admin-service. Must match admin-service's INTERNAL_TOKEN.
     token: ${INTERNAL_TOKEN:}
+  admin:
+    base-url: ${ADMIN_URL:http://localhost:8085}
   otp:
     ttl-minutes: 15
     max-attempts: 5
+  raju:
+    enabled: ${RAJU_AI_ENABLED:false}
+    api-key: ${RAJU_AI_API_KEY:}
+    model-id: ${RAJU_AI_MODEL_ID:gemini-3.6-flash}

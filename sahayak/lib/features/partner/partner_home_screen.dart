@@ -18,6 +18,7 @@ import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
+import '../home/live_jobs_banner.dart';
 import 'partner_widgets.dart';
 
 class PartnerListingBanner extends ConsumerWidget {
@@ -106,6 +107,8 @@ class PartnerHomeScreen extends ConsumerWidget {
               sameDay(b.completedAt!, now),
         )
         .toList();
+    final totalCompleted =
+        all.where((b) => b.status == BookingStatus.completed).length;
     final todayEarnings = doneToday.fold<int>(0, (a, b) => a + b.finalAmount);
     final newRequest = requests.isEmpty ? null : requests.first;
 
@@ -146,8 +149,10 @@ class PartnerHomeScreen extends ConsumerWidget {
                     size: 46,
                     ring: true,
                     bg: Colors.white,
-                    photoPath:
-                        ref.watch(sahayakProfileProvider).valueOrNull?.photoPath,
+                    photoPath: ref
+                        .watch(sahayakProfileProvider)
+                        .valueOrNull
+                        ?.photoPath,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -186,7 +191,7 @@ class PartnerHomeScreen extends ConsumerWidget {
                   _stat(bookingsUnavailable ? '--' : rupees(todayEarnings),
                       'Today',
                       mono: true),
-                  _stat(bookingsUnavailable ? '--' : '${doneToday.length}',
+                  _stat(bookingsUnavailable ? '--' : '$totalCompleted',
                       'Jobs Done'),
                   _stat('4.9 ★', 'Rating'),
                 ],
@@ -196,6 +201,8 @@ class PartnerHomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         FreeClientsCard(quota: FreeQuota.of(all)),
+        const SizedBox(height: 16),
+        const LiveJobsBanner(),
         SectionHeader(
           'New Request',
           trailing: newRequest != null && newRequest.urgent
@@ -299,12 +306,15 @@ class PartnerHomeScreen extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 6),
-        const AdCard(
-          title: 'Pro Electrician Tool Kit',
-          body:
-              'Save 25% on insulated multimeter & driver sets for Sahayak partners.',
-          domain: 'protools.example',
-          icon: Icons.handyman,
+        const MetaAdSlot(
+          placementId: 'partner-home-inline',
+          fallback: AdCard(
+            title: 'Pro Electrician Tool Kit',
+            body:
+                'Save 25% on insulated multimeter & driver sets for Sahayak partners.',
+            domain: 'protools.example',
+            icon: Icons.handyman,
+          ),
         ),
       ],
     );

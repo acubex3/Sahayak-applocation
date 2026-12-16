@@ -154,7 +154,8 @@ public final class BookingDtos {
             String customerPhone,
             String sahayakPhone,
             Integer rating,
-            String review) {
+            String review,
+            String paymentStatus) {
 
         public static BookingDto from(Booking b) {
             boolean contact = b.contactVisible();
@@ -190,7 +191,8 @@ public final class BookingDtos {
                     contact ? b.getCustomerPhone() : null,
                     contact ? b.getSahayakPhone() : null,
                     b.getRating(),
-                    b.getReviewText());
+                    b.getReviewText(),
+                    b.getPaymentStatus().name());
         }
     }
 

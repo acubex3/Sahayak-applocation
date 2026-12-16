@@ -133,6 +133,13 @@ public class CatalogueService {
     }
 
     @Transactional
+    public void heartbeat(String sahayakId) {
+        Sahayak sahayak = sahayakRepository.findById(sahayakId)
+                .orElseThrow(() -> ApiException.notFound("Listing not found"));
+        sahayak.heartbeat(Instant.now());
+    }
+
+    @Transactional
     public ListingStatusDto acceptListing(String sahayakId) {
         Sahayak sahayak = sahayakRepository.findById(sahayakId)
                 .orElseThrow(() -> ApiException.notFound("Listing not found"));

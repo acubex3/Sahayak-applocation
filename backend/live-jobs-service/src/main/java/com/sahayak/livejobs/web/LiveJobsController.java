@@ -100,6 +100,11 @@ public class LiveJobsController {
         return ApiResponse.ok(null);
     }
 
+    @DeleteMapping("/notifications")
+    public ApiResponse<Integer> clearNotifications(@AuthenticationPrincipal AuthUser user) {
+        return ApiResponse.ok(service.clearNotifications(user));
+    }
+
     @GetMapping("/{id}/applicants")
     public ApiResponse<List<ApplicantDto>> applicants(@AuthenticationPrincipal AuthUser user,
                                                        @PathVariable UUID id) {

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +31,7 @@ public interface LiveJobRepository extends JpaRepository<LiveJob, UUID> {
     @Query(value = """
             select * from live_jobs j
             where j.status in ('OPEN', 'PARTIALLY_FILLED', 'FULLY_FILLED')
+              and (j.expires_at is null or j.expires_at > :now)
               and j.start_date >= :today
               and (:search is null
                    or lower(j.title) like concat('%', lower(:search), '%')
@@ -48,7 +50,8 @@ public interface LiveJobRepository extends JpaRepository<LiveJob, UUID> {
             order by j.created_at desc
             limit :resultLimit
             """, nativeQuery = true)
-    List<LiveJob> discover(@Param("today") LocalDate today, @Param("search") String search,
+    List<LiveJob> discover(@Param("today") LocalDate today, @Param("now") Instant now,
+                           @Param("search") String search,
                            @Param("durationFilter") String durationFilter,
                            @Param("lat") Double lat, @Param("lng") Double lng,
                            @Param("radiusKm") int radiusKm, @Param("resultLimit") int resultLimit);

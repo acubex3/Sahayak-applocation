@@ -11,4 +11,6 @@ public interface PartnerLinkRepository extends JpaRepository<PartnerLink, UUID> 
     boolean existsBySahayakId(String sahayakId);
 
     Optional<PartnerLink> findBySahayakId(String sahayakId);
+
+    Optional<PartnerLink> findByUserId(UUID userId);
 }

@@ -76,6 +76,11 @@ public class NotificationService {
     }
 
     @Transactional
+    public int clearAll(UUID userId) {
+        return repository.deleteByUserId(userId);
+    }
+
+    @Transactional
     public NotificationDto create(CreateNotificationRequest request) {
         Notification notification = new Notification(
                 request.userId(),

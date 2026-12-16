@@ -134,6 +134,10 @@ class ApiSahayakRepository implements SahayakRepository {
       photoPath: '${_api.baseUrl}/auth/partners/${Uri.encodeComponent(s['id'] as String)}/photo',
       lat: (detail?['lat'] as num?)?.toDouble(),
       lng: (detail?['lng'] as num?)?.toDouble(),
+      online: s['online'] == true,
+      lastSeenAt: s['lastSeenAt'] == null
+          ? null
+          : DateTime.tryParse(s['lastSeenAt'] as String)?.toLocal(),
     );
   }
 

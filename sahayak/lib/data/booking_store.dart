@@ -122,7 +122,7 @@ class BookingStore extends Notifier<List<Booking>> {
     state = [...state];
   }
 
-  /// Fields the backend does not return yet (payment status) are kept locally.
+  /// Preserve local receipt fields that are not part of the booking API.
   Booking _keepLocalFields(Booking fresh) {
     for (final old in state) {
       if (old.id == fresh.id) {
@@ -290,7 +290,8 @@ class BookingStore extends Notifier<List<Booking>> {
           ? (await ref.read(sahayakProfileProvider.future)).mobile
           : (await ref.read(userProfileProvider.future)).mobile;
       final digits = raw.replaceAll(RegExp(r'\D'), '');
-      final ten = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+      final ten =
+          digits.length > 10 ? digits.substring(digits.length - 10) : digits;
       return RegExp(r'^[6-9]\d{9}$').hasMatch(ten) ? ten : null;
     } catch (_) {
       return null;
@@ -343,7 +344,10 @@ class BookingStore extends Notifier<List<Booking>> {
     await _action(
       ApiEndpoints.bookingAccept(id),
       body: booking.priceAgreementEnabled
-          ? {'version': booking.version, if (phone != null) 'sahayakPhone': phone}
+          ? {
+              'version': booking.version,
+              if (phone != null) 'sahayakPhone': phone
+            }
           : null,
     );
   }

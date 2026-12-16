@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/l10n/l10n.dart';
 
+import '../../app/config/app_config.dart';
 import '../../data/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -209,6 +211,41 @@ class _PromoBannerState extends State<PromoBanner> {
 
 /// Placeholder ad card matching the "Google Ads" card in the designs.
 /// Swap for a real AdMob native ad widget when ads are enabled.
+typedef MetaAdBuilder = Widget? Function(
+  BuildContext context,
+  String placementId,
+  Widget fallback,
+);
+
+final metaAdBuilderProvider = Provider<MetaAdBuilder?>((ref) => null);
+
+class MetaAdSlot extends ConsumerWidget {
+  const MetaAdSlot({
+    super.key,
+    required this.placementId,
+    required this.fallback,
+    this.builder,
+  });
+
+  final String placementId;
+  final Widget fallback;
+  final MetaAdBuilder? builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ValueListenableBuilder<int>(
+      valueListenable: AppConfig.runtimeConfigRevision,
+      builder: (context, _, __) {
+        final buildAd = AppConfig.adProvider == 'ADMOB' &&
+                AppConfig.isAdPlacementEnabled('native')
+            ? builder ?? ref.watch(metaAdBuilderProvider)
+            : null;
+        return buildAd?.call(context, placementId, fallback) ?? fallback;
+      },
+    );
+  }
+}
+
 class AdCard extends StatelessWidget {
   const AdCard({
     super.key,
@@ -390,6 +427,14 @@ class CategoryGrid extends StatelessWidget {
 // ---------------------------------------------------------- Provider cards
 
 /// Compact row used on the user home screen ("Nearby Sahayaks").
+String _presenceTime(DateTime lastSeen) {
+  final diff = DateTime.now().difference(lastSeen);
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays == 1) return 'yesterday';
+  return '${diff.inDays}d ago';
+}
+
 class NearbySahayakRow extends StatelessWidget {
   const NearbySahayakRow({
     super.key,
@@ -409,7 +454,8 @@ class NearbySahayakRow extends StatelessWidget {
       onTap: onOpen,
       child: Row(
         children: [
-          AvatarCircle(name: sahayak.name, size: 44, photoPath: sahayak.photoPath),
+          AvatarCircle(
+              name: sahayak.name, size: 44, photoPath: sahayak.photoPath),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -437,6 +483,21 @@ class NearbySahayakRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.caption,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  sahayak.online
+                      ? 'Online'
+                      : sahayak.lastSeenAt == null
+                          ? 'Last seen recently'
+                          : 'Last seen ${_presenceTime(sahayak.lastSeenAt!)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: sahayak.online ? AppColors.success : AppColors.muted,
+                  ),
                 ),
               ],
             ),
@@ -481,7 +542,8 @@ class SahayakCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AvatarCircle(name: sahayak.name, size: 46, photoPath: sahayak.photoPath),
+              AvatarCircle(
+                  name: sahayak.name, size: 46, photoPath: sahayak.photoPath),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -507,6 +569,21 @@ class SahayakCard extends StatelessWidget {
                     Text(
                       '${sahayak.experienceYears} yrs exp · ${sahayak.distanceLabel} · ${sahayak.rating} ★ (${sahayak.reviewCount})',
                       style: AppText.caption,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      sahayak.online
+                          ? 'Online'
+                          : sahayak.lastSeenAt == null
+                              ? 'Availability unknown'
+                              : 'Last seen ${_presenceTime(sahayak.lastSeenAt!)}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: sahayak.online
+                            ? AppColors.success
+                            : AppColors.muted,
+                      ),
                       maxLines: 2,
                     ),
                   ],
@@ -537,7 +614,8 @@ class SahayakCard extends StatelessWidget {
                         child: Icon(
                           isFavourite ? Icons.favorite : Icons.favorite_border,
                           size: 20,
-                          color: isFavourite ? AppColors.error : AppColors.muted,
+                          color:
+                              isFavourite ? AppColors.error : AppColors.muted,
                         ),
                       ),
                     ),
@@ -553,7 +631,9 @@ class SahayakCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                sahayak.visitFee == 0 ? 'No visit fee' : '${rupees(sahayak.visitFee)} / visit',
+                sahayak.visitFee == 0
+                    ? 'No visit fee'
+                    : '${rupees(sahayak.visitFee)} / visit',
                 style: AppText.caption,
               ),
               const Spacer(),

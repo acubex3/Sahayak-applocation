@@ -59,21 +59,43 @@ class PillNavBar extends StatelessWidget {
                         children: [
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
-                            width: 52,
-                            height: 30,
+                            width: items[i].label == 'Raju AI' ? 64 : 52,
+                            height: items[i].label == 'Raju AI' ? 46 : 30,
                             decoration: BoxDecoration(
                               color: i == index
                                   ? const Color(0xFFD9E8CF)
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(
+                                items[i].label == 'Raju AI' ? 23 : 16,
+                              ),
                             ),
-                            child: Icon(
-                              i == index ? items[i].activeIcon : items[i].icon,
-                              size: 20,
-                              color: i == index
-                                  ? AppColors.primary
-                                  : AppColors.text,
-                            ),
+                            child: items[i].label == 'Raju AI'
+                                ? Container(
+                                    margin: const EdgeInsets.all(3),
+                                    decoration: const BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          AppColors.primary,
+                                          Color(0xFF63B88A),
+                                        ],
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.smart_toy_rounded,
+                                      size: 25,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    i == index
+                                        ? items[i].activeIcon
+                                        : items[i].icon,
+                                    size: 20,
+                                    color: i == index
+                                        ? AppColors.primary
+                                        : AppColors.text,
+                                  ),
                           ),
                           const SizedBox(height: 2),
                           Text(

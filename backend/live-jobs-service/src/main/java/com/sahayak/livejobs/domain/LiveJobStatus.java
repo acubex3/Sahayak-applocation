@@ -6,5 +6,6 @@ public enum LiveJobStatus {
     FULLY_FILLED,
     IN_PROGRESS,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    EXPIRED
 }

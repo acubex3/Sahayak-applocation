@@ -2,6 +2,9 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sahayak_live_jobs/app/router/app_router.dart'
+    show liveJobsRoutes;
+import 'package:sahayak_live_jobs/features/live_jobs/presentation/screens/live_jobs_dashboard_screen.dart';
 
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -47,26 +50,30 @@ import '../../features/signup/professional_step_screen.dart';
 import '../../features/signup/registration_done_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/support/help_support_screen.dart';
+import '../../features/raju/raju_screen.dart';
 import 'route_names.dart';
 
 final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
 
 GoRoute _categoryRoute(String basePath, bool isGuest) => GoRoute(
-  path: 'category/:id',
-  builder: (context, state) => CategoryResultsScreen(
-    categoryId: state.pathParameters['id']!,
-    basePath: basePath,
-    isGuest: isGuest,
-    initialFilters: state.extra is ResultFilters
-        ? state.extra! as ResultFilters
-        : const ResultFilters(),
-  ),
-);
+      path: 'category/:id',
+      builder: (context, state) => CategoryResultsScreen(
+        categoryId: state.pathParameters['id']!,
+        basePath: basePath,
+        isGuest: isGuest,
+        initialFilters: state.extra is ResultFilters
+            ? state.extra! as ResultFilters
+            : const ResultFilters(),
+      ),
+    );
 
 bool _isPartnerOnly(String loc) =>
     loc.startsWith('/p/') ||
     loc.startsWith('/partner/') ||
-    loc == RouteNames.subscriptions;
+    loc == RouteNames.subscriptions ||
+    loc == '/live-jobs/my-work' ||
+    loc == '/live-jobs/earnings' ||
+    loc == '/live-jobs/billing';
 
 bool _isCustomerOnly(String loc) =>
     loc == RouteNames.customerHome ||
@@ -77,6 +84,8 @@ bool _isCustomerOnly(String loc) =>
     loc == RouteNames.notifications ||
     loc == RouteNames.favourites ||
     loc == RouteNames.editProfile ||
+    loc.startsWith('/live-jobs/applicants/') ||
+    loc.startsWith('/live-jobs/worker-profile/') ||
     loc.startsWith('/book/') ||
     loc.startsWith('/booking/');
 
@@ -85,7 +94,9 @@ bool _isCustomerOnly(String loc) =>
 String? _guard(Session s, String loc) {
   final role = s.role;
   if (role != UserRole.guest && !s.profileComplete) {
-    return loc == RouteNames.completeProfile ? null : RouteNames.completeProfile;
+    return loc == RouteNames.completeProfile
+        ? null
+        : RouteNames.completeProfile;
   }
   if (loc == RouteNames.completeProfile) {
     if (role == UserRole.guest) return RouteNames.login;
@@ -98,6 +109,9 @@ String? _guard(Session s, String loc) {
   }
   if (_isCustomerOnly(loc) && role != UserRole.customer) {
     return role == UserRole.guest ? RouteNames.login : RouteNames.partnerHome;
+  }
+  if (loc == '/live-jobs/notifications' && role == UserRole.guest) {
+    return RouteNames.login;
   }
   if (loc == RouteNames.security && role == UserRole.guest) {
     return RouteNames.login;
@@ -130,7 +144,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ),
     routes: [
-      GoRoute(path: RouteNames.splash, builder: (_, __) => const SplashScreen()),
+      GoRoute(
+          path: RouteNames.splash, builder: (_, __) => const SplashScreen()),
       GoRoute(
         path: RouteNames.onboarding,
         builder: (_, state) => OnboardingScreen(
@@ -229,6 +244,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const HelpSupportScreen(),
       ),
       GoRoute(
+        path: RouteNames.raju,
+        builder: (_, __) => const RajuScreen(),
+      ),
+      GoRoute(
         path: RouteNames.payments,
         builder: (_, __) => const PaymentHistoryScreen(),
       ),
@@ -252,6 +271,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.partnerWorkingHours,
         builder: (_, __) => const WorkingHoursScreen(),
       ),
+      GoRoute(
+        path: '/live-jobs',
+        builder: (_, __) => const LiveJobsDashboardScreen(),
+      ),
+      ...liveJobsRoutes,
       GoRoute(
         path: '/p/work-profile',
         builder: (_, __) => const WorkProfileScreen(),
@@ -299,8 +323,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // ---- Customer shell
       StatefulShellRoute.indexedStack(
-        builder: (_, __, shell) =>
-            AppShell(shell: shell, items: AppShell.customerItems),
+        builder: (_, __, shell) => AppShell(
+          shell: shell,
+          items: AppShell.customerItems,
+          showRaju: true,
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -343,8 +370,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // ---- Partner (Sahayak) shell
       StatefulShellRoute.indexedStack(
-        builder: (_, __, shell) =>
-            AppShell(shell: shell, items: AppShell.partnerItems),
+        builder: (_, __, shell) => AppShell(
+          shell: shell,
+          items: AppShell.partnerItems,
+          showRaju: true,
+        ),
         branches: [
           StatefulShellBranch(
             routes: [

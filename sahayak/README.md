@@ -78,6 +78,40 @@ flutter run
 flutter run --dart-define=APP_ENV=staging --dart-define=API_BASE_URL=https://staging-api.sahayak.app/api/v1 --dart-define=RAZORPAY_KEY_ID=rzp_test_your_key
 ```
 
+### Firebase Phone Authentication
+
+Before testing phone sign-in, enable **Phone** in Firebase Console under
+Authentication > Sign-in method. Register the Android package
+`com.acubex.sahayak` and add the SHA-1 and SHA-256 fingerprints for both the
+debug certificate and the release signing certificate. Download the matching
+`google-services.json` into `android/app/`, then test the verification flow on
+a real Android device with Google Play services.
+
+Firebase may display a reCAPTCHA or Play Integrity challenge when automatic
+verification is unavailable. The app shows progress and retryable errors, but
+the challenge itself is controlled by Firebase; use device logs from a failed
+attempt to diagnose provider-specific failures. Never share signing private
+keys or Firebase service-account credentials.
+
+### AdMob
+
+The Android release build reads the AdMob application ID from the
+`ADMOB_APP_ID` Gradle property or environment variable. Do not commit the
+application ID or ad-unit IDs as source constants. For example, in
+PowerShell:
+
+```powershell
+$env:ADMOB_APP_ID = "your Android AdMob application ID"
+flutter build apk --release --dart-define=APP_ENV=prod --dart-define=API_BASE_URL=https://54-253-204-153.sslip.io/api/v1
+Remove-Item Env:ADMOB_APP_ID
+```
+
+In the super-admin App Configuration page, select `ADMOB`, enter the ad-unit
+IDs, and enable the desired placement. Ads remain disabled unless enabled by
+runtime configuration. Test mode uses Google's official native test ad unit;
+production ad units are requested only when test mode is off. An iOS AdMob app
+ID is required before enabling ads on iOS.
+
 ---
 
 ## 4. Building a Release APK / App Bundle

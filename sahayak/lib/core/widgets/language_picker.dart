@@ -5,42 +5,44 @@ import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'common.dart';
 
-Future<void> showLanguageSheet(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Consumer(
-        builder: (ctx, ref, _) {
-          final current = ref.watch(languageProvider);
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Choose your language',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-              ),
-              for (final l in supportedLanguages)
-                ListTile(
-                  title: Text(l.nativeName),
-                  subtitle: l.code == 'en' ? null : Text(l.name),
-                  trailing: l.code == current
-                      ? const Icon(Icons.check_circle, color: AppColors.primary)
-                      : null,
-                  onTap: () async {
-                    await ref.read(languageProvider.notifier).set(l.code);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                ),
-            ],
-          );
-        },
-      ),
+Future<void> showLanguageSheet(BuildContext context, WidgetRef ref) async {
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => const _LanguageSelectionScreen(),
     ),
   );
+}
+
+class _LanguageSelectionScreen extends ConsumerWidget {
+  const _LanguageSelectionScreen();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(languageProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Choose your language')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            for (final language in supportedLanguages)
+              ListTile(
+                title: Text(language.nativeName),
+                subtitle: language.code == 'en' ? null : Text(language.name),
+                trailing: language.code == current
+                    ? const Icon(Icons.check_circle, color: AppColors.primary)
+                    : null,
+                onTap: () async {
+                  await ref.read(languageProvider.notifier).set(language.code);
+                  if (context.mounted) Navigator.pop(context);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Menu row that opens the language picker.
@@ -51,7 +53,8 @@ class LanguageMenuRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final code = ref.watch(languageProvider);
-    final name = supportedLanguages.firstWhere((l) => l.code == code).nativeName;
+    final name =
+        supportedLanguages.firstWhere((l) => l.code == code).nativeName;
     return MenuRow(
       icon: Icons.translate,
       title: 'Language',

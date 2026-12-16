@@ -46,6 +46,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   DateTime? _selectedSlot;
   bool _submitting = false;
   bool _locating = false;
+  bool _useCurrentLocation = false;
   TextEditingController? _addressController;
   TextEditingController get _address =>
       _addressController ??= TextEditingController(
@@ -79,6 +80,12 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       _address.text = addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     }
+  }
+
+  void _useSavedAddress() {
+    final saved =
+        ref.read(userProfileProvider).valueOrNull?.address.trim() ?? '';
+    _address.text = saved;
   }
 
   bool _isDateSelectable(
@@ -293,28 +300,28 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
         visible: _submitting,
         message: 'Booking your Sahayak...\nThis takes a few seconds',
         child: SafeArea(
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: PageHeader(title: 'Book a Sahayak'),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                children: [
-                  AsyncBody<Sahayak>(
-                    value: value,
-                    onRetry: () =>
-                        ref.invalidate(sahayakProvider(widget.sahayakId)),
-                    builder: _form,
-                  ),
-                ],
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: PageHeader(title: 'Book a Sahayak'),
               ),
-            ),
-          ],
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  children: [
+                    AsyncBody<Sahayak>(
+                      value: value,
+                      onRetry: () =>
+                          ref.invalidate(sahayakProvider(widget.sahayakId)),
+                      builder: _form,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -441,7 +448,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                   selectedColor: AppColors.chip,
                   checkmarkColor: AppColors.primary,
                   onSelected: (on) => setState(
-                    () => on ? _problems.add(problem) : _problems.remove(problem),
+                    () =>
+                        on ? _problems.add(problem) : _problems.remove(problem),
                   ),
                 ),
             ],
@@ -454,6 +462,39 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             maxLines: 3,
           ),
           const SectionHeader('Service location'),
+          SoftCard(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilterChip(
+                    label: const Text('Saved location'),
+                    selected: !_useCurrentLocation,
+                    selectedColor: AppColors.chip,
+                    checkmarkColor: AppColors.primary,
+                    onSelected: (_) {
+                      setState(() => _useCurrentLocation = false);
+                      _useSavedAddress();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilterChip(
+                    label: const Text('Use current location'),
+                    selected: _useCurrentLocation,
+                    selectedColor: AppColors.chip,
+                    checkmarkColor: AppColors.primary,
+                    onSelected: (_) {
+                      setState(() => _useCurrentLocation = true);
+                      _useLocation();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           AppTextField(
             hint: 'Address',
             icon: Icons.location_on_outlined,

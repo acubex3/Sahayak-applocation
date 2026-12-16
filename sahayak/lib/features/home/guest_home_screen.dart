@@ -28,11 +28,15 @@ class GuestHomeScreen extends StatelessWidget {
         const SizedBox(height: 14),
         const PromoBanner(),
         const SizedBox(height: 14),
-        const AdCard(
-          title: 'Home Inverter & Battery Care',
-          body: 'Book an annual power-backup checkup with 20% off first visit.',
-          domain: 'powercare.example',
-          icon: Icons.battery_charging_full,
+        const MetaAdSlot(
+          placementId: 'guest-home-inline',
+          fallback: AdCard(
+            title: 'Home Inverter & Battery Care',
+            body:
+                'Book an annual power-backup checkup with 20% off first visit.',
+            domain: 'powercare.example',
+            icon: Icons.battery_charging_full,
+          ),
         ),
         const SizedBox(height: 14),
         SoftCard(

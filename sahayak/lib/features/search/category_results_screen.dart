@@ -38,6 +38,7 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
   late ResultFilters _filters = widget.initialFilters;
 
   List<Sahayak> _apply(List<Sahayak> list) => list.where((s) {
+        if (s.id == _filters.excludedSahayakId) return false;
         if (_filters.availableNow && !s.isAvailable) return false;
         if (_filters.minRating != null && s.rating < _filters.minRating!) {
           return false;
@@ -73,7 +74,9 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
     }
     final categoryName = category?.name ?? 'Service';
     final value = ref.watch(sahayaksProvider(widget.categoryId));
-    final count = value.valueOrNull?.length;
+    final count = value.valueOrNull == null
+        ? null
+        : _apply(value.valueOrNull!).length;
     final favIds =
         ref.watch(favouritesProvider).valueOrNull ?? const <String>{};
 

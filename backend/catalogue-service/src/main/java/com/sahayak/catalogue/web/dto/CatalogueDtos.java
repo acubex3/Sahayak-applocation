@@ -43,7 +43,9 @@ public final class CatalogueDtos {
             boolean verified,
             int jobsDone,
             int etaMinutes,
-            String photoPath) {
+            String photoPath,
+            boolean online,
+            Instant lastSeenAt) {
 
         public static SahayakSummaryDto from(Sahayak s) {
             return from(s, null, null);
@@ -61,7 +63,9 @@ public final class CatalogueDtos {
             return new SahayakSummaryDto(s.getId(), s.getName(), s.getTitle(), s.getShortTitle(),
                     s.getCategoryId(), s.getExperienceYears(), s.getRating(), s.getReviewCount(),
                     distance, s.getVisitFee(), s.getAvailability(), s.getBusyUntil(),
-                    s.isVerified(), s.getJobsDone(), eta, s.getPhotoPath());
+                    s.isVerified(), s.getJobsDone(), eta, s.getPhotoPath(),
+                    s.getLastSeenAt() != null && s.getLastSeenAt().isAfter(Instant.now().minus(java.time.Duration.ofDays(3))),
+                    s.getLastSeenAt());
         }
 
         private static boolean isCoordinate(Double lat, Double lng) {

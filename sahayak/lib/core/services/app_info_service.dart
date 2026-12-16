@@ -12,7 +12,7 @@ class AppVersionInfo {
   final String version;
   final String buildNumber;
 
-  String get formatted => 'Version $version (Build $buildNumber)';
+  String get formatted => 'Version $version';
 }
 
 class AppInfoService {

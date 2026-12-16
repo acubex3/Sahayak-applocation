@@ -13,7 +13,8 @@ class RouteNames {
 
   // Partner signup flow
   static const String partnerSignupPersonal = '/partner-signup/personal';
-  static const String partnerSignupProfessional = '/partner-signup/professional';
+  static const String partnerSignupProfessional =
+      '/partner-signup/professional';
   static const String partnerSignupPassword = '/partner-signup/password';
   static const String partnerSignupDone = '/partner-signup/done';
 
@@ -27,6 +28,7 @@ class RouteNames {
   static const String customerSearch = '/search';
   static const String customerBookings = '/bookings';
   static const String customerProfile = '/profile';
+  static const String raju = '/raju';
 
   // Partner shell
   static const String partnerHome = '/p/home';

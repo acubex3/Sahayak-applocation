@@ -18,4 +18,16 @@ public class RestClientConfig {
                                    @Value("${sahayak.catalogue.base-url}") String baseUrl) {
         return builder.baseUrl(baseUrl).build();
     }
+
+    @Bean
+    RestClient bookingRestClient(RestClient.Builder builder,
+                                 @Value("${sahayak.booking.base-url}") String baseUrl) {
+        return builder.baseUrl(baseUrl).build();
+    }
+
+    @Bean
+    RestClient adminRestClient(RestClient.Builder builder,
+                               @Value("${sahayak.admin.base-url}") String baseUrl) {
+        return builder.baseUrl(baseUrl).build();
+    }
 }

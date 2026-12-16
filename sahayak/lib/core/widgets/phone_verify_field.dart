@@ -23,6 +23,7 @@ class PhoneVerifyField extends StatefulWidget {
     this.inputFormatters,
     this.initialToken,
     this.initialVerifiedMobile,
+    this.sessionFactory = PhoneOtpSession.new,
   });
 
   final TextEditingController controller;
@@ -32,6 +33,7 @@ class PhoneVerifyField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final String? initialToken;
   final String? initialVerifiedMobile;
+  final PhoneOtpSessionFactory sessionFactory;
 
   @override
   State<PhoneVerifyField> createState() => _PhoneVerifyFieldState();
@@ -42,7 +44,8 @@ enum _Step { idle, sending, otpSent, confirming, verified }
 class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
   static const int _cooldown = 30;
   final _otp = TextEditingController();
-  PhoneOtpSession? _session;
+  PhoneOtpVerificationSession? _session;
+  int _operationId = 0;
   Timer? _timer;
   int _seconds = 0;
   _Step _step = _Step.idle;
@@ -90,7 +93,8 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
       _verifiedMobile = null;
       widget.onChanged(null, null);
     }
-    if (_step != _Step.idle && _step != _Step.sending && changed) {
+    if (_step != _Step.idle && changed) {
+      _operationId++;
       _timer?.cancel();
       _otp.clear();
       setState(() {
@@ -108,16 +112,18 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
       return;
     }
     final mobile = _currentMobile ?? widget.controller.text.trim();
+    final operationId = ++_operationId;
     setState(() {
       _step = _Step.sending;
       _error = null;
     });
     try {
       await widget.beforeSend?.call(mobile);
-      final session = PhoneOtpSession(mobile);
+      if (!mounted || operationId != _operationId) return;
+      final session = widget.sessionFactory(mobile);
       _session = session;
       final instant = await session.send();
-      if (!mounted) return;
+      if (!mounted || operationId != _operationId) return;
       if (instant != null) {
         _markVerified(instant, mobile);
         return;
@@ -126,7 +132,7 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
       _startCooldown();
       setState(() => _step = _Step.otpSent);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || operationId != _operationId) return;
       setState(() {
         _step = _Step.idle;
         _error = e is AppException
@@ -142,16 +148,18 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
       setState(() => _error = 'Enter the $otpLength-digit OTP.');
       return;
     }
+    final mobile = _currentMobile ?? widget.controller.text.trim();
+    final operationId = ++_operationId;
     setState(() {
       _step = _Step.confirming;
       _error = null;
     });
     try {
       final token = await _session!.confirm(code);
-      if (!mounted) return;
-      _markVerified(token, _currentMobile ?? widget.controller.text.trim());
+      if (!mounted || operationId != _operationId) return;
+      _markVerified(token, mobile);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || operationId != _operationId) return;
       setState(() {
         _step = _Step.otpSent;
         _error = e is AppException
@@ -220,6 +228,17 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
               style: TextStyle(fontSize: 11.5, color: AppColors.success),
             ),
           ),
+        if (_step == _Step.sending) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 8, 0, 0),
+            child: Text(
+              'Connecting to secure phone verification. If a security check appears, complete it to continue. This can take up to 90 seconds.',
+              style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ),
+        ],
         if (_step == _Step.otpSent || _step == _Step.confirming) ...[
           const SizedBox(height: 10),
           Row(
@@ -279,9 +298,20 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 6, 0, 0),
-            child: Text(
-              _error!,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.error),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _error!,
+                  style:
+                      const TextStyle(fontSize: 11.5, color: AppColors.error),
+                ),
+                if (_step == _Step.idle)
+                  TextButton(
+                    onPressed: _sendOtp,
+                    child: const Text('Try phone verification again'),
+                  ),
+              ],
             ),
           ),
       ],

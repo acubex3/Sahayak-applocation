@@ -14,6 +14,10 @@ import java.util.UUID;
 
 public interface PartnerAccessGrantRepository extends JpaRepository<PartnerAccessGrant, UUID> {
     List<PartnerAccessGrant> findByPartnerIdOrderByCreatedAtDesc(UUID partnerId);
+    Optional<PartnerAccessGrant> findByPartnerIdAndReason(UUID partnerId, String reason);
+
+    boolean existsByPartnerIdAndRevokedAtIsNullAndStartsAtLessThanEqualAndExpiresAtGreaterThan(
+            UUID partnerId, Instant startsAt, Instant expiresAt);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from PartnerAccessGrant g where g.partnerId = :partner and g.revokedAt is null " +

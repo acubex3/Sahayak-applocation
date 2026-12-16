@@ -13,6 +13,14 @@ import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import 'work_gallery.dart';
 
+String _lastSeenLabel(DateTime lastSeen) {
+  final diff = DateTime.now().difference(lastSeen);
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays == 1) return 'yesterday';
+  return '${diff.inDays}d ago';
+}
+
 class SahayakDetailsScreen extends ConsumerStatefulWidget {
   const SahayakDetailsScreen({super.key, required this.sahayakId});
   final String sahayakId;
@@ -246,6 +254,36 @@ class _Body extends StatelessWidget {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: s.online
+                                    ? AppColors.success
+                                    : AppColors.muted,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              s.online
+                                  ? 'Online'
+                                  : s.lastSeenAt == null
+                                      ? 'Availability unknown'
+                                      : 'Last seen ${_lastSeenLabel(s.lastSeenAt!)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: s.online
+                                    ? AppColors.success
+                                    : AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -342,18 +380,69 @@ class _Body extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: SoftCard(
               radius: AppRadius.md,
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Text(r.author, style: AppText.title),
-                      const Spacer(),
-                      Text('${r.when} · ${r.rating} ★', style: AppText.caption),
+                      CircleAvatar(
+                        radius: 19,
+                        backgroundColor: AppColors.successBg,
+                        child: Text(
+                          r.author.isEmpty ? '?' : r.author[0].toUpperCase(),
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(r.author, style: AppText.title),
+                            Text(r.when, style: AppText.caption),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.successBg,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.star,
+                                size: 14, color: AppColors.accent),
+                            const SizedBox(width: 3),
+                            Text(
+                              r.rating
+                                  .toStringAsFixed(r.rating % 1 == 0 ? 0 : 1),
+                              style: AppText.label.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(r.text, style: AppText.body),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.panel,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Text(r.text, style: AppText.body),
+                  ),
                 ],
               ),
             ),

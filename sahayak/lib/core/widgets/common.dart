@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import '../../data/models.dart';
 
 // ---------------------------------------------------------------- Helpers
 
@@ -103,14 +104,16 @@ class AppButton extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: fg,
-                  fontWeight: FontWeight.w700,
-                  fontSize: fontSize,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w700,
+                    fontSize: fontSize,
+                  ),
                 ),
               ),
             ),
@@ -374,15 +377,15 @@ class AvatarCircle extends StatelessWidget {
               ),
             )
           : (path != null && path.isNotEmpty && File(path).existsSync())
-          ? ClipOval(
-              child: Image.file(
-                File(path),
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-              ),
-            )
-          : initials,
+              ? ClipOval(
+                  child: Image.file(
+                    File(path),
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              : initials,
     );
   }
 }
@@ -534,10 +537,12 @@ class FaqTile extends StatelessWidget {
     required this.question,
     required this.answer,
     this.initiallyExpanded = false,
+    this.onExpansionChanged,
   });
   final String question;
   final String answer;
   final bool initiallyExpanded;
+  final ValueChanged<bool>? onExpansionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -553,6 +558,7 @@ class FaqTile extends StatelessWidget {
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           initiallyExpanded: initiallyExpanded,
+          onExpansionChanged: onExpansionChanged,
           tilePadding: const EdgeInsets.symmetric(horizontal: 14),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -566,6 +572,45 @@ class FaqTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class FaqList extends StatefulWidget {
+  const FaqList({
+    super.key,
+    required this.items,
+    this.initiallyExpandedIndex,
+  });
+  final List<FaqItem> items;
+  final int? initiallyExpandedIndex;
+
+  @override
+  State<FaqList> createState() => _FaqListState();
+}
+
+class _FaqListState extends State<FaqList> {
+  int? _expandedIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _expandedIndex = widget.initiallyExpandedIndex;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          for (var index = 0; index < widget.items.length; index++)
+            FaqTile(
+              key: ValueKey('$index:${_expandedIndex == index}'),
+              question: widget.items[index].question,
+              answer: widget.items[index].answer,
+              initiallyExpanded: _expandedIndex == index,
+              onExpansionChanged: (expanded) => setState(
+                () => _expandedIndex = expanded ? index : null,
+              ),
+            ),
+        ],
+      );
 }
 
 // ------------------------------------------------------------------ Inputs
@@ -611,11 +656,11 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   OutlineInputBorder _border(Color c) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(
-      maxLines > 1 ? AppRadius.md : AppRadius.pill,
-    ),
-    borderSide: BorderSide(color: c),
-  );
+        borderRadius: BorderRadius.circular(
+          maxLines > 1 ? AppRadius.md : AppRadius.pill,
+        ),
+        borderSide: BorderSide(color: c),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -645,9 +690,8 @@ class AppTextField extends StatelessWidget {
         counterText: '',
         hintText: L10n.tr(hint),
         hintStyle: const TextStyle(fontSize: 12.5, color: AppColors.muted),
-        prefixIcon: icon == null
-            ? null
-            : Icon(icon, size: 18, color: AppColors.text),
+        prefixIcon:
+            icon == null ? null : Icon(icon, size: 18, color: AppColors.text),
         suffixIcon: suffix,
         filled: true,
         fillColor: fill,
@@ -822,7 +866,7 @@ class PageHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 15,
@@ -875,12 +919,15 @@ class SegmentTabs extends StatelessWidget {
                     color: i == index ? AppColors.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
-                  child: Text(
-                    labels[i],
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: i == index ? Colors.white : AppColors.text,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      labels[i],
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: i == index ? Colors.white : AppColors.text,
+                      ),
                     ),
                   ),
                 ),

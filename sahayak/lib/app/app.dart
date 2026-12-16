@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../core/l10n/l10n.dart';
 import '../core/services/app_lifecycle_gate.dart';
 import '../core/theme/app_theme.dart';
@@ -13,6 +12,7 @@ class SahayakApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(languageProvider);
+    final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Sahayak',
       debugShowCheckedModeBanner: false,
@@ -24,7 +24,7 @@ class SahayakApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
       builder: (context, child) {
         // Respect the user's font size but cap it so layouts stay intact.
         final scaler = MediaQuery.textScalerOf(context);

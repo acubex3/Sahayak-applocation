@@ -1,10 +1,50 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormControls';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { mockDb } from '@/services/mock/mockDb';
+import { httpClient } from '@/services/api/httpClient';
+
+interface AdminAppConfig {
+  payment?: {
+    enabled?: boolean;
+    mode?: string;
+    gateway?: string;
+    keyId?: string;
+    keySecretConfigured?: boolean;
+    webhookSecretConfigured?: boolean;
+    testMode?: boolean;
+  };
+  ads?: {
+    enabled?: boolean;
+    provider?: string;
+    bannerAdUnitId?: string;
+    interstitialAdUnitId?: string;
+    rewardedAdUnitId?: string;
+    nativeAdUnitId?: string;
+    appOpenAdUnitId?: string;
+    bannerEnabled?: boolean;
+    interstitialEnabled?: boolean;
+    rewardedEnabled?: boolean;
+    nativeEnabled?: boolean;
+    appOpenEnabled?: boolean;
+    interstitialFrequency?: number;
+    rewardedFrequency?: number;
+    testMode?: boolean;
+  };
+  liveJobs?: {
+    freeEnabled?: boolean;
+    liveJobPrice?: number | null;
+    subscriptionRequired?: boolean;
+    offerEnabled?: boolean;
+    offerType?: string | null;
+    offerValue?: number | null;
+    offerStartDate?: string | null;
+    offerEndDate?: string | null;
+  };
+}
 
 export function SettingsPage() {
   const { user } = useAuth();
@@ -15,8 +55,132 @@ export function SettingsPage() {
   const [supportEmail, setSupportEmail] = useState('help.sahayakservice@gmail.com');
   const [supportPhone, setSupportPhone] = useState('');
   const [activeCities, setActiveCities] = useState('Pune, Mumbai, Bengaluru');
+  const [paymentEnabled, setPaymentEnabled] = useState(true);
+  const [paymentMode, setPaymentMode] = useState('PAY_AFTER_SERVICE');
+  const [paymentGateway, setPaymentGateway] = useState('RAZORPAY');
+  const [keyId, setKeyId] = useState('');
+  const [keySecret, setKeySecret] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [keySecretConfigured, setKeySecretConfigured] = useState(false);
+  const [webhookSecretConfigured, setWebhookSecretConfigured] = useState(false);
+  const [paymentTestMode, setPaymentTestMode] = useState(true);
+  const [adsEnabled, setAdsEnabled] = useState(false);
+  const [adProvider, setAdProvider] = useState('NONE');
+  const [bannerAdUnitId, setBannerAdUnitId] = useState('');
+  const [interstitialAdUnitId, setInterstitialAdUnitId] = useState('');
+  const [rewardedAdUnitId, setRewardedAdUnitId] = useState('');
+  const [nativeAdUnitId, setNativeAdUnitId] = useState('');
+  const [appOpenAdUnitId, setAppOpenAdUnitId] = useState('');
+  const [bannerEnabled, setBannerEnabled] = useState(false);
+  const [interstitialEnabled, setInterstitialEnabled] = useState(false);
+  const [rewardedEnabled, setRewardedEnabled] = useState(false);
+  const [nativeEnabled, setNativeEnabled] = useState(false);
+  const [appOpenEnabled, setAppOpenEnabled] = useState(false);
+  const [interstitialFrequency, setInterstitialFrequency] = useState(5);
+  const [rewardedFrequency, setRewardedFrequency] = useState(1);
+  const [adTestMode, setAdTestMode] = useState(true);
+  const [liveFreeEnabled, setLiveFreeEnabled] = useState(true);
+  const [livePrice, setLivePrice] = useState('');
+  const [liveSubscriptionRequired, setLiveSubscriptionRequired] = useState(false);
+  const [liveOfferEnabled, setLiveOfferEnabled] = useState(false);
+  const [liveOfferType, setLiveOfferType] = useState('FREE_ACCESS');
+  const [liveOfferValue, setLiveOfferValue] = useState('');
+  const [liveOfferStartDate, setLiveOfferStartDate] = useState('');
+  const [liveOfferEndDate, setLiveOfferEndDate] = useState('');
 
-  const handleSave = () => {
+  useEffect(() => {
+    void httpClient.get<AdminAppConfig>('/app-config').then((config) => {
+      setPaymentEnabled(config.payment?.enabled ?? true);
+      setPaymentMode(config.payment?.mode ?? 'PAY_AFTER_SERVICE');
+      setPaymentGateway(config.payment?.gateway ?? 'RAZORPAY');
+      setKeyId(config.payment?.keyId ?? '');
+      setKeySecretConfigured(config.payment?.keySecretConfigured ?? false);
+      setWebhookSecretConfigured(config.payment?.webhookSecretConfigured ?? false);
+      setPaymentTestMode(config.payment?.testMode ?? true);
+      setAdsEnabled(config.ads?.enabled ?? false);
+      setAdProvider(config.ads?.provider ?? 'NONE');
+      setBannerAdUnitId(config.ads?.bannerAdUnitId ?? '');
+      setInterstitialAdUnitId(config.ads?.interstitialAdUnitId ?? '');
+      setRewardedAdUnitId(config.ads?.rewardedAdUnitId ?? '');
+      setNativeAdUnitId(config.ads?.nativeAdUnitId ?? '');
+      setAppOpenAdUnitId(config.ads?.appOpenAdUnitId ?? '');
+      setBannerEnabled(config.ads?.bannerEnabled ?? false);
+      setInterstitialEnabled(config.ads?.interstitialEnabled ?? false);
+      setRewardedEnabled(config.ads?.rewardedEnabled ?? false);
+      setNativeEnabled(config.ads?.nativeEnabled ?? false);
+      setAppOpenEnabled(config.ads?.appOpenEnabled ?? false);
+      setInterstitialFrequency(config.ads?.interstitialFrequency ?? 5);
+      setRewardedFrequency(config.ads?.rewardedFrequency ?? 1);
+      setAdTestMode(config.ads?.testMode ?? true);
+      setLiveFreeEnabled(config.liveJobs?.freeEnabled ?? true);
+      setLivePrice(config.liveJobs?.liveJobPrice?.toString() ?? '');
+      setLiveSubscriptionRequired(config.liveJobs?.subscriptionRequired ?? false);
+      setLiveOfferEnabled(config.liveJobs?.offerEnabled ?? false);
+      setLiveOfferType(config.liveJobs?.offerType ?? 'FREE_ACCESS');
+      setLiveOfferValue(config.liveJobs?.offerValue?.toString() ?? '');
+      setLiveOfferStartDate(config.liveJobs?.offerStartDate ?? '');
+      setLiveOfferEndDate(config.liveJobs?.offerEndDate ?? '');
+    }).catch((error: unknown) => {
+      toast({
+        title: 'Could not load configuration',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'error',
+      });
+    });
+  }, [toast]);
+
+  const handleSave = async () => {
+    try {
+      await httpClient.put('/app-config', {
+        payment: {
+          enabled: paymentEnabled,
+          mode: paymentMode,
+          gateway: paymentGateway,
+          keyId,
+          keySecret,
+          webhookSecret,
+          testMode: paymentTestMode,
+        },
+        ads: {
+          enabled: adsEnabled,
+          provider: adProvider,
+          bannerAdUnitId,
+          interstitialAdUnitId,
+          rewardedAdUnitId,
+          nativeAdUnitId,
+          appOpenAdUnitId,
+          bannerEnabled,
+          interstitialEnabled,
+          rewardedEnabled,
+          nativeEnabled,
+          appOpenEnabled,
+          interstitialFrequency,
+          rewardedFrequency,
+          testMode: adTestMode,
+        },
+        liveJobs: {
+          freeEnabled: liveFreeEnabled,
+          liveJobPrice: livePrice ? Number(livePrice) : null,
+          subscriptionRequired: liveSubscriptionRequired,
+          offerEnabled: liveOfferEnabled,
+          offerType: liveOfferType,
+          offerValue: liveOfferValue ? Number(liveOfferValue) : null,
+          offerStartDate: liveOfferStartDate || null,
+          offerEndDate: liveOfferEndDate || null,
+        },
+      });
+    } catch (error: unknown) {
+      toast({
+        title: 'Could not save configuration',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'error',
+      });
+      return;
+    }
+    setKeySecret('');
+    setWebhookSecret('');
+    setKeySecretConfigured(keySecretConfigured || Boolean(keySecret.trim()));
+    setWebhookSecretConfigured(webhookSecretConfigured || Boolean(webhookSecret.trim()));
     if (user) {
       mockDb.addAuditLog(
         user.name,
@@ -28,8 +192,9 @@ export function SettingsPage() {
       );
     }
     toast({
-      title: 'Safe Configuration Saved',
-      description: 'Mobile version control and support availability updated.',
+      title: 'Configuration saved',
+      description: 'Runtime app settings have been updated.',
+      variant: 'success',
     });
   };
 
@@ -79,6 +244,60 @@ export function SettingsPage() {
               <Input value={activeCities} onChange={(e) => setActiveCities(e.target.value)} />
             </div>
           </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <Card className="p-5 space-y-3">
+          <h3 className="text-sm font-semibold">Payment Configuration</h3>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={paymentEnabled} onChange={(e) => setPaymentEnabled(e.target.checked)} /> Enable Payments</label>
+          <select className="w-full h-10 px-3 border rounded-xl text-sm" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+            <option>FREE</option><option>ONLINE</option><option>PAY_AFTER_SERVICE</option>
+          </select>
+          <select className="w-full h-10 px-3 border rounded-xl text-sm" value={paymentGateway} onChange={(e) => setPaymentGateway(e.target.value)}>
+            <option>RAZORPAY</option><option>CASHFREE</option><option>PHONEPE</option><option>STRIPE</option>
+          </select>
+          <Input placeholder="Key ID" value={keyId} onChange={(e) => setKeyId(e.target.value)} />
+          <Input type="password" placeholder={keySecretConfigured ? 'Key Secret (leave blank to keep saved value)' : 'Key Secret'} value={keySecret} onChange={(e) => setKeySecret(e.target.value)} />
+          <p className="text-xs text-gray-500">{keySecretConfigured ? 'A key secret is configured.' : 'No key secret is configured.'}</p>
+          <Input type="password" placeholder={webhookSecretConfigured ? 'Webhook Secret (leave blank to keep saved value)' : 'Webhook Secret'} value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} />
+          <p className="text-xs text-gray-500">{webhookSecretConfigured ? 'A webhook secret is configured.' : 'No webhook secret is configured.'}</p>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={paymentTestMode} onChange={(e) => setPaymentTestMode(e.target.checked)} /> Test Mode</label>
+        </Card>
+        <Card className="p-5 space-y-3">
+          <h3 className="text-sm font-semibold">Advertisement &amp; Live Job Configuration</h3>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adsEnabled} onChange={(e) => setAdsEnabled(e.target.checked)} /> Ads Enabled</label>
+          <select className="w-full h-10 px-3 border rounded-xl text-sm" value={adProvider} onChange={(e) => setAdProvider(e.target.value)}>
+            <option>NONE</option><option>ADMOB</option><option>CUSTOM</option>
+          </select>
+          <Input placeholder="Banner Ad Unit ID" value={bannerAdUnitId} onChange={(e) => setBannerAdUnitId(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bannerEnabled} onChange={(e) => setBannerEnabled(e.target.checked)} /> Banner Enabled</label>
+          <Input placeholder="Interstitial Ad Unit ID" value={interstitialAdUnitId} onChange={(e) => setInterstitialAdUnitId(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={interstitialEnabled} onChange={(e) => setInterstitialEnabled(e.target.checked)} /> Interstitial Enabled</label>
+          <Input placeholder="Rewarded Ad Unit ID" value={rewardedAdUnitId} onChange={(e) => setRewardedAdUnitId(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={rewardedEnabled} onChange={(e) => setRewardedEnabled(e.target.checked)} /> Rewarded Enabled</label>
+          <Input placeholder="Native Ad Unit ID" value={nativeAdUnitId} onChange={(e) => setNativeAdUnitId(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={nativeEnabled} onChange={(e) => setNativeEnabled(e.target.checked)} /> Native Enabled</label>
+          <Input placeholder="App Open Ad Unit ID" value={appOpenAdUnitId} onChange={(e) => setAppOpenAdUnitId(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={appOpenEnabled} onChange={(e) => setAppOpenEnabled(e.target.checked)} /> App Open Enabled</label>
+          <label className="block text-xs">Interstitial Frequency<input className="w-full h-10 px-3 border rounded-xl text-sm mt-1" type="number" min={1} max={100} value={interstitialFrequency} onChange={(e) => setInterstitialFrequency(Number(e.target.value))} /></label>
+          <label className="block text-xs">Rewarded Frequency<input className="w-full h-10 px-3 border rounded-xl text-sm mt-1" type="number" min={1} max={100} value={rewardedFrequency} onChange={(e) => setRewardedFrequency(Number(e.target.value))} /></label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adTestMode} onChange={(e) => setAdTestMode(e.target.checked)} /> Ad Test Mode</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveFreeEnabled} onChange={(e) => setLiveFreeEnabled(e.target.checked)} /> Free Live Jobs</label>
+          <Input placeholder="Live Job Price" value={livePrice} onChange={(e) => setLivePrice(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveSubscriptionRequired} onChange={(e) => setLiveSubscriptionRequired(e.target.checked)} /> Subscription Required</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveOfferEnabled} onChange={(e) => setLiveOfferEnabled(e.target.checked)} /> Promotional Access</label>
+          {liveOfferEnabled && (
+            <>
+              <select className="w-full h-10 px-3 border rounded-xl text-sm" value={liveOfferType} onChange={(e) => setLiveOfferType(e.target.value)}>
+                <option value="FREE_ACCESS">Free access</option>
+                <option value="DISCOUNT">Discount</option>
+              </select>
+              <Input type="number" min={0} placeholder="Offer value (optional)" value={liveOfferValue} onChange={(e) => setLiveOfferValue(e.target.value)} />
+              <label className="block text-xs">Offer start date<input className="w-full h-10 px-3 border rounded-xl text-sm mt-1" type="date" value={liveOfferStartDate} onChange={(e) => setLiveOfferStartDate(e.target.value)} /></label>
+              <label className="block text-xs">Offer end date<input className="w-full h-10 px-3 border rounded-xl text-sm mt-1" type="date" value={liveOfferEndDate} onChange={(e) => setLiveOfferEndDate(e.target.value)} /></label>
+            </>
+          )}
         </Card>
       </div>
 

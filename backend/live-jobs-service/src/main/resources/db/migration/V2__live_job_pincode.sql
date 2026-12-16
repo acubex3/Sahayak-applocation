@@ -1,0 +1,2 @@
+ALTER TABLE live_jobs
+    ADD COLUMN IF NOT EXISTS pincode VARCHAR(6);

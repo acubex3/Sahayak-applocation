@@ -75,4 +75,10 @@ public class NotificationController {
     public ApiResponse<ReadAllDto> markAllRead(@AuthenticationPrincipal AuthUser user) {
         return ApiResponse.ok(new ReadAllDto(service.markAllRead(user.id())));
     }
+
+    @DeleteMapping
+    public ApiResponse<Void> clearAll(@AuthenticationPrincipal AuthUser user) {
+        service.clearAll(user.id());
+        return ApiResponse.ok(null);
+    }
 }

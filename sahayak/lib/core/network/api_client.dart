@@ -62,6 +62,13 @@ class ApiClient {
   }) =>
       _request('POST', path, body: body, idempotencyKey: idempotencyKey);
 
+  Future<Map<String, dynamic>> postWithTimeout(
+    String path, {
+    Map<String, dynamic>? body,
+    required Duration timeout,
+  }) =>
+      _request('POST', path, body: body, timeout: timeout);
+
   Future<Map<String, dynamic>> put(
     String path, {
     Map<String, dynamic>? body,
@@ -76,8 +83,10 @@ class ApiClient {
     Map<String, dynamic>? body,
     Map<String, String>? queryParams,
     String? idempotencyKey,
+    Duration? timeout,
     bool retried = false,
   }) async {
+    final requestTimeout = timeout ?? AppConfig.receiveTimeout;
     final uri = Uri.parse('$baseUrl$path').replace(
       queryParameters:
           (queryParams == null || queryParams.isEmpty) ? null : queryParams,
@@ -96,9 +105,9 @@ class ApiClient {
         req.body = jsonEncode(body);
       }
 
-      final streamed = await _http.send(req).timeout(AppConfig.receiveTimeout);
-      final res = await http.Response.fromStream(streamed)
-          .timeout(AppConfig.receiveTimeout);
+      final streamed = await _http.send(req).timeout(requestTimeout);
+      final res =
+          await http.Response.fromStream(streamed).timeout(requestTimeout);
       final map = _decode(res);
       if (map != null) return map;
 
@@ -109,6 +118,7 @@ class ApiClient {
           body: body,
           queryParams: queryParams,
           idempotencyKey: idempotencyKey,
+          timeout: timeout,
           retried: true,
         );
       }
@@ -174,7 +184,8 @@ class ApiClient {
         ..headers.addAll({
           'Accept': 'application/json',
           if (accessToken != null || tokenManager.isAuthenticated)
-            'Authorization': 'Bearer ${accessToken ?? tokenManager.accessToken}',
+            'Authorization':
+                'Bearer ${accessToken ?? tokenManager.accessToken}',
         })
         ..fields.addAll(fields)
         ..files.add(await http.MultipartFile.fromPath(

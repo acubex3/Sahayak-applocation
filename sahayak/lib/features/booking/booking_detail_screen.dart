@@ -3,6 +3,7 @@ import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/services/calling_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -15,6 +16,8 @@ import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/providers.dart';
 import '../../data/models.dart';
+import '../search/result_filters.dart';
+import '../payments/razorpay_checkout_sheet.dart';
 import 'booking_widgets.dart';
 import 'invoice_button.dart';
 
@@ -25,22 +28,24 @@ class BookingDetailScreen extends ConsumerWidget {
   final String bookingId;
 
   String _message(Booking b) => switch (b.status) {
-    BookingStatus.pending =>
-      'Waiting for ${b.sahayakName} to accept your request.',
-    BookingStatus.accepted =>
-      '${b.sahayakName} accepted. They will start travelling closer to your time slot.',
-    BookingStatus.onTheWay => '${b.sahayakName} is on the way.',
-    BookingStatus.arrived =>
-      '${b.sahayakName} has arrived. Share your Start OTP to begin.',
-    BookingStatus.startOtpVerified ||
-    BookingStatus.inProgress => 'Your service is in progress.',
-    BookingStatus.completionSubmitted =>
-      'Work is complete. Review the bill, then share the completion OTP.',
-    BookingStatus.completionOtpVerified => 'Finishing up.',
-    BookingStatus.completed => 'This booking is complete.',
-    BookingStatus.declined => '${b.sahayakName} could not take this booking.',
-    BookingStatus.cancelled => 'You cancelled this booking.',
-  };
+        BookingStatus.pending =>
+          'Waiting for ${b.sahayakName} to accept your request.',
+        BookingStatus.accepted =>
+          '${b.sahayakName} accepted. They will start travelling closer to your time slot.',
+        BookingStatus.onTheWay => '${b.sahayakName} is on the way.',
+        BookingStatus.arrived =>
+          '${b.sahayakName} has arrived. Share your Start OTP to begin.',
+        BookingStatus.startOtpVerified ||
+        BookingStatus.inProgress =>
+          'Your service is in progress.',
+        BookingStatus.completionSubmitted =>
+          'Work is complete. Review the bill, then share the completion OTP.',
+        BookingStatus.completionOtpVerified => 'Finishing up.',
+        BookingStatus.completed => 'This booking is complete.',
+        BookingStatus.declined =>
+          '${b.sahayakName} could not take this booking.',
+        BookingStatus.cancelled => 'You cancelled this booking.',
+      };
 
   Future<void> _rescheduleBooking(
     BuildContext context,
@@ -144,6 +149,8 @@ class BookingDetailScreen extends ConsumerWidget {
         ? store.otpFor(b.id, OtpKind.completion)
         : null;
     final (tagBg, tagFg) = statusColors(b.status);
+    final paymentRequired = b.paymentStatus == 'PAYMENT_REQUIRED';
+    final paidOnline = b.paymentStatus == 'PAID';
 
     return Scaffold(
       body: ScrollPage(
@@ -181,6 +188,81 @@ class BookingDetailScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+
+          if (paymentRequired) ...[
+            SoftCard(
+              color: AppColors.infoBg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Online payment required', style: AppText.title),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Pay ${rupees(b.finalAmount)} securely through SAHAYAK. The backend verifies payment before recording it.',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 12),
+                  AppButton(
+                    label: 'Pay securely',
+                    icon: Icons.lock_outline,
+                    onPressed: () async {
+                      final profile = ref.read(userProfileProvider).valueOrNull;
+                      if (profile == null) {
+                        showToast(context, 'Your profile is still loading.');
+                        return;
+                      }
+                      final record = await showRazorpayCheckout(
+                        context,
+                        ref,
+                        purpose: PaymentPurpose.booking,
+                        title: 'Booking ${b.reference}',
+                        amountInr: b.finalAmount,
+                        userName: profile.fullName,
+                        userEmail: profile.email,
+                        userPhone: profile.mobile,
+                        referenceLabel: b.id,
+                      );
+                      if (record?.status != PaymentStatus.paid ||
+                          !context.mounted) {
+                        return;
+                      }
+                      try {
+                        await store.refresh();
+                        if (context.mounted) {
+                          showToast(context, 'Payment verified successfully.');
+                        }
+                      } on AppException catch (error) {
+                        if (context.mounted) {
+                          showToast(
+                            context,
+                            'Payment was verified, but booking status could not refresh: ${error.message}',
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ] else if (paidOnline) ...[
+            const SoftCard(
+              color: AppColors.successBg,
+              child: Row(
+                children: [
+                  Icon(Icons.verified_outlined, color: AppColors.success),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Payment verified by SAHAYAK.',
+                      style: AppText.title,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (startOtp != null || b.status == BookingStatus.arrived) ...[
             OtpDisplayCard(
@@ -220,26 +302,38 @@ class BookingDetailScreen extends ConsumerWidget {
             BillSummary(details: b.completion!, completedAt: b.completedAt),
             const SizedBox(height: 10),
             SoftCard(
-              color: b.status == BookingStatus.completed
+              color: paidOnline ||
+                      (b.status == BookingStatus.completed &&
+                          b.paymentStatus == 'PAY_AFTER_SERVICE')
                   ? AppColors.successBg
                   : AppColors.chip,
               borderColor: null,
               child: Row(
                 children: [
                   Icon(
-                    b.status == BookingStatus.completed
+                    paidOnline ||
+                            (b.status == BookingStatus.completed &&
+                                b.paymentStatus == 'PAY_AFTER_SERVICE')
                         ? Icons.check_circle
-                        : Icons.handshake_outlined,
-                    color: b.status == BookingStatus.completed
+                        : paymentRequired
+                            ? Icons.lock_outline
+                            : Icons.handshake_outlined,
+                    color: paidOnline ||
+                            (b.status == BookingStatus.completed &&
+                                b.paymentStatus == 'PAY_AFTER_SERVICE')
                         ? AppColors.success
                         : AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      b.status == BookingStatus.completed
-                          ? 'Paid ${rupees(b.finalAmount)} directly to ${b.sahayakName}'
-                          : 'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} (cash or UPI)',
+                      paidOnline
+                          ? 'Payment of ${rupees(b.finalAmount)} was verified by SAHAYAK.'
+                          : paymentRequired
+                              ? 'Payment of ${rupees(b.finalAmount)} is due through the SAHAYAK app.'
+                              : b.status == BookingStatus.completed
+                                  ? 'Paid ${rupees(b.finalAmount)} directly to ${b.sahayakName}'
+                                  : 'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} (cash or UPI)',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -268,7 +362,8 @@ class BookingDetailScreen extends ConsumerWidget {
             OtpDisplayCard(
               title: 'Completion OTP',
               code: doneOtp,
-              hint: 'Share this only after you have reviewed the work and the amount.',
+              hint:
+                  'Share this only after you have reviewed the work and the amount.',
               expiresAt: store.otpInfo(b.id, OtpKind.completion)?.expiresAt,
               onRegenerate: () =>
                   runBookingAction(context, () => store.regenerateOtp(b.id)),
@@ -304,7 +399,8 @@ class BookingDetailScreen extends ConsumerWidget {
                     onPressed: () {
                       final cats =
                           ref.read(categoriesProvider).valueOrNull ?? const [];
-                      final matches = cats.where((c) => c.name == b.categoryName);
+                      final matches =
+                          cats.where((c) => c.name == b.categoryName);
                       if (matches.isEmpty) {
                         context.go('/search');
                       } else {
@@ -418,9 +514,27 @@ class BookingDetailScreen extends ConsumerWidget {
             InvoiceButton(bookingId: b.id),
             const SizedBox(height: 10),
             AppButton(
-              label: 'Book again',
+              label: 'Book Another Sahayak',
               variant: AppButtonVariant.outline,
-              onPressed: () => context.push('/book/${b.sahayakId}'),
+              onPressed: () {
+                final categories =
+                    ref.read(categoriesProvider).valueOrNull ?? const [];
+                ServiceCategory? category;
+                for (final item in categories) {
+                  if (item.name.toLowerCase() == b.categoryName.toLowerCase()) {
+                    category = item;
+                    break;
+                  }
+                }
+                if (category == null) {
+                  context.go('/search');
+                  return;
+                }
+                context.push(
+                  '/search/category/${category.id}',
+                  extra: ResultFilters(excludedSahayakId: b.sahayakId),
+                );
+              },
             ),
           ],
           if (b.status.customerCanCancel) ...[

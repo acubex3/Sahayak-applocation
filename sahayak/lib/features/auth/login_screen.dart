@@ -36,9 +36,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final google = ref.read(googleSignInServiceProvider);
       _webGoogleButton = google.webButton();
       _webGoogleSub = google.webIdTokens().listen(
-        _completeGoogleSignIn,
-        onError: (_) {},
-      );
+            _completeGoogleSignIn,
+            onError: (_) {},
+          );
     }
   }
 
@@ -54,9 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final isSahayak = _role == 1;
     try {
-      final session = await ref
-          .read(authRepositoryProvider)
-          .login(
+      final session = await ref.read(authRepositoryProvider).login(
             email: _email.text.trim(),
             password: _password.text,
             isSahayak: isSahayak,
@@ -91,15 +89,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _signInWithGoogle() async {
     try {
-      final idToken = await ref
-          .read(googleSignInServiceProvider)
-          .signInForIdToken();
+      final idToken =
+          await ref.read(googleSignInServiceProvider).signInForIdToken();
       if (idToken == null) return;
       await _completeGoogleSignIn(idToken);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google sign-in was cancelled or failed.')),
+        const SnackBar(
+            content: Text('Google sign-in was cancelled or failed.')),
       );
     }
   }
@@ -163,7 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             GestureDetector(
               onTap: () => context.push('/forgot-password'),
               child: const Text(
-                'Forgot Password',
+                'Forgot Password?',
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,

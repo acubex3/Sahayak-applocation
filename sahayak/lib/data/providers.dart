@@ -50,7 +50,8 @@ final categoriesProvider = FutureProvider<List<ServiceCategory>>(
 );
 
 /// The signed-in user's saved coordinates, used for server-side distance. Null when unknown.
-final viewerLocationProvider = FutureProvider<({double lat, double lng})?>((ref) async {
+final viewerLocationProvider =
+    FutureProvider<({double lat, double lng})?>((ref) async {
   if (ref.watch(sessionProvider.select((s) => s.isGuest))) return null;
   try {
     final p = await ref.watch(userProfileProvider.future);
@@ -119,7 +120,12 @@ class SessionNotifier extends Notifier<Session> {
 
   /// Restores the saved session at launch. Resolves to the restored session, or a guest session.
   Future<Session> restore() async {
-    final session = await ref.read(authRepositoryProvider).restoreSession();
+    Session? session;
+    try {
+      session = await ref.read(authRepositoryProvider).restoreSession();
+    } catch (_) {
+      session = null;
+    }
     if (session == null) {
       state = const Session(role: UserRole.guest);
     } else {
@@ -135,6 +141,9 @@ class SessionNotifier extends Notifier<Session> {
     } catch (_) {
       // Sign-out must succeed even when the device is offline.
     }
+    try {
+      await GoogleSignInService().signOut();
+    } catch (_) {}
     await ref.read(authRepositoryProvider).clearSession();
   }
 
@@ -159,34 +168,63 @@ final pushServiceProvider = Provider<PushService>(
 /// Loads the signed-in user's notifications and re-polls while the app is open,
 /// so admin broadcasts appear without a restart.
 class NotificationsNotifier extends AsyncNotifier<List<AppNotification>> {
-  static const Duration pollInterval = Duration(seconds: 45);
-
   NotificationsRepository get _repo =>
       NotificationsRepository(ref.watch(apiClientProvider));
 
   @override
   Future<List<AppNotification>> build() async {
-    if (ref.watch(sessionProvider).isGuest) return const [];
-    final timer = Timer.periodic(pollInterval, (_) => ref.invalidateSelf());
-    ref.onDispose(timer.cancel);
-    return _repo.list();
+    final session = ref.watch(sessionProvider);
+    if (session.isGuest) return const [];
+    return _repo.list(includeLiveJobs: session.role == UserRole.partner);
   }
 
-  Future<void> markRead(String id) async {
-    await _repo.markRead(id);
+  Future<void> markRead(AppNotification notification) async {
+    await _repo.markRead(notification);
     ref.invalidateSelf();
   }
 
   Future<void> markAllRead() async {
     await _repo.markAllRead();
+    if (ref.read(sessionProvider).role == UserRole.partner) {
+      await ref
+          .read(apiClientProvider)
+          .post('/live-jobs/notifications/read-all');
+    }
     ref.invalidateSelf();
+  }
+
+  Future<void> clearAll() async {
+    await _repo.clearAll();
+    if (ref.read(sessionProvider).role == UserRole.partner) {
+      await ref.read(apiClientProvider).delete('/live-jobs/notifications');
+    }
+    state = const AsyncData(<AppNotification>[]);
+  }
+
+  Future<void> delete(AppNotification notification) async {
+    await _repo.delete(notification);
+  }
+
+  void removeLocal(AppNotification notification) {
+    final current = state.valueOrNull;
+    if (current != null) {
+      state = AsyncData(
+        current
+            .where(
+              (item) =>
+                  item.id != notification.id ||
+                  item.source != notification.source,
+            )
+            .toList(),
+      );
+    }
   }
 }
 
 final notificationsProvider =
     AsyncNotifierProvider<NotificationsNotifier, List<AppNotification>>(
-      NotificationsNotifier.new,
-    );
+  NotificationsNotifier.new,
+);
 
 /// Number of unread notifications. Drives the header bell dot.
 final unreadNotificationsCountProvider = Provider<int>((ref) {

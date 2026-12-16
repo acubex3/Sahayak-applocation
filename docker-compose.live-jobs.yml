@@ -18,6 +18,8 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN must be set}
       AUTH_URL: http://auth:8080
       CATALOGUE_URL: http://catalogue:8080
+      BOOKING_URL: ${BOOKING_URL:?BOOKING_URL must be set}
+      ADMIN_URL: ${ADMIN_URL:?ADMIN_URL must be set}
 
   gateway:
     image: sahayak-api-gateway:live-jobs

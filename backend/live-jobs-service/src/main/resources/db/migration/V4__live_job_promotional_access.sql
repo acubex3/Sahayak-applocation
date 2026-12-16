@@ -1,0 +1,2 @@
+ALTER TABLE live_jobs
+    ADD COLUMN promotional_access BOOLEAN NOT NULL DEFAULT FALSE;

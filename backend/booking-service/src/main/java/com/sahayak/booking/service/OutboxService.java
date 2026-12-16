@@ -25,4 +25,8 @@ public class OutboxService {
         }
         outbox.save(new OutboxMessage(userId, kind.wire(), title, body, bookingId, clock.instant()));
     }
+
+    public boolean notificationsEnabled() {
+        return notifications.enabled();
+    }
 }

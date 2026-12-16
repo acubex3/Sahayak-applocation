@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
+import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../l10n/l10n.dart';
 
@@ -41,7 +42,8 @@ class UpdateService {
     try {
       final info = await PackageInfo.fromPlatform();
       final res = await http
-          .get(Uri.parse('$_releaseBase/version.json?t=${DateTime.now().millisecondsSinceEpoch}'))
+          .get(Uri.parse(
+              '$_releaseBase/version.json?t=${DateTime.now().millisecondsSinceEpoch}'))
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
       final j = jsonDecode(res.body) as Map<String, dynamic>;
@@ -68,7 +70,9 @@ class UpdateService {
     final client = http.Client();
     try {
       final resp = await client.send(http.Request('GET', Uri.parse(r.apkUrl)));
-      if (resp.statusCode != 200) throw HttpException('HTTP ${resp.statusCode}');
+      if (resp.statusCode != 200) {
+        throw HttpException('HTTP ${resp.statusCode}');
+      }
       final total = resp.contentLength ?? 0;
       var got = 0;
       final sink = file.openWrite();
@@ -103,60 +107,40 @@ class _AppLifecycleGateState extends ConsumerState<AppLifecycleGate>
   bool _downloading = false;
   double _progress = 0;
   String? _error;
-  DateTime? _lastCheck;
   DateTime? _pausedAt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _check();
-    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _pollTick());
-    unawaited(_pollTick());
-  }
-
-  Timer? _poll;
-  bool _polling = false;
-  bool _foreground = true;
-
-  Future<void> _pollTick() async {
-    if (!_foreground || _polling || ref.read(sessionProvider).isGuest) return;
-    _polling = true;
-    try {
-      await ref.read(bookingStoreProvider.notifier).silentRefresh();
-      ref.invalidate(notificationsProvider);
-      ref.invalidate(supportTicketsProvider);
-      ref.invalidate(unreadNotificationsCountProvider);
-      ref.invalidate(userProfileProvider);
-      ref.invalidate(sahayakProfileProvider);
-      ref.invalidate(activeSubscriptionProvider);
-      ref.invalidate(subscriptionPlansProvider);
-      ref.invalidate(categoriesProvider);
-      ref.invalidate(sahayaksProvider);
-    } finally {
-      _polling = false;
-    }
+    unawaited(_heartbeatPartner());
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.paused) {
       _pausedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
+      unawaited(_heartbeatPartner());
       final away = _pausedAt == null
           ? Duration.zero
           : DateTime.now().difference(_pausedAt!);
       if (away > const Duration(seconds: 20)) _refreshData();
-      _check();
     }
+  }
+
+  Future<void> _heartbeatPartner() async {
+    final session = ref.read(sessionProvider);
+    if (session.role != UserRole.partner) return;
+    try {
+      await ref.read(apiClientProvider).post('/sahayaks/me/heartbeat');
+    } catch (_) {}
   }
 
   void _refreshData() {
@@ -169,23 +153,11 @@ class _AppLifecycleGateState extends ConsumerState<AppLifecycleGate>
     ref.invalidate(activeSubscriptionProvider);
     ref.invalidate(supportTicketsProvider);
     if (!ref.read(sessionProvider).isGuest) {
-      unawaited(ref.read(bookingStoreProvider.notifier).refresh().catchError((Object _) {}));
+      unawaited(ref
+          .read(bookingStoreProvider.notifier)
+          .refresh()
+          .catchError((Object _) {}));
     }
-  }
-
-  Future<void> _check() async {
-    final last = _lastCheck;
-    if (last != null &&
-        DateTime.now().difference(last) < const Duration(minutes: 5)) {
-      return;
-    }
-    _lastCheck = DateTime.now();
-    final r = await UpdateService.check();
-    if (!mounted || r == null) return;
-    setState(() {
-      _release = r;
-      _dismissed = false;
-    });
   }
 
   Future<void> _install() async {
@@ -200,7 +172,8 @@ class _AppLifecycleGateState extends ConsumerState<AppLifecycleGate>
       final path = await UpdateService.download(r, (p) {
         if (mounted) setState(() => _progress = p);
       });
-      await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
+      await OpenFilex.open(path,
+          type: 'application/vnd.android.package-archive');
     } catch (_) {
       if (mounted) setState(() => _error = 'Update failed. Please try again.');
     } finally {

@@ -20,7 +20,7 @@ class StoredSession {
 /// sign-in and removed only on an explicit logout or an invalid session.
 class SessionStore {
   SessionStore([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
+      : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 
@@ -40,17 +40,21 @@ class SessionStore {
       _storage.write(key: _refreshKey, value: refreshToken);
 
   Future<StoredSession?> read() async {
-    final refresh = await _storage.read(key: _refreshKey);
-    final role = await _storage.read(key: _roleKey);
-    final id = await _storage.read(key: _idKey);
-    final name = await _storage.read(key: _nameKey);
-    if (refresh == null || role == null || id == null) return null;
-    return StoredSession(
-      refreshToken: refresh,
-      role: role,
-      id: id,
-      name: name ?? '',
-    );
+    try {
+      final refresh = await _storage.read(key: _refreshKey);
+      final role = await _storage.read(key: _roleKey);
+      final id = await _storage.read(key: _idKey);
+      final name = await _storage.read(key: _nameKey);
+      if (refresh == null || role == null || id == null) return null;
+      return StoredSession(
+        refreshToken: refresh,
+        role: role,
+        id: id,
+        name: name ?? '',
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> clear() async {

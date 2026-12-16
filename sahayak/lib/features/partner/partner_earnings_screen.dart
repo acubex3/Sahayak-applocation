@@ -15,6 +15,7 @@ import '../../data/app_data_providers.dart';
 import '../../data/free_quota.dart';
 import '../../data/models.dart';
 import '../payments/razorpay_checkout_sheet.dart';
+import '../booking/booking_widgets.dart';
 import 'partner_widgets.dart';
 
 /// Earnings computed from completed bookings. The 10% app fee comes from the
@@ -34,30 +35,29 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
     'Last 7 Days Earnings',
     'Last 30 Days Earnings',
   ];
-  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   int _tab = 0;
 
   double get _feeRate {
     final sub = ref.watch(activeSubscriptionProvider);
-    if (sub != null && sub.isActive && sub.plan.commissionRateOverride != null) {
+    if (sub != null &&
+        sub.isActive &&
+        sub.plan.commissionRateOverride != null) {
       return sub.plan.commissionRateOverride!;
     }
     return 0.10;
   }
 
-
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(partnerBookingsProvider);
+    final bookingsState = ref.watch(bookingLoadStateProvider);
     final now = DateTime.now();
-    final done =
-        all
-            .where(
-              (b) =>
-                  b.status == BookingStatus.completed && b.completedAt != null,
-            )
-            .toList()
-          ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+    final done = all
+        .where(
+          (b) => b.status == BookingStatus.completed && b.completedAt != null,
+        )
+        .toList()
+      ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
 
     bool inPeriod(Booking b) {
       final t = b.completedAt!;
@@ -71,7 +71,8 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
     final period = done.where(inPeriod).toList();
     final earnings = period.fold<int>(0, (a, b) => a + b.finalAmount);
     final quota = FreeQuota.of(all);
-    final commission = period.fold<int>(0, (a, b) => a + quota.fee(b, _feeRate));
+    final commission =
+        period.fold<int>(0, (a, b) => a + quota.fee(b, _feeRate));
 
     // Last 7 days, oldest -> today.
     final days = List.generate(
@@ -84,7 +85,6 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
             .where((b) => sameDay(b.completedAt!, d))
             .fold<int>(0, (a, b) => a + b.finalAmount),
     ];
-    final maxTotal = totals.fold<int>(0, (a, b) => a > b ? a : b);
     final weekTotal = totals.fold<int>(0, (a, b) => a + b);
 
     return ScrollPage(
@@ -211,7 +211,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                           await showSuccessDialog(
                             context,
                             title: 'Commission Settled',
-                            message: 'Paid ${rupees(commission)}. Transaction ID: ${rec.paymentId ?? rec.orderId}.',
+                            message: 'Paid ${rupees(rec.amountInr)}. Transaction ID: ${rec.paymentId ?? rec.orderId}.',
                           );
                         }
                       },
@@ -232,55 +232,59 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
         SoftCard(
           padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
           child: SizedBox(
-            height: 140,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            height: 172,
+            child: Column(
               children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                heightFactor: maxTotal == 0
-                                    ? 0.04
-                                    : (totals[i] / maxTotal).clamp(0.04, 1.0),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: i == 6
-                                        ? AppColors.accent
-                                        : (totals[i] == maxTotal &&
-                                              maxTotal > 0)
-                                        ? AppColors.primary
-                                        : AppColors.chip,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
+                Expanded(
+                  child: bookingsState.hasError
+                      ? ErrorState(
+                          error: bookingsState.error!,
+                          onRetry: () => runBookingAction(
+                            context,
+                            ref.read(bookingStoreProvider.notifier).refresh,
+                          ),
+                        )
+                      : bookingsState.isLoading && all.isEmpty
+                          ? const Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Semantics(
+                              label:
+                                  'Completed booking earnings for the last seven days',
+                              child: CustomPaint(
+                                painter: _EarningsGraphPainter(
+                                  values: totals,
+                                  color: AppColors.primary,
+                                  gridColor: AppColors.border,
                                 ),
+                                child: const SizedBox.expand(),
                               ),
                             ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (var i = 0; i < days.length; i++)
+                      Expanded(
+                        child: Text(
+                          _dayLabels[days[i].weekday - 1],
+                          textAlign: TextAlign.center,
+                          style: AppText.caption.copyWith(
+                            fontWeight: i == days.length - 1
+                                ? FontWeight.w800
+                                : FontWeight.w500,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _letters[days[i].weekday - 1],
-                            style: AppText.caption.copyWith(
-                              fontWeight: i == 6
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
+                ),
               ],
             ),
           ),
         ),
-        SectionHeader('Jobs & Commission', action: 'Payment History', onAction: () => context.push('/payments')),
+        SectionHeader('Jobs & Commission',
+            action: 'Payment History',
+            onAction: () => context.push('/payments')),
         if (done.isEmpty)
           const EmptyState(
             icon: Icons.payments_outlined,
@@ -331,11 +335,25 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                     children: [
                       Text(
                         '+${rupees(b.finalAmount)}',
-                        style: AppText.mono(size: 13.5),
+                        style: AppText.mono(
+                          size: 13.5,
+                          color: b.finalAmount > 0
+                              ? AppColors.success
+                              : b.finalAmount < 0
+                                  ? AppColors.error
+                                  : AppColors.text,
+                        ),
                       ),
                       Text(
-                        quota.isFree(b) ? 'Free client' : '${rupees(quota.fee(b, _feeRate))} fee',
-                        style: AppText.caption.copyWith(fontSize: 9.5),
+                        quota.isFree(b)
+                            ? 'Free client'
+                            : '${rupees(quota.fee(b, _feeRate))} fee',
+                        style: AppText.caption.copyWith(
+                          fontSize: 9.5,
+                          color: quota.isFree(b)
+                              ? null
+                              : AppColors.error,
+                        ),
                       ),
                     ],
                   ),
@@ -346,4 +364,85 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
       ],
     );
   }
+}
+
+const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+class _EarningsGraphPainter extends CustomPainter {
+  const _EarningsGraphPainter({
+    required this.values,
+    required this.color,
+    required this.gridColor,
+  });
+
+  final List<int> values;
+  final Color color;
+  final Color gridColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.isEmpty) return;
+    const horizontalInset = 10.0;
+    const verticalInset = 12.0;
+    final chartWidth = size.width - horizontalInset * 2;
+    final chartHeight = size.height - verticalInset * 2;
+    final maxValue =
+        values.fold<int>(0, (max, value) => value > max ? value : max);
+    final range = maxValue == 0 ? 1.0 : maxValue.toDouble();
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+    for (var row = 0; row < 3; row++) {
+      final y = verticalInset + chartHeight * row / 2;
+      canvas.drawLine(
+        Offset(horizontalInset, y),
+        Offset(size.width - horizontalInset, y),
+        gridPaint,
+      );
+    }
+
+    final points = <Offset>[
+      for (var index = 0; index < values.length; index++)
+        Offset(
+          horizontalInset + chartWidth * index / (values.length - 1),
+          verticalInset + chartHeight * (1 - values[index] / range),
+        ),
+    ];
+    final line = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      line.lineTo(point.dx, point.dy);
+    }
+    final fill = Path.from(line)
+      ..lineTo(points.last.dx, size.height - verticalInset)
+      ..lineTo(points.first.dx, size.height - verticalInset)
+      ..close();
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..color = color.withValues(alpha: 0.10)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke,
+    );
+    for (var index = 0; index < points.length; index++) {
+      canvas.drawCircle(
+        points[index],
+        index == points.length - 1 ? 4 : 3,
+        Paint()..color = index == points.length - 1 ? AppColors.accent : color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EarningsGraphPainter oldDelegate) =>
+      oldDelegate.values != values ||
+      oldDelegate.color != color ||
+      oldDelegate.gridColor != gridColor;
 }

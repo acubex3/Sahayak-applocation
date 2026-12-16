@@ -1101,6 +1101,22 @@ const Map<String, String> hiStrings = {
   'Downloading...': 'डाउनलोड हो रहा है...',
   'Update failed. Please try again.': 'अपडेट विफल रहा। कृपया फिर प्रयास करें।',
   'A new version of Sahayak is ready. Update now for the latest features and fixes.': 'सहायक का नया संस्करण तैयार है। नई सुविधाओं और सुधारों के लिए अभी अपडेट करें।',
+  'Live Jobs': 'लाइव जॉब्स',
+  'Find Work. Hire Workers.': 'काम खोजें। कामगार नियुक्त करें।',
+  'Find Jobs': 'काम खोजें',
+  'Post Work Job': 'कार्य नौकरी पोस्ट करें',
+  'Discover opportunities within 100 km': '100 किमी के भीतर अवसर खोजें',
+  'Try phone verification again': 'फ़ोन सत्यापन फिर से आज़माएँ',
+  'Connecting to secure phone verification. If a security check appears, complete it to continue. This can take up to 90 seconds.':
+      'सुरक्षित फ़ोन सत्यापन से जुड़ रहे हैं। यदि सुरक्षा जाँच दिखाई दे, तो आगे बढ़ने के लिए उसे पूरा करें। इसमें 90 सेकंड तक लग सकते हैं।',
+  'The security check did not finish. If a verification prompt is open, complete it, then try again. Check your connection and retry.':
+      'सुरक्षा जाँच पूरी नहीं हुई। यदि सत्यापन प्रॉम्प्ट खुला है, तो उसे पूरा करके फिर कोशिश करें। अपना इंटरनेट कनेक्शन जाँचें और दोबारा प्रयास करें।',
+  'We could not complete the security check. Please try again.':
+      'हम सुरक्षा जाँच पूरी नहीं कर सके। कृपया फिर से प्रयास करें।',
+  'The security check was cancelled. Tap Verify to try again.':
+      'सुरक्षा जाँच रद्द कर दी गई। फिर से प्रयास करने के लिए सत्यापित करें पर टैप करें।',
+  'We could not verify your number. Please try again.':
+      'हम आपका नंबर सत्यापित नहीं कर सके। कृपया फिर से प्रयास करें।',
 };
 
 const Map<String, String> knStrings = {
@@ -1216,8 +1232,8 @@ const Map<String, String> knStrings = {
   'Blocked drain': 'ತಡೆದ ಚರಂಡಿ',
   'Blocked slot': 'ನಿರ್ಬಂಧಿಸಿದ ಸ್ಲಾಟ್',
   'Blouse / suit stitching': 'ಕುಪ್ಪಸ / ಸೂಟ್ ಹೊಲಿಗೆ',
-  'Book': 'ಪುಸ್ತಕ',
-  'Book Sahayak': 'ಪುಸ್ತಕ ಸಹಾಯಕ್',
+  'Book': 'ಬುಕ್ ಮಾಡಿ',
+  'Book Sahayak': 'ಸಹಾಯಕರನ್ನು ಬುಕ್ ಮಾಡಿ',
   'Book Services Easily': 'ಸೇವೆಗಳನ್ನು ಸುಲಭವಾಗಿ ಬುಕ್ ಮಾಡಿ',
   'Book a Sahayak': 'ಸಹಾಯಕ್ ಅನ್ನು ಬುಕ್ ಮಾಡಿ',
   'Book a Sahayak and your visits will show up here.': 'ಸಹಾಯಕ್ ಅನ್ನು ಬುಕ್ ಮಾಡಿ ಮತ್ತು ನಿಮ್ಮ ಭೇಟಿಗಳನ್ನು ಇಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ.',
@@ -2202,4 +2218,21 @@ const Map<String, String> knStrings = {
   'Downloading...': 'ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...',
   'Update failed. Please try again.': 'ಅಪ್‌ಡೇಟ್ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'A new version of Sahayak is ready. Update now for the latest features and fixes.': 'ಸಹಾಯಕ್‌ನ ಹೊಸ ಆವೃತ್ತಿ ಸಿದ್ಧವಾಗಿದೆ. ಹೊಸ ವೈಶಿಷ್ಟ್ಯಗಳಿಗಾಗಿ ಈಗ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.',
+  'Live Jobs': 'ಲೈವ್ ಉದ್ಯೋಗಗಳು',
+  'Find Work. Hire Workers.': 'ಕೆಲಸ ಹುಡುಕಿ. ಕೆಲಸಗಾರರನ್ನು ನೇಮಿಸಿ.',
+  'Find Jobs': 'ಉದ್ಯೋಗಗಳನ್ನು ಹುಡುಕಿ',
+  'Post Work Job': 'ಕೆಲಸ ಕೆಲಸವನ್ನು ಪೋಸ್ಟ್ ಮಾಡಿ',
+  'Discover opportunities within 100 km':
+      '100 ಕಿಮೀ ಒಳಗೆ ಅವಕಾಶಗಳನ್ನು ಕಂಡುಕೊಳ್ಳಿ',
+  'Try phone verification again': 'ಫೋನ್ ಪರಿಶೀಲನೆಯನ್ನು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
+  'Connecting to secure phone verification. If a security check appears, complete it to continue. This can take up to 90 seconds.':
+      'ಸುರಕ್ಷಿತ ಫೋನ್ ಪರಿಶೀಲನೆಗೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ. ಭದ್ರತಾ ಪರಿಶೀಲನೆ ಕಾಣಿಸಿಕೊಂಡರೆ, ಮುಂದುವರಿಯಲು ಅದನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ. ಇದಕ್ಕೆ 90 ಸೆಕೆಂಡುಗಳವರೆಗೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು.',
+  'The security check did not finish. If a verification prompt is open, complete it, then try again. Check your connection and retry.':
+      'ಭದ್ರತಾ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ಪರಿಶೀಲನೆ ಪ್ರಾಂಪ್ಟ್ ತೆರೆದಿದ್ದರೆ, ಅದನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'We could not complete the security check. Please try again.':
+      'ಭದ್ರತಾ ಪರಿಶೀಲನೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'The security check was cancelled. Tap Verify to try again.':
+      'ಭದ್ರತಾ ಪರಿಶೀಲನೆಯನ್ನು ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು ಪರಿಶೀಲಿಸಿ ಟ್ಯಾಪ್ ಮಾಡಿ.',
+  'We could not verify your number. Please try again.':
+      'ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
 };

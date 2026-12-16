@@ -58,6 +58,25 @@ Free-tier limits: free web services sleep after 15 minutes idle, the free databa
 3. Each service's `DB_USERNAME` and `DB_PASSWORD` come from `sahayak-db` automatically. The frontend API URLs are set in `render.yaml` and assume the default service names. If Render adds a suffix to a name, update the URLs.
 4. Known gap for v1: partner photo uploads are stored on the local disk (`UPLOAD_DIR`). Render's container disks are ephemeral, so move uploads to object storage before relying on them.
 
+## Raju AI (Google Gemini)
+
+The authenticated booking-service endpoint `POST /api/v1/assistant/raju/chat`
+uses Gemini 3.6 Flash by default. It remains disabled unless
+`RAJU_AI_ENABLED=true` and the backend has `RAJU_AI_API_KEY` configured as a
+server-side secret. `RAJU_AI_MODEL_ID` can override the default model. The API
+key is sent only in the backend's provider request header; never place it in
+the app, repository, or chat.
+
+Raju sends the current message, up to four recent AI-only chat exchanges, and,
+only when the user explicitly attaches one, a JPEG or PNG photo (maximum 5 MB)
+to Gemini. Chat context is kept in memory in the open screen and is not
+persistent; account lookup answers are not added to AI history. Account data,
+identifiers, attachment names, and videos are not sent to the model. Existing
+account lookups, app navigation, and safety-critical household guidance remain
+local or use their existing authenticated APIs. If the AI endpoint is disabled
+or unavailable, the app explains that rather than silently presenting an AI
+answer.
+
 ## Data protection (DPDP Act 2023)
 
 Implemented in code: consent and policy version recorded at sign-up (`terms_accepted_at`, `policy_version`), 18+ age gate, account data export, nominee, privacy requests and grievances (7-day response), account erasure after a 7-day grace period (auth, booking and notifications), OTP purge after one day, and 8-year retention of completed or cancelled bookings without personal contact data.

@@ -57,6 +57,9 @@ public class LiveJob {
     @Column(name = "city", nullable = false, length = 120)
     private String city;
 
+    @Column(name = "pincode", length = 6)
+    private String pincode;
+
     @Column(name = "landmark_note", nullable = false, length = 255)
     private String landmarkNote;
 
@@ -91,15 +94,22 @@ public class LiveJob {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
+    @Column(name = "promotional_access", nullable = false)
+    private boolean promotionalAccess;
+
     @Version
     @Column(nullable = false)
     private long version;
 
     public static LiveJob create(String jobCode, String title, String categoryId, String categoryName,
                                  String description, String experiencePreferred, UUID clientId, String clientName,
-                                 boolean clientVerified, String area, String city, String landmarkNote,
+                                 boolean clientVerified, String area, String city, String pincode, String landmarkNote,
                                  Double latitude, Double longitude, int dailyRateInr, int durationDays,
-                                 int totalVacancies, LocalDate startDate, String workingHours, Instant now) {
+                                 int totalVacancies, LocalDate startDate, String workingHours,
+                                 Instant expiresAt, Instant now) {
         LiveJob job = new LiveJob();
         job.id = UUID.randomUUID();
         job.jobCode = jobCode;
@@ -113,6 +123,7 @@ public class LiveJob {
         job.clientVerified = clientVerified;
         job.area = area;
         job.city = city;
+        job.pincode = pincode;
         job.landmarkNote = landmarkNote;
         job.latitude = latitude;
         job.longitude = longitude;
@@ -124,7 +135,30 @@ public class LiveJob {
         job.status = LiveJobStatus.OPEN;
         job.createdAt = now;
         job.updatedAt = now;
+        job.expiresAt = expiresAt;
         return job;
+    }
+
+    public static LiveJob create(String jobCode, String title, String categoryId, String categoryName,
+                                 String description, String experiencePreferred, UUID clientId, String clientName,
+                                 boolean clientVerified, String area, String city, String pincode, String landmarkNote,
+                                 Double latitude, Double longitude, int dailyRateInr, int durationDays,
+                                 int totalVacancies, LocalDate startDate, String workingHours, Instant now) {
+        return create(jobCode, title, categoryId, categoryName, description, experiencePreferred,
+                clientId, clientName, clientVerified, area, city, pincode, landmarkNote,
+                latitude, longitude, dailyRateInr, durationDays, totalVacancies, startDate,
+                workingHours, null, now);
+    }
+
+    public void markExpired(Instant now) {
+        if (status != LiveJobStatus.CANCELLED && status != LiveJobStatus.COMPLETED) {
+            status = LiveJobStatus.EXPIRED;
+            updatedAt = now;
+        }
+    }
+
+    public void markPromotionalAccess() {
+        promotionalAccess = true;
     }
 
     public void acceptWorker(Instant now) {

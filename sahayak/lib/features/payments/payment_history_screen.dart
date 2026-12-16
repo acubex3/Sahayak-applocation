@@ -13,44 +13,67 @@ import '../../data/booking_store.dart';
 import '../../data/providers.dart';
 import '../../data/models.dart';
 
-class PaymentHistoryScreen extends ConsumerWidget {
+class PaymentHistoryScreen extends ConsumerStatefulWidget {
   const PaymentHistoryScreen({super.key});
+
+  @override
+  ConsumerState<PaymentHistoryScreen> createState() =>
+      _PaymentHistoryScreenState();
+}
+
+class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !ref.read(sessionProvider).isGuest) {
+        ref.read(paymentHistoryProvider.notifier).refresh().then(
+              (_) {},
+              onError: (_) {},
+            );
+      }
+    });
+  }
 
   (Color bg, Color fg, String label) _statusStyle(PaymentStatus s) =>
       switch (s) {
         PaymentStatus.paid => (AppColors.successBg, AppColors.success, 'Paid'),
-        PaymentStatus.pending ||
-        PaymentStatus.created => (AppColors.infoBg, AppColors.info, 'Pending'),
+        PaymentStatus.pending || PaymentStatus.created => (
+            AppColors.infoBg,
+            AppColors.info,
+            'Pending'
+          ),
         PaymentStatus.failed => (AppColors.errorBg, AppColors.error, 'Failed'),
         PaymentStatus.cancelled => (
-          AppColors.chip,
-          AppColors.muted,
-          'Cancelled',
-        ),
+            AppColors.chip,
+            AppColors.muted,
+            'Cancelled',
+          ),
         PaymentStatus.refunded => (
-          AppColors.infoBg,
-          AppColors.info,
-          'Refunded',
-        ),
+            AppColors.infoBg,
+            AppColors.info,
+            'Refunded',
+          ),
       };
 
   String _purposeLabel(PaymentPurpose p) => switch (p) {
-    PaymentPurpose.booking => 'Service Booking Payment',
-    PaymentPurpose.subscription => 'Sahayak Subscription',
-    PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
-  };
+        PaymentPurpose.booking => 'Service Booking Payment',
+        PaymentPurpose.subscription => 'Sahayak Subscription',
+        PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
+      };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final history = ref.watch(paymentHistoryProvider);
     final isPartner = ref.watch(sessionProvider).role == UserRole.partner;
     final jobs = (isPartner
             ? ref.watch(partnerBookingsProvider)
             : ref.watch(bookingStoreProvider))
-        .where((b) => b.status == BookingStatus.completed && b.completion != null)
+        .where(
+            (b) => b.status == BookingStatus.completed && b.completion != null)
         .toList()
-      ..sort((a, b) =>
-          (b.completedAt ?? b.createdAt).compareTo(a.completedAt ?? a.createdAt));
+      ..sort((a, b) => (b.completedAt ?? b.createdAt)
+          .compareTo(a.completedAt ?? a.createdAt));
     final totalPaid = jobs.fold<int>(0, (a, b) => a + b.finalAmount);
 
     return Scaffold(
@@ -107,7 +130,8 @@ class PaymentHistoryScreen extends ConsumerWidget {
               title: 'No payments yet',
               message: 'Completed jobs and their bill breakdown appear here.',
             ),
-          for (final b in jobs) _JobPaymentCard(booking: b, isPartner: isPartner),
+          for (final b in jobs)
+            _JobPaymentCard(booking: b, isPartner: isPartner),
           for (final tx in history)
             _TransactionCard(
               tx: tx,
@@ -143,7 +167,8 @@ class _JobPaymentCard extends StatelessWidget {
                     style: AppText.title.copyWith(fontSize: 13.5),
                   ),
                 ),
-                const Tag('Paid', bg: AppColors.successBg, fg: AppColors.success),
+                const Tag('Paid',
+                    bg: AppColors.successBg, fg: AppColors.success),
               ],
             ),
             const SizedBox(height: 4),
@@ -160,7 +185,8 @@ class _JobPaymentCard extends StatelessWidget {
               child: Divider(height: 1, color: AppColors.border),
             ),
             _row('Service charge', rupees(c.serviceAmount)),
-            for (final m in c.materials) _row('Material: ${m.name}', rupees(m.amount)),
+            for (final m in c.materials)
+              _row('Material: ${m.name}', rupees(m.amount)),
             if (c.materials.length > 1)
               _row('Materials total', rupees(c.materialsTotal)),
             if (c.additionalCharges > 0)
@@ -182,28 +208,30 @@ class _JobPaymentCard extends StatelessWidget {
   }
 
   Widget _row(String label, String val, {bool bold = false}) => Padding(
-    padding: const EdgeInsets.only(bottom: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: bold
-                ? AppText.caption.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.text,
-                  )
-                : AppText.caption,
-          ),
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: bold
+                    ? AppText.caption.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text,
+                      )
+                    : AppText.caption,
+              ),
+            ),
+            Text(
+              val,
+              style: AppText.mono(
+                  size: 11.5, weight: bold ? FontWeight.w800 : FontWeight.w500),
+            ),
+          ],
         ),
-        Text(
-          val,
-          style: AppText.mono(size: 11.5, weight: bold ? FontWeight.w800 : FontWeight.w500),
-        ),
-      ],
-    ),
-  );
+      );
 }
+
 class _TransactionCard extends StatelessWidget {
   const _TransactionCard({
     required this.tx,
@@ -259,7 +287,8 @@ class _TransactionCard extends StatelessWidget {
               Text('Txn ID: ${tx.paymentId}', style: AppText.caption),
             ],
             Text('Order ID: ${tx.orderId}', style: AppText.caption),
-            if (tx.failureReason != null && tx.status != PaymentStatus.paid) ...[
+            if (tx.failureReason != null &&
+                tx.status != PaymentStatus.paid) ...[
               const SizedBox(height: 6),
               Text(
                 tx.failureReason!,
@@ -287,12 +316,12 @@ class _TransactionCard extends StatelessWidget {
   }
 
   Widget _splitRow(String label, String val) => Padding(
-    padding: const EdgeInsets.only(bottom: 3),
-    child: Row(
-      children: [
-        Expanded(child: Text(label, style: AppText.caption)),
-        Text(val, style: AppText.mono(size: 11.5)),
-      ],
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: AppText.caption)),
+            Text(val, style: AppText.mono(size: 11.5)),
+          ],
+        ),
+      );
 }

@@ -1,0 +1,84 @@
+package com.sahayak.admin.web;
+
+import com.sahayak.admin.domain.AppRuntimeConfig;
+import com.sahayak.admin.domain.AppRuntimeConfigRepository;
+import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
+import com.sahayak.admin.service.AdminAccess;
+import com.sahayak.admin.service.AppConfigSecretCipher;
+import com.sahayak.admin.domain.AdminWorkspace;
+import com.sahayak.admin.web.dto.AppConfigDtos;
+import com.sahayak.admin.web.dto.AppConfigDtos.AdminConfig;
+import com.sahayak.common.api.ApiResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+public class AppConfigController {
+    private final AppRuntimeConfigRepository repository;
+    private final AdminAccess access;
+    private final AppConfigSecretCipher secretCipher;
+
+    @GetMapping("/app/config")
+    public ApiResponse<AppConfigDtos.PublicConfig> publicConfig() {
+        AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
+        return ApiResponse.ok(publicDto(c));
+    }
+
+    @GetMapping("/api/v1/app/config")
+    public ApiResponse<AppConfigDtos.PublicConfig> publicApiConfig() {
+        return publicConfig();
+    }
+
+    @GetMapping("/api/v1/admin/app-config")
+    public ApiResponse<AdminConfig> adminConfig(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
+        return ApiResponse.ok(adminDto(c));
+    }
+
+    @PutMapping("/api/v1/admin/app-config")
+    public ApiResponse<AppConfigDtos.PublicConfig> updateConfig(@AuthenticationPrincipal AdminPrincipal admin,
+                                                                @Valid @RequestBody AppConfigDtos.ConfigRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
+        c.update(request, secretCipher);
+        c = repository.save(c);
+        return ApiResponse.ok(publicDto(c), "App configuration updated");
+    }
+
+    private static AppConfigDtos.PublicConfig publicDto(AppRuntimeConfig c) {
+        AppConfigDtos.PaymentPublicConfig payment = new AppConfigDtos.PaymentPublicConfig(
+                c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), c.getKeyId(), c.isPaymentTestMode());
+        return new AppConfigDtos.PublicConfig(payment, adDto(c), liveDto(c));
+    }
+
+    private static AdminConfig adminDto(AppRuntimeConfig c) {
+        AppConfigDtos.PaymentAdminConfig payment = new AppConfigDtos.PaymentAdminConfig(
+                c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), c.getKeyId(),
+                c.getKeySecret() != null && !c.getKeySecret().isBlank(),
+                c.getWebhookSecret() != null && !c.getWebhookSecret().isBlank(),
+                c.isPaymentTestMode());
+        return new AdminConfig(payment, adDto(c), liveDto(c));
+    }
+
+    private static AppConfigDtos.AdConfig adDto(AppRuntimeConfig c) {
+        return new AppConfigDtos.AdConfig(c.isAdsEnabled(), c.getAdProvider(), c.getBannerAdUnitId(),
+                c.getInterstitialAdUnitId(), c.getRewardedAdUnitId(), c.getNativeAdUnitId(),
+                c.getAppOpenAdUnitId(), c.isBannerEnabled(), c.isInterstitialEnabled(),
+                c.isRewardedEnabled(), c.isNativeEnabled(), c.isAppOpenEnabled(),
+                c.getInterstitialFrequency(), c.getRewardedFrequency(), c.isAdTestMode());
+    }
+
+    private static AppConfigDtos.LiveJobConfig liveDto(AppRuntimeConfig c) {
+        return new AppConfigDtos.LiveJobConfig(c.isLiveJobFreeEnabled(), c.getLiveJobPrice(),
+                c.isLiveJobSubscriptionRequired(), c.isLiveJobOfferEnabled(),
+                c.getLiveJobOfferType(), c.getLiveJobOfferValue(),
+                c.getLiveJobOfferStartDate(), c.getLiveJobOfferEndDate());
+    }
+}
