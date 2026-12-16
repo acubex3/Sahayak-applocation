@@ -1,15 +1,14 @@
 import { ENV } from '@/config/env';
-import { API_ENDPOINTS } from '@/services/api/endpoints';
-import { httpClient } from '@/services/api/httpClient';
 import { mockDb } from '@/services/mock/mockDb';
 import { ErrorStatus, TechnicalError } from '@/types';
 
 const delay = (ms = 100) => new Promise((res) => setTimeout(res, ms));
+const LIVE_UNSUPPORTED = 'Technical error telemetry is not connected to a live backend yet.';
 
 export const techErrorRepository = {
   async list(): Promise<TechnicalError[]> {
     if (!ENV.USE_MOCK_API) {
-      return httpClient.get<TechnicalError[]>(API_ENDPOINTS.TECH_ERRORS.LIST);
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     return [...mockDb.techErrors];
@@ -17,7 +16,7 @@ export const techErrorRepository = {
 
   async getById(id: string): Promise<TechnicalError | undefined> {
     if (!ENV.USE_MOCK_API) {
-      return httpClient.get<TechnicalError>(API_ENDPOINTS.TECH_ERRORS.DETAIL(id));
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     return mockDb.techErrors.find((e) => e.id === id);
@@ -29,6 +28,9 @@ export const techErrorRepository = {
     actorName: string,
     actorRole: string
   ): Promise<TechnicalError> {
+    if (!ENV.USE_MOCK_API) {
+      throw new Error(LIVE_UNSUPPORTED);
+    }
     await delay();
     const err = mockDb.techErrors.find((e) => e.id === id);
     if (!err) throw new Error('Error record not found');

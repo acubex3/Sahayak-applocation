@@ -1,137 +1,152 @@
-# Sahayak Final Implementation Report
+# Sahayak Implementation Report — Section 19
 
 ## Release status
 
-**Not production-complete.** The current local feature work passes the listed
-local test and build checks, but it has not been promoted or deployed. A fresh
-production APK was not built because the deployed backend and production HTTPS
-API endpoint cannot currently be verified.
+**This is not a completed release.** The current local feature branch is
+`admin/live-backend-only` at `4743d9e`, with extensive uncommitted changes.
+Production still points to `prod` at `80c5e54`; the local changes have not been
+promoted or deployed. AWS CLI authentication and SSM access to the production
+EC2 instance were verified, but no production mutation or deployment has been
+performed. The existing public API health check and app-config endpoint
+previously returned HTTP 200. The published APK metadata still reports version
+1.0.6, build 7. No APK was built or published for the current local changes.
 
-The implementation was developed against the Sections 1–19 requirements in
-`C:\Users\abdul\Downloads\Sahayak_Requirements.pdf`, with the existing product
-flows and visual design retained. Changes are present on the intentionally
-dirty `admin/live-backend-only` branch; they have not been merged or deployed.
+The worktree includes implementation for the requested Live Jobs, service
+management, admin configuration, and Raju improvements, but the full Admin
+Dashboard backend integration and all requirements are not complete. This
+report replaces earlier release claims in this file; do not treat them as
+evidence that the current feature branch was deployed.
 
-## Implementation summary
+## Changes implemented in the current worktree
 
-The local changes cover the customer and partner Flutter applications, the
-Spring Boot services, and the admin portal. Implemented areas include:
+- **Live Jobs:** Added the `Others` category, job duration choices, an expiry
+  countdown, city-only public location display, and worker-only access to the
+  poster's contact and full address after acceptance. Customers and Sahayaks
+  can post, accept, cancel, and manage Live Jobs; earnings and billing remain
+  Sahayak-only.
+- **Authentication and profile:** The existing password login accepts either
+  email or an Indian mobile number without changing its request JSON shape.
+  Nominee details now have a separate Sahayak profile page backed by the
+  existing profile API.
+- **Sahayak access:** Added a separate three-booking-acceptance free trial for
+  partners without an active grant. This does not replace the existing
+  three-distinct-completed-clients commission waiver. The trial is created on
+  first acceptance, including for existing partners, so rollout behavior
+  should be reviewed before production migration.
+- **Responsive sign-in:** Replaced the guest sign-in bottom sheet with a
+  responsive full-page route to avoid overlapping the bottom navigation.
+- **Responsive forms:** Legal links now navigate to the existing legal page.
+  Working-hours block dates, booking review, rescheduling, and search filters
+  use full-screen layouts instead of bottom sheets.
+- **Admin notifications:** Added persisted broadcast history with recipient
+  counts and `SENDING`/`SENT`/`FAILED` states, including partial-delivery
+  outcomes. The portal reads and displays backend history.
+- **Admin data accuracy:** Removed sample customer-growth figures and sample
+  report exports. Reports now export actual dashboard totals only. Customer
+  directories and detail summaries now combine auth account data with real
+  booking/payment/ticket aggregates; staff notes are persisted in the existing
+  admin activity audit table. Customer deactivation remains disabled until
+  existing customer sessions can be revoked safely. Finance/refund,
+  technical-error, CRM, and policy screens no longer claim mock data or actions
+  as live; unsupported APIs are reported as unavailable.
+- **Service management:** Added partner service/rate withdrawal and admin
+  category creation/deactivation. Deactivation is soft so historical records
+  remain intact.
+- **Admin settings:** Added persisted support contacts, Android version limits,
+  active cities, audit recording, and admin UI load/save behavior.
+- **Raju:** Added avatar motion states (breathing/bobbing, blink, tilt, wave,
+  speaking/listening/thinking/sleeping), wake-on-activity behavior, and focused
+  regression tests. Household questions now use the AI endpoint with recent
+  Raju-only chat context; local fallbacks cover additional existing service
+  categories and appliance safety, and explicitly report when AI is
+  unavailable. Existing navigation, authenticated account lookups, and booking
+  review/confirmation routes remain in place. The three-step Sahayak signup
+  flow now allows back navigation on later steps and returns to registration
+  when leaving its first step.
+- **Ads:** The Android app's AdMob SDK, metadata, initialization, and mobile
+  ad placements were removed. Legacy backend/admin ad configuration remains
+  for compatibility.
 
-- Responsive navigation, profile and booking layouts, language selection,
-  user-facing error/retry states, phone verification feedback, and booking
-  alerts.
-- Booking and partner workflows including price proposals and approval,
-  working hours, booking details, earnings, subscriptions, partner-access
-  checks, and completed-booking follow-up.
-- Runtime app/payment configuration in the admin service and dashboard, with
-  payment secrets encrypted at rest and omitted from public configuration.
-- Razorpay order creation, server-side payment verification, payment history,
-  retry handling, and fail-closed behavior for unsupported gateways.
-- Live Jobs access rules, promotional access, expiry, pincode handling, and
-  explicit loading/error states.
-- Raju AI using an authenticated booking-service endpoint and Gemini
-  configuration. Account lookups and navigation remain local; only explicitly
-  attached supported images and bounded AI-only chat context are sent to the
-  provider. Booking changes are routed to existing review/confirmation flows;
-  Raju does not silently cancel or reschedule bookings.
-- Android native AdMob placement support, with remote configuration and
-  test-mode controls.
+## Incomplete requirements and release risks
 
-These features are implemented locally; they have not all been verified
-against production credentials, devices, provider accounts, or a live backend.
+- Admin Dashboard integration is partial. Customer listing, read-only detail
+  summaries, and audited staff notes are backed by real services, but customer
+  deactivation is intentionally unavailable until existing access tokens can
+  be revoked. Finance/refunds/commission, technical-error telemetry, CRM, and
+  policy publishing still need real backend persistence/data sources.
+  Notification broadcast history is persisted, but delivery-provider
+  confirmation is unavailable. Reports are limited to current dashboard
+  aggregates; time-series and financial reports remain unimplemented.
+- Raju does not yet implement every Section 8 action or a bespoke articulated
+  avatar. Live model responses and all supported user actions have not been
+  verified end-to-end.
+- New Admin V4/V5, Catalogue V12/V13, Booking V15, and Live Jobs V5 migrations
+  are local and have not been applied to production.
+- Production's `prod` branch is behind this feature branch. Promotion,
+  migration readiness, service configuration, and production API compatibility
+  must be verified before publishing the new client.
+- The remote repository does not currently have `dev` or `QA` branches. The
+  documented feature → `dev` → `QA` → `prod` promotion path cannot be followed
+  until the authorized promotion flow is established; do not deploy the dirty
+  feature branch directly.
+- The prior signed APK and S3 metadata are still version 1.0.6 build 7 and
+  predate these changes. They must not be presented as the requested updated
+  release.
+- Real Android device launch/OTP testing, live Gemini behavior, and payment
+  provider verification remain external checks.
 
-## APIs and database changes
+## Database/API changes in this worktree
 
-Notable added API routes include:
+- Admin V4 adds persistent general settings.
+- Catalogue V12 permits withdrawn partner-rate proposals; V13 persists admin
+  category metadata.
+- Booking V15 adds persisted usage for the separate free booking-acceptance
+  trial.
+- Live Jobs V5 adds the `Others` category and a client-contact snapshot used
+  for accepted-worker access. Live Jobs access also allows both customer and
+  Sahayak roles to create and accept jobs.
+- Admin category/settings endpoints and catalogue internal category operations
+  were extended for the dashboard. Auth login now resolves either email or a
+  normalized mobile identifier while retaining the existing request property.
+- Admin customer endpoints now expose non-erased customer profiles and verified
+  mobile status from auth-service, plus real booking/payment/ticket aggregates
+  from booking-service. Customer notes are stored as scoped admin-activity
+  audit records; this addition requires no new database migration.
 
-- `GET /api/v1/app/config` for public runtime configuration.
-- `GET` and `PUT /api/v1/admin/app-config` for authenticated admin
-  configuration.
-- `GET /internal/v1/app-config/payment` for internal payment configuration.
-- `POST /api/v1/payments/orders`, `POST /api/v1/payments/verify`, and
-  `GET /api/v1/payments/history`.
-- `POST /api/v1/assistant/raju/chat`.
-- `GET /internal/v1/partner-access/{partnerId}/active`.
+These migrations and endpoints are **not confirmed deployed**.
 
-Additive migrations in the local worktree include:
-
-- Admin: `V3__app_runtime_config.sql`.
-- Booking: `V11__subscription_expiry_followups.sql`,
-  `V12__payment_orders.sql`, `V13__booking_payment_status.sql`, and
-  `V14__prevent_duplicate_pending_payments.sql`.
-- Catalogue: `V11__sahayak_presence.sql`.
-- Live Jobs: `V2__live_job_pincode.sql`, `V3__live_job_expiry.sql`, and
-  `V4__live_job_promotional_access.sql`.
-
-No production migration was applied. Before V14, verify that the production
-database has no duplicate pending payment orders.
-
-## Verification
+## Verification completed
 
 | Check | Result |
 |---|---|
-| Backend Maven reactor tests | Passed: 87 tests, no failures |
-| Flutter app tests | Passed: 47 tests |
-| Flutter app analysis | Passed: no issues |
-| Live Jobs Flutter tests | Passed: 1 test |
+| Backend tests after customer integration | Passed: 78 tests across common, auth, booking, and admin modules |
+| Full backend Maven reactor | Previously passed: 101 tests, before the latest customer integration |
+| Flutter app tests | Passed: 54 (latest full suite) |
+| Flutter app analysis | Passed: targeted Raju, signup, and UI test analysis; no issues |
+| Live Jobs Flutter test | Passed: 1 |
 | Live Jobs Flutter analysis | Passed: no issues |
-| Admin TypeScript/Vite production build | Passed |
-| Fresh APK build after latest changes | Not run |
-| Live Gemini request | Not verified |
-| Live Razorpay checkout/webhook | Not verified |
-| Real-device OTP verification | Not verified |
+| Raju/UI refinement tests | Included in app suite; passed |
+| Admin TypeScript/Vite production build | Passed after customer integration |
+| `git diff --check` | Passed after customer integration (only existing line-ending warnings) |
+| Existing production `/actuator/health` | HTTP 200 |
+| Existing production `/api/v1/app/config` | HTTP 200 |
+| Published APK metadata | Still version 1.0.6, build 7 |
+| New release APK/signature | Not built: compatible backend changes remain undeployed |
+| Current feature branch deployment | Not performed |
 
-## AWS deployment and production checks
+## Required next steps before claiming completion
 
-The AWS EC2 host in `ap-southeast-2` is already running a production deployment
-from branch `prod`, commit `80c5e54`. The local feature changes on
-`admin/live-backend-only` are not included in that deployment. The gateway
-health endpoint reports `UP`, but the production route
-`/api/v1/app/config` returns 404.
-
-The supplied S3 website is the static admin frontend, not the API. Its deployed
-JavaScript bundle configures `https://54-253-204-153.sslip.io/api/v1/admin`.
-The HTTPS health endpoint on that host returns `{"status":"UP"}`, confirming
-the existing API origin as `https://54-253-204-153.sslip.io`. The APK currently
-in the workspace instead contains `https://api.sahayak.app/api/v1`; that host
-does not resolve from this environment. The active host's
-`/api/v1/app/config` route returns 404. The production API base default and APK
-build instructions have been updated locally to use the verified existing host.
-
-With the user's approval, a public Route 53 zone for `sahayak.app` was created
-and then deleted; Route 53 now shows zero hosted zones. No CloudFront
-distribution was created. No application deployment, production database
-migration, IAM, networking, or registrar changes were made. CloudShell was
-opened, but command input through the control layer was unreliable; SSH access
-to the host was rejected because no authorized public key was available.
-
-## Remaining release blockers
-
-1. Promote the feature changes through the documented feature → `dev` → `QA` →
-   `prod` flow and deploy through the existing AWS Compose setup. Do not deploy
-   the dirty feature worktree directly to production.
-2. Deploy and verify the backend route `/api/v1/app/config` and all newly used
-   endpoints on the existing HTTPS API origin before building a release APK.
-3. Check production migration readiness and configure/verify the required
-   runtime secrets and private service URLs. Revoke and rotate the previously
-   exposed Gemini key; configure its replacement only in AWS secret storage,
-   never in chat or source control.
-4. Verify Gemini and Razorpay with test credentials in the deployed
-   environment. Keep unsupported payment gateways fail-closed.
-5. Diagnose the Firebase SHA-1 conflict on a real device before making
-   certificate changes. Keep ads in test mode until live placement checks are
-   approved; no iOS AdMob app ID is configured.
-6. Wallet, coupon, referral, and support-ticket data remain unavailable where
-   no authenticated backend API exists; the app must not fabricate these
-   values.
-7. After the backend and HTTPS endpoint are verified, build a fresh signed
-   APK, verify its package ID/signature/configuration, and run production
-   smoke tests.
-
-## Conclusion
-
-The local implementation has a passing automated regression baseline, but the
-request is **not complete for production release**. Backend promotion,
-external DNS repair, production migration and secret checks, provider/device
-verification, and a fresh APK build remain outstanding. No claim of 100%
-completion is made.
+1. Finish backend-backed implementations for every admin dashboard module,
+   including customer, financial/refund, technical telemetry, CRM, and policy
+   APIs. Keep unsupported live operations unavailable rather than simulating
+   success.
+2. Complete the remaining Section 8 Raju actions with authenticated data,
+   explicit confirmation for mutations, and tests; do not fabricate unavailable
+   wallet, coupon, referral, or support data.
+3. Run full tests/builds after those changes and review all new migrations.
+4. Promote through the documented branch process, apply migrations only after
+   readiness checks, and verify service health and API compatibility in AWS.
+5. Build a fresh signed ad-free APK only after backend compatibility is
+   confirmed; verify package, version, signature, and launch behavior.
+6. Publish the verified APK and version metadata, then replace this report's
+   release-status section with the actual deployment and validation evidence.

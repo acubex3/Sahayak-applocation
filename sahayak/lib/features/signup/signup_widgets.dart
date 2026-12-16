@@ -41,6 +41,10 @@ class SignupScaffold extends ConsumerWidget {
       ref.read(partnerSignupProvider.notifier).reset();
     }
     if (context.mounted) {
+      if (confirmLeave) {
+        context.go('/register');
+        return;
+      }
       context.canPop() ? context.pop() : context.go('/register');
     }
   }
@@ -48,7 +52,7 @@ class SignupScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PopScope(
-      canPop: false,
+      canPop: !confirmLeave,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _leave(context, ref);
       },

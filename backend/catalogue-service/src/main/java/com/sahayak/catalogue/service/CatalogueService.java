@@ -88,6 +88,10 @@ public class CatalogueService {
     @Transactional(readOnly = true)
     public List<SahayakSummaryDto> listSahayaks(String categoryId, String query, Availability availability,
                                                 Double viewerLat, Double viewerLng) {
+        if (categoryId != null && !categoryId.isBlank()
+                && categoryRepository.findById(categoryId).filter(Category::isActive).isEmpty()) {
+            return List.of();
+        }
         return sahayakRepository.findAll(filter(categoryId, query, availability), LISTING_ORDER).stream()
                 .map(s -> SahayakSummaryDto.from(s, viewerLat, viewerLng))
                 .toList();
@@ -97,6 +101,9 @@ public class CatalogueService {
     public SahayakDetailDto sahayakDetails(String id, Double viewerLat, Double viewerLng) {
         Sahayak sahayak = sahayakRepository.findById(id)
                 .filter(Sahayak::isListed)
+                .filter(s -> categoryRepository.findById(s.getCategoryId())
+                        .filter(Category::isActive)
+                        .isPresent())
                 .orElseThrow(() -> ApiException.notFound("Sahayak not found"));
         return SahayakDetailDto.from(sahayak, viewerLat, viewerLng);
     }

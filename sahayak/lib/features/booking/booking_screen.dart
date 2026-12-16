@@ -186,22 +186,20 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
     final rate = s.rates[_rate.clamp(0, s.rates.length - 1)];
     final scheduledAt = _selectedSlot!;
-    final ok = await showModalBottomSheet<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Review your booking'),
+            leading: IconButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
             children: [
-              const Text('Review your booking', style: AppText.h2),
-              const SizedBox(height: 14),
               InfoRow(
                 Icons.person_outline,
                 'Sahayak',
@@ -229,29 +227,31 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 'Slot availability is re-verified on the server before confirmation.',
                 style: AppText.caption,
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      label: 'Edit',
-                      variant: AppButtonVariant.outline,
-                      height: 46,
-                      onPressed: () => Navigator.pop(ctx, false),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: AppButton(
-                      label: 'Submit Booking',
-                      height: 46,
-                      onPressed: () => Navigator.pop(ctx, true),
-                    ),
-                  ),
-                ],
-              ),
             ],
+          ),
+          bottomNavigationBar: SafeArea(
+            minimum: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'Edit',
+                    variant: AppButtonVariant.outline,
+                    height: 46,
+                    onPressed: () => Navigator.pop(ctx, false),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: AppButton(
+                    label: 'Submit Booking',
+                    height: 46,
+                    onPressed: () => Navigator.pop(ctx, true),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,6 +1,4 @@
 import { ENV } from '@/config/env';
-import { API_ENDPOINTS } from '@/services/api/endpoints';
-import { httpClient } from '@/services/api/httpClient';
 import { mockDb } from '@/services/mock/mockDb';
 import {
   CommissionLedgerEntry,
@@ -13,11 +11,12 @@ import {
 } from '@/types';
 
 const delay = (ms = 100) => new Promise((res) => setTimeout(res, ms));
+const LIVE_UNSUPPORTED = 'Live finance and refund operations are not connected to the admin backend yet.';
 
 export const financeRepository = {
   async listPayments(): Promise<PaymentTransaction[]> {
     if (!ENV.USE_MOCK_API) {
-      return httpClient.get<PaymentTransaction[]>(API_ENDPOINTS.FINANCE.PAYMENTS);
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     return [...mockDb.payments];
@@ -25,7 +24,7 @@ export const financeRepository = {
 
   async listRefunds(): Promise<RefundRequest[]> {
     if (!ENV.USE_MOCK_API) {
-      return httpClient.get<RefundRequest[]>(API_ENDPOINTS.FINANCE.REFUNDS);
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     return [...mockDb.refunds];
@@ -39,7 +38,7 @@ export const financeRepository = {
     actorRole: string
   ): Promise<RefundRequest> {
     if (!ENV.USE_MOCK_API) {
-      return httpClient.post<RefundRequest>(API_ENDPOINTS.FINANCE.REFUND_ACTION(id), { decision, note });
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     const r = mockDb.refunds.find((item) => item.id === id);
@@ -61,11 +60,13 @@ export const financeRepository = {
   },
 
   async listSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    if (!ENV.USE_MOCK_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.subscriptionPlans];
   },
 
   async saveSubscriptionPlan(plan: SubscriptionPlan, actorName: string, actorRole: string): Promise<SubscriptionPlan> {
+    if (!ENV.USE_MOCK_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     const idx = mockDb.subscriptionPlans.findIndex((p) => p.id === plan.id);
     if (idx >= 0) {
@@ -78,16 +79,19 @@ export const financeRepository = {
   },
 
   async listSubscriptionRecords(): Promise<SahayakSubscriptionRecord[]> {
+    if (!ENV.USE_MOCK_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.subscriptionRecords];
   },
 
   async listCommissionLedger(): Promise<CommissionLedgerEntry[]> {
+    if (!ENV.USE_MOCK_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.commissionLedger];
   },
 
   async listCommissionHistory(): Promise<CommissionRuleHistory[]> {
+    if (!ENV.USE_MOCK_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.commissionHistory];
   },
@@ -99,6 +103,7 @@ export const financeRepository = {
     actorName: string,
     actorRole: string
   ): Promise<CommissionRuleHistory> {
+    if (!ENV.USE_MOCK_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     const entry: CommissionRuleHistory = {
       id: `CRH-${Date.now()}`,

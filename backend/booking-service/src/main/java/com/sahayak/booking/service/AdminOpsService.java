@@ -1,7 +1,9 @@
 package com.sahayak.booking.service;
 
 import com.sahayak.booking.domain.Booking;
+import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.BookingIntervention;
+import com.sahayak.booking.domain.BookingStatus;
 import com.sahayak.booking.domain.SupportTicket;
 import com.sahayak.booking.domain.SupportTicketEvent;
 import com.sahayak.booking.domain.SupportTicketMessage;
@@ -26,6 +28,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /** Operations used by admin-service: booking interventions and the support ticket workflow. */
@@ -33,6 +37,9 @@ import java.util.UUID;
 public class AdminOpsService {
 
     static final String FORCE_CANCEL = "FORCE_CANCEL";
+    public record CustomerSummary(UUID customerId, long totalBookings, long completedBookings,
+                                  long paidAmount, long complaintsCount, Double feedbackScore) {
+    }
 
     private final BookingService bookingService;
     private final BookingRepository bookings;
@@ -58,6 +65,34 @@ public class AdminOpsService {
     @Transactional(readOnly = true)
     public List<BookingDto> listBookings() {
         return bookings.findTop500ByOrderByCreatedAtDesc().stream().map(BookingDto::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerSummary> customerSummaries() {
+        Map<UUID, CustomerSummary> summaries = new HashMap<>();
+        for (BookingRepository.CustomerAggregate aggregate :
+                bookings.summarizeCustomers(BookingStatus.COMPLETED, BookingPaymentStatus.PAID)) {
+            summaries.put(aggregate.getCustomerId(), new CustomerSummary(
+                    aggregate.getCustomerId(),
+                    aggregate.getTotalBookings(),
+                    aggregate.getCompletedBookings(),
+                    aggregate.getPaidAmount() == null ? 0 : aggregate.getPaidAmount(),
+                    0,
+                    aggregate.getFeedbackScore()));
+        }
+        for (SupportTicketRepository.RequesterTicketCount count : tickets.countGroupedByRequester()) {
+            try {
+                UUID customerId = UUID.fromString(count.getRequesterId());
+                CustomerSummary current = summaries.getOrDefault(
+                        customerId, new CustomerSummary(customerId, 0, 0, 0, 0, null));
+                summaries.put(customerId, new CustomerSummary(
+                        customerId, current.totalBookings(), current.completedBookings(),
+                        current.paidAmount(), count.getTicketCount(), current.feedbackScore()));
+            } catch (IllegalArgumentException ignored) {
+                // Non-user requesters have no customer profile to include in this summary.
+            }
+        }
+        return List.copyOf(summaries.values());
     }
 
     @Transactional(readOnly = true)

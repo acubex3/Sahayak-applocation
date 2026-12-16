@@ -1,0 +1,3 @@
+ALTER TABLE categories
+    ADD COLUMN description VARCHAR(500) NOT NULL DEFAULT '',
+    ADD COLUMN subcategories TEXT NOT NULL DEFAULT '';

@@ -9,17 +9,28 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
+import java.util.List;
 
 @Service
 public class PartnerAccessService {
-    public record GrantDto(UUID id, Instant startsAt, Instant expiresAt, String reason, Instant revokedAt) {
+    public record GrantDto(
+            UUID id,
+            Instant startsAt,
+            Instant expiresAt,
+            String reason,
+            Instant revokedAt,
+            Integer usageLimit,
+            int usageCount) {
         static GrantDto from(PartnerAccessGrant grant) {
             return new GrantDto(grant.getId(), grant.getStartsAt(), grant.getExpiresAt(),
-                    grant.getReason(), grant.getRevokedAt());
+                    grant.getReason(), grant.getRevokedAt(), grant.getUsageLimit(), grant.getUsageCount());
         }
     }
+
+    private static final String FREE_TRIAL_REASON = "FREE_TRIAL";
+    private static final int FREE_TRIAL_ACCEPTANCES = 3;
+    private static final Duration FREE_TRIAL_DURATION = Duration.ofDays(36500);
 
     private final PartnerAccessGrantRepository grants;
     private final Clock clock;
@@ -73,16 +84,37 @@ public class PartnerAccessService {
         return GrantDto.from(grant);
     }
 
+    @Transactional
     public void requireAccess(UUID partnerId) {
-        if (grants.findActiveForUpdate(partnerId, clock.instant()).isEmpty()) {
-            throw ApiException.conflict("No active access. Contact admin; subscriptions are not available yet");
+        Instant now = clock.instant();
+        List<PartnerAccessGrant> active = grants.findActiveForUpdate(partnerId, now);
+        if (active.stream().anyMatch(grant -> grant.getUsageLimit() == null)) {
+            return;
         }
+        for (PartnerAccessGrant grant : active) {
+            if (grant.consumeUsage()) {
+                return;
+            }
+        }
+        ensureFreeTrial(partnerId);
+        PartnerAccessGrant trial = grants.findFreeTrialForUpdate(partnerId)
+                .orElseThrow(() -> new IllegalStateException("Free trial access grant was not created"));
+        if (trial.consumeUsage()) {
+            return;
+        }
+        throw ApiException.conflict(
+                "Your " + FREE_TRIAL_ACCEPTANCES
+                        + " free booking acceptances are used. Choose a subscription to accept more bookings.");
     }
 
     @Transactional(readOnly = true)
     public boolean hasActiveAccess(UUID partnerId) {
+        return grants.existsUsableAccess(partnerId, clock.instant());
+    }
+
+    private void ensureFreeTrial(UUID partnerId) {
         Instant now = clock.instant();
-        return grants.existsByPartnerIdAndRevokedAtIsNullAndStartsAtLessThanEqualAndExpiresAtGreaterThan(
-                partnerId, now, now);
+        grants.ensureFreeTrial(
+                UUID.randomUUID(), partnerId, now, now.plus(FREE_TRIAL_DURATION));
     }
 }

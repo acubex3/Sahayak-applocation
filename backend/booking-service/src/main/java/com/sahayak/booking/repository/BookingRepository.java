@@ -1,6 +1,7 @@
 package com.sahayak.booking.repository;
 
 import com.sahayak.booking.domain.Booking;
+import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.BookingStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -18,9 +19,29 @@ import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
+    interface CustomerAggregate {
+        UUID getCustomerId();
+        long getTotalBookings();
+        long getCompletedBookings();
+        Long getPaidAmount();
+        Double getFeedbackScore();
+    }
+
     Page<Booking> findByCustomerIdOrderByCreatedAtDesc(UUID customerId, Pageable pageable);
 
     List<Booking> findTop500ByOrderByCreatedAtDesc();
+
+    @Query("""
+            select b.customerId as customerId,
+                   count(b) as totalBookings,
+                   sum(case when b.status = :completed then 1 else 0 end) as completedBookings,
+                   sum(case when b.paymentStatus = :paid then coalesce(b.offerAmount, b.baseAmount) else 0 end) as paidAmount,
+                   avg(b.rating) as feedbackScore
+            from Booking b
+            group by b.customerId
+            """)
+    List<CustomerAggregate> summarizeCustomers(@Param("completed") BookingStatus completed,
+                                               @Param("paid") BookingPaymentStatus paid);
 
     Page<Booking> findBySahayakIdOrderByScheduledAtDesc(String sahayakId, Pageable pageable);
 

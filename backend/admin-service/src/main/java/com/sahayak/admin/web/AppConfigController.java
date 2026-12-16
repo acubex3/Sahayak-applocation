@@ -2,6 +2,8 @@ package com.sahayak.admin.web;
 
 import com.sahayak.admin.domain.AppRuntimeConfig;
 import com.sahayak.admin.domain.AppRuntimeConfigRepository;
+import com.sahayak.admin.domain.AdminActivity;
+import com.sahayak.admin.repository.AdminActivityRepository;
 import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
 import com.sahayak.admin.service.AdminAccess;
 import com.sahayak.admin.service.AppConfigSecretCipher;
@@ -23,6 +25,7 @@ public class AppConfigController {
     private final AppRuntimeConfigRepository repository;
     private final AdminAccess access;
     private final AppConfigSecretCipher secretCipher;
+    private final AdminActivityRepository activity;
 
     @GetMapping("/app/config")
     public ApiResponse<AppConfigDtos.PublicConfig> publicConfig() {
@@ -49,13 +52,15 @@ public class AppConfigController {
         AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
         c.update(request, secretCipher);
         c = repository.save(c);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "APP_CONFIG_UPDATED",
+                "APP_CONFIG", "default", "Runtime configuration updated"));
         return ApiResponse.ok(publicDto(c), "App configuration updated");
     }
 
     private static AppConfigDtos.PublicConfig publicDto(AppRuntimeConfig c) {
         AppConfigDtos.PaymentPublicConfig payment = new AppConfigDtos.PaymentPublicConfig(
                 c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), c.getKeyId(), c.isPaymentTestMode());
-        return new AppConfigDtos.PublicConfig(payment, adDto(c), liveDto(c));
+        return new AppConfigDtos.PublicConfig(payment, adDto(c), liveDto(c), generalDto(c));
     }
 
     private static AdminConfig adminDto(AppRuntimeConfig c) {
@@ -64,7 +69,13 @@ public class AppConfigController {
                 c.getKeySecret() != null && !c.getKeySecret().isBlank(),
                 c.getWebhookSecret() != null && !c.getWebhookSecret().isBlank(),
                 c.isPaymentTestMode());
-        return new AdminConfig(payment, adDto(c), liveDto(c));
+        return new AdminConfig(payment, adDto(c), liveDto(c), generalDto(c));
+    }
+
+    private static AppConfigDtos.GeneralConfig generalDto(AppRuntimeConfig c) {
+        return new AppConfigDtos.GeneralConfig(c.getLatestAndroidVersion(),
+                c.getMinSupportedAndroidVersion(), c.getSupportEmail(), c.getSupportPhone(),
+                c.getActiveCities());
     }
 
     private static AppConfigDtos.AdConfig adDto(AppRuntimeConfig c) {

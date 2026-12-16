@@ -16,34 +16,8 @@ import '../../data/signup.dart';
 import 'signup_widgets.dart';
 
 void showPolicySheet(BuildContext context, String title) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.6,
-      maxChildSize: 0.9,
-      builder: (_, controller) => ListView(
-        controller: controller,
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Placeholder text. The final legal copy will be shown here once it is ready and loaded from the backend.',
-            style: AppText.body,
-          ),
-        ],
-      ),
-    ),
-  );
+  final section = title.toLowerCase().contains('terms') ? 'terms' : 'privacy';
+  context.push<void>('/legal', extra: section);
 }
 
 class ProfessionalStepScreen extends ConsumerStatefulWidget {
@@ -95,9 +69,7 @@ class _ProfessionalStepScreenState
     super.dispose();
   }
 
-  void _save() => ref
-      .read(partnerSignupProvider.notifier)
-      .update(
+  void _save() => ref.read(partnerSignupProvider.notifier).update(
         (d) => d.copyWith(
           categoryId: _categoryId ?? '',
           shopName: _shop.text.trim(),
@@ -125,8 +97,7 @@ class _ProfessionalStepScreenState
       setState(() {
         _lat = pos.latitude;
         _lng = pos.longitude;
-        _location.text =
-            addr ??
+        _location.text = addr ??
             'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
       });
     }
@@ -187,9 +158,7 @@ class _ProfessionalStepScreenState
           key: _formKey,
           child: Column(
             children: [
-              ref
-                  .watch(categoriesProvider)
-                  .when(
+              ref.watch(categoriesProvider).when(
                     loading: () => const Padding(
                       padding: EdgeInsets.symmetric(vertical: 14),
                       child: LinearProgressIndicator(),

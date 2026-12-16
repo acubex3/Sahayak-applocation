@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../data/signup.dart';
 import '../../features/auth/complete_profile_screen.dart';
+import '../../features/auth/auth_required_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/register_screen.dart';
@@ -29,6 +30,7 @@ import '../../features/partner/partner_earnings_screen.dart';
 import '../../features/partner/partner_home_screen.dart';
 import '../../features/partner/partner_jobs_screen.dart';
 import '../../features/partner/partner_profile_screen.dart';
+import '../../features/partner/partner_nominee_screen.dart';
 import '../../features/partner/partner_rates_screen.dart';
 import '../../features/partner/subscription_plans_screen.dart';
 import '../../features/partner/working_hours_screen.dart';
@@ -71,7 +73,6 @@ bool _isPartnerOnly(String loc) =>
     loc.startsWith('/p/') ||
     loc.startsWith('/partner/') ||
     loc == RouteNames.subscriptions ||
-    loc == '/live-jobs/my-work' ||
     loc == '/live-jobs/earnings' ||
     loc == '/live-jobs/billing';
 
@@ -84,7 +85,6 @@ bool _isCustomerOnly(String loc) =>
     loc == RouteNames.notifications ||
     loc == RouteNames.favourites ||
     loc == RouteNames.editProfile ||
-    loc.startsWith('/live-jobs/applicants/') ||
     loc.startsWith('/live-jobs/worker-profile/') ||
     loc.startsWith('/book/') ||
     loc.startsWith('/booking/');
@@ -150,6 +150,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.onboarding,
         builder: (_, state) => OnboardingScreen(
           replay: state.uri.queryParameters['replay'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.authRequired,
+        builder: (_, state) => AuthRequiredScreen(
+          message: state.extra as String? ??
+              'Sign in or create an account to continue.',
         ),
       ),
       GoRoute(path: RouteNames.login, builder: (_, __) => const LoginScreen()),
@@ -237,7 +244,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RouteNames.legal,
-        builder: (_, __) => const LegalPoliciesScreen(),
+        builder: (_, state) => LegalPoliciesScreen(
+          initialSection: state.extra is String ? state.extra as String : null,
+        ),
       ),
       GoRoute(
         path: RouteNames.support,
@@ -266,6 +275,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.partnerEditProfile,
         builder: (_, __) => const EditPartnerProfileScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.partnerNominee,
+        builder: (_, __) => const PartnerNomineeScreen(),
       ),
       GoRoute(
         path: RouteNames.partnerWorkingHours,

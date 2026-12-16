@@ -48,6 +48,9 @@ public class LiveJob {
     @Column(name = "client_name", nullable = false, length = 120)
     private String clientName;
 
+    @Column(name = "client_mobile", length = 32)
+    private String clientMobile;
+
     @Column(name = "client_verified", nullable = false)
     private boolean clientVerified;
 
@@ -110,6 +113,18 @@ public class LiveJob {
                                  Double latitude, Double longitude, int dailyRateInr, int durationDays,
                                  int totalVacancies, LocalDate startDate, String workingHours,
                                  Instant expiresAt, Instant now) {
+        return create(jobCode, title, categoryId, categoryName, description, experiencePreferred,
+                clientId, clientName, null, clientVerified, area, city, pincode, landmarkNote,
+                latitude, longitude, dailyRateInr, durationDays, totalVacancies, startDate,
+                workingHours, expiresAt, now);
+    }
+
+    public static LiveJob create(String jobCode, String title, String categoryId, String categoryName,
+                                 String description, String experiencePreferred, UUID clientId, String clientName,
+                                 String clientMobile, boolean clientVerified, String area, String city, String pincode,
+                                 String landmarkNote, Double latitude, Double longitude, int dailyRateInr,
+                                 int durationDays, int totalVacancies, LocalDate startDate, String workingHours,
+                                 Instant expiresAt, Instant now) {
         LiveJob job = new LiveJob();
         job.id = UUID.randomUUID();
         job.jobCode = jobCode;
@@ -120,6 +135,7 @@ public class LiveJob {
         job.experiencePreferred = experiencePreferred;
         job.clientId = clientId;
         job.clientName = clientName;
+        job.clientMobile = clientMobile;
         job.clientVerified = clientVerified;
         job.area = area;
         job.city = city;

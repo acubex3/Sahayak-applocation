@@ -211,6 +211,9 @@ UserProfileData _userProfileFromJson(Map<String, dynamic> j) {
     latitude: (j['latitude'] as num?)?.toDouble(),
     longitude: (j['longitude'] as num?)?.toDouble(),
     mobileVerified: (j['mobileVerified'] as bool?) ?? false,
+    nomineeName: j['nomineeName'] as String?,
+    nomineeRelation: j['nomineeRelation'] as String?,
+    nomineeMobile: j['nomineeMobile'] as String?,
   );
 }
 
@@ -246,11 +249,13 @@ SahayakProfileData _sahayakProfileFromJson(
   );
 }
 
-Future<SahayakProfileData> _withDetectedLocation(SahayakProfileData profile) async {
+Future<SahayakProfileData> _withDetectedLocation(
+    SahayakProfileData profile) async {
   final latitude = profile.latitude;
   final longitude = profile.longitude;
   if (latitude == null || longitude == null) return profile;
-  final address = await MediaService.addressFromCoordinates(latitude, longitude);
+  final address =
+      await MediaService.addressFromCoordinates(latitude, longitude);
   return address == null ? profile : profile.copyWith(locationLabel: address);
 }
 
@@ -272,12 +277,14 @@ Map<String, dynamic> _profileUpdateBody({
     };
 
 /// Customer photos are private, so they are downloaded with the user's token and cached as a local file.
-Future<String?> _downloadOwnPhoto(ApiClient api, Map<String, dynamic> profile) async {
+Future<String?> _downloadOwnPhoto(
+    ApiClient api, Map<String, dynamic> profile) async {
   final photo = profile['photoUrl'] as String?;
   if (photo == null) return null;
   try {
     final bytes = await api.getBytes(ApiEndpoints.profilePhoto);
-    final file = File('${Directory.systemTemp.path}/sahayak-profile-${photo.hashCode}.img');
+    final file = File(
+        '${Directory.systemTemp.path}/sahayak-profile-${photo.hashCode}.img');
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
   } catch (_) {
@@ -292,7 +299,8 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
     final api = ref.read(apiClientProvider);
     final res = await api.get(ApiEndpoints.profile);
     final data = res['data'] as Map<String, dynamic>;
-    return _userProfileFromJson(data).copyWith(photoPath: await _downloadOwnPhoto(api, data));
+    return _userProfileFromJson(data)
+        .copyWith(photoPath: await _downloadOwnPhoto(api, data));
   }
 
   Future<void> save(UserProfileData updated) async {
@@ -313,9 +321,11 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
       if (updated.photoPath == null) {
         await api.delete(ApiEndpoints.profilePhoto);
       } else {
-        await api.postFile(ApiEndpoints.profilePhoto, filePath: updated.photoPath!);
+        await api.postFile(ApiEndpoints.profilePhoto,
+            filePath: updated.photoPath!);
       }
-      data = (await api.get(ApiEndpoints.profile))['data'] as Map<String, dynamic>;
+      data =
+          (await api.get(ApiEndpoints.profile))['data'] as Map<String, dynamic>;
     }
     final saved = _userProfileFromJson(data);
     state = AsyncData(
@@ -383,7 +393,8 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
       if (updated.photoPath == null) {
         await api.delete(ApiEndpoints.profilePhoto);
       } else {
-        await api.postFile(ApiEndpoints.profilePhoto, filePath: updated.photoPath!);
+        await api.postFile(ApiEndpoints.profilePhoto,
+            filePath: updated.photoPath!);
       }
     }
     final profile = updated.photoPath == previousPhoto
@@ -675,7 +686,6 @@ final recentSearchesProvider =
 class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
   @override
   List<SupportTicket> build() {
-    Future.microtask(refresh);
     return const [];
   }
 
@@ -683,7 +693,8 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
         'RESOLVED' || 'CLOSED' => SupportTicketStatus.resolved,
         'IN_PROGRESS' ||
         'WAITING_FOR_CUSTOMER' ||
-        'ESCALATED' => SupportTicketStatus.inProgress,
+        'ESCALATED' =>
+          SupportTicketStatus.inProgress,
         _ => SupportTicketStatus.open,
       };
 
@@ -699,13 +710,18 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
                 DateTime.now(),
       );
 
+  Future<List<SupportTicket>> loadFromBackend() async {
+    final res =
+        await ref.read(apiClientProvider).get(ApiEndpoints.supportTickets);
+    final data = (res['data'] as List?) ?? const [];
+    return [
+      for (final j in data) _fromJson(Map<String, dynamic>.from(j as Map)),
+    ];
+  }
+
   Future<void> refresh() async {
     try {
-      final res = await ref.read(apiClientProvider).get(ApiEndpoints.supportTickets);
-      final data = (res['data'] as List?) ?? const [];
-      state = [
-        for (final j in data) _fromJson(Map<String, dynamic>.from(j as Map)),
-      ];
+      state = await loadFromBackend();
     } catch (_) {
       // Keep whatever is already shown; the list reloads on the next visit.
     }
@@ -717,9 +733,7 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
     required String subject,
     required String description,
   }) async {
-    final res = await ref
-        .read(apiClientProvider)
-        .post(
+    final res = await ref.read(apiClientProvider).post(
       ApiEndpoints.supportTickets,
       body: {
         'category': category,
@@ -733,6 +747,7 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
     return ticket;
   }
 }
+
 final supportTicketsProvider =
     NotifierProvider<SupportTicketsNotifier, List<SupportTicket>>(
   SupportTicketsNotifier.new,

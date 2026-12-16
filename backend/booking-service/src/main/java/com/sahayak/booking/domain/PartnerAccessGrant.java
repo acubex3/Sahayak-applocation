@@ -33,6 +33,10 @@ public class PartnerAccessGrant {
     private Instant revokedAt;
     @Column(name = "revoked_by")
     private String revokedBy;
+    @Column(name = "usage_limit")
+    private Integer usageLimit;
+    @Column(name = "usage_count", nullable = false)
+    private int usageCount;
 
     public PartnerAccessGrant(UUID partnerId, Instant expiresAt, String reason, String actor, Instant now) {
         this(partnerId, now, expiresAt, reason, actor, now);
@@ -40,6 +44,12 @@ public class PartnerAccessGrant {
 
     public PartnerAccessGrant(UUID partnerId, Instant startsAt, Instant expiresAt,
                               String reason, String actor, Instant now) {
+        this(partnerId, startsAt, expiresAt, reason, actor, now, null, 0);
+    }
+
+    public PartnerAccessGrant(UUID partnerId, Instant startsAt, Instant expiresAt,
+                              String reason, String actor, Instant now,
+                              Integer usageLimit, int usageCount) {
         this.id = UUID.randomUUID();
         this.partnerId = partnerId;
         this.startsAt = startsAt;
@@ -47,6 +57,20 @@ public class PartnerAccessGrant {
         this.reason = reason;
         this.createdBy = actor;
         this.createdAt = now;
+        this.usageLimit = usageLimit;
+        this.usageCount = usageCount;
+    }
+
+    public static PartnerAccessGrant freeTrial(UUID partnerId, Instant expiresAt, Instant now) {
+        return new PartnerAccessGrant(partnerId, now, expiresAt, "FREE_TRIAL", "SYSTEM", now, 3, 0);
+    }
+
+    public boolean consumeUsage() {
+        if (usageLimit == null || usageCount >= usageLimit) {
+            return false;
+        }
+        usageCount++;
+        return true;
     }
 
     public void revoke(String actor, Instant now) {

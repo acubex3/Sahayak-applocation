@@ -23,6 +23,7 @@ import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -42,6 +43,10 @@ public class AdminController {
     public record RejectRequest(@NotBlank @Size(max = 500) String reason) {
     }
     public record ServiceChargeRequest(@NotNull @Min(0) @Max(50000) Integer serviceCharge) {}
+    public record CreateCategoryRequest(@NotBlank @Size(max = 120) String name,
+                                        @Size(max = 500) String description,
+                                        @Size(max = 50) List<@NotBlank @Size(max = 120) String> subcategories) {}
+    public record CategoryStatusRequest(@NotNull Boolean active) {}
     public record RateRequest(@NotBlank @Size(max = 160) String title,
                               @Size(max = 255) String subtitle,
                               @NotNull @Min(0) @Max(50000) Integer price) {}
@@ -102,6 +107,29 @@ public class AdminController {
         return ApiResponse.ok(result, "Service charge updated");
     }
 
+    @PostMapping("/categories")
+    public ApiResponse<JsonNode> createCategory(@AuthenticationPrincipal AdminPrincipal admin,
+                                                @Valid @RequestBody CreateCategoryRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = catalogue.createCategory(request.name().trim(),
+                request.description() == null ? "" : request.description().trim(),
+                request.subcategories() == null ? List.of() : request.subcategories());
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CATEGORY_CREATED", "CATEGORY",
+                result.path("id").asText(""), request.name().trim()));
+        return ApiResponse.ok(result, "Category created");
+    }
+
+    @PatchMapping("/categories/{id}/status")
+    public ApiResponse<JsonNode> updateCategoryStatus(@AuthenticationPrincipal AdminPrincipal admin,
+                                                      @PathVariable String id,
+                                                      @Valid @RequestBody CategoryStatusRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = catalogue.updateCategoryStatus(id, request.active());
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CATEGORY_STATUS_UPDATED", "CATEGORY",
+                id, "active=" + request.active()));
+        return ApiResponse.ok(result, request.active() ? "Category activated" : "Category deactivated");
+    }
+
     @GetMapping("/partners/{id}/rates")
     public ApiResponse<JsonNode> rates(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
@@ -148,10 +176,17 @@ public class AdminController {
             @Valid @RequestBody NotificationBroadcastRequest request) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         AdminNotificationService.BroadcastSummary summary =
-                notifications.send(request.audience(), request.title(), request.body());
+                notifications.send(request.audience(), request.title(), request.body(), admin.email());
         activity.save(new AdminActivity(admin.id(), admin.email(), "NOTIFICATION_SENT", "NOTIFICATION", "",
                 "audience=" + request.audience() + ", recipients=" + summary.recipients()));
         return ApiResponse.ok(summary, "Notification sent");
+    }
+
+    @GetMapping("/notifications")
+    public ApiResponse<List<com.sahayak.admin.domain.AdminNotificationBroadcast>> notificationHistory(
+            @AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(notifications.history());
     }
 }
 

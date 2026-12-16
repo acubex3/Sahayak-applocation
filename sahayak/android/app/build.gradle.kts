@@ -13,11 +13,6 @@ val keystoreProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val admobAppId = providers.gradleProperty("ADMOB_APP_ID")
-    .orElse(providers.environmentVariable("ADMOB_APP_ID"))
-    .orElse("ca-app-pub-3940256099942544~3347511713")
-    .get()
-
 android {
     namespace = "com.sahayak.sahayak"
     // flutter_local_notifications requires compiling against API 37 or later.
@@ -31,7 +26,6 @@ android {
     }
 
     defaultConfig {
-        manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.acubex.sahayak"
         // You can update the following values to match your application needs.

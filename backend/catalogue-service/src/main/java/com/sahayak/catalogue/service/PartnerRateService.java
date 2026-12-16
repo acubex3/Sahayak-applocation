@@ -8,7 +8,6 @@ import com.sahayak.catalogue.repository.CategoryRepository;
 import com.sahayak.catalogue.repository.PartnerRateProposalRepository;
 import com.sahayak.catalogue.repository.SahayakRateRepository;
 import com.sahayak.catalogue.repository.SahayakRepository;
-import com.sahayak.catalogue.web.dto.CatalogueDtos.RateDto;
 import com.sahayak.common.error.ApiException;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,7 +31,12 @@ public class PartnerRateService {
             return new ProposalDto(p.getId(), p.getTitle(), p.getSubtitle(), p.getPrice(), p.getCreatedAt());
         }
     }
-    public record RatesDto(List<RateDto> approved, List<ProposalDto> pending) {}
+    public record PartnerRateDto(Long id, String title, String subtitle, int price) {
+        static PartnerRateDto from(SahayakRate rate) {
+            return new PartnerRateDto(rate.getId(), rate.getTitle(), rate.getSubtitle(), rate.getPrice());
+        }
+    }
+    public record RatesDto(List<PartnerRateDto> approved, List<ProposalDto> pending) {}
 
     private final SahayakRepository sahayaks;
     private final SahayakRateRepository rates;
@@ -63,6 +67,13 @@ public class PartnerRateService {
         List<PartnerRateProposal> pending =
                 proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc(partner.getId(), "PENDING");
         String title = defaultTitle(category);
+        PartnerRateProposal latest = proposals
+                .findFirstBySahayakIdAndTitleIgnoreCaseOrderByCreatedAtDesc(partner.getId(), title)
+                .orElse(null);
+        if (latest != null && "WITHDRAWN".equals(latest.getStatus())
+                && latest.getPrice() == category.getServiceCharge()) {
+            return;
+        }
         for (PartnerRateProposal p : pending) {
             if (p.getTitle().equalsIgnoreCase(title)) {
                 if (p.getPrice() == category.getServiceCharge()) return;
@@ -89,7 +100,7 @@ public class PartnerRateService {
         offerDefaultCharge(partner);
         proposals.flush();
         return new RatesDto(partner.getRates().stream().filter(SahayakRate::isPartnerApproved)
-                .map(RateDto::from).toList(),
+                .map(PartnerRateDto::from).toList(),
                 proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc(id, "PENDING")
                         .stream().map(ProposalDto::from).toList());
     }
@@ -134,9 +145,46 @@ public class PartnerRateService {
         proposal.accept();
         proposals.flush();
         return new RatesDto(partner.getRates().stream().filter(SahayakRate::isPartnerApproved)
-                .map(RateDto::from).toList(),
+                .map(PartnerRateDto::from).toList(),
                 proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc(id, "PENDING")
                         .stream().map(ProposalDto::from).toList());
+    }
+
+    @Transactional
+    public void deleteRate(String id, long rateId) {
+        Sahayak partner = lock(id);
+        SahayakRate rate = partner.getRates().stream()
+                .filter(item -> item.getId() == rateId)
+                .findFirst()
+                .orElseThrow(() -> ApiException.notFound("Service not found"));
+        String title = rate.getTitle();
+        partner.getRates().remove(rate);
+        rates.delete(rate);
+        List<PartnerRateProposal> pending =
+                proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc(id, "PENDING");
+        pending.stream()
+                .filter(proposal -> proposal.getTitle().equalsIgnoreCase(title))
+                .forEach(PartnerRateProposal::withdraw);
+        Category category = partner.getCategoryId() == null
+                ? null
+                : categories.findById(partner.getCategoryId()).orElse(null);
+        if (category != null && defaultTitle(category).equalsIgnoreCase(title)
+                && pending.stream().noneMatch(proposal -> proposal.getTitle().equalsIgnoreCase(title))) {
+            PartnerRateProposal withdrawn = new PartnerRateProposal(id, title, "", rate.getPrice());
+            withdrawn.withdraw();
+            proposals.save(withdrawn);
+        }
+    }
+
+    @Transactional
+    public void deleteProposal(String id, UUID proposalId) {
+        lock(id);
+        PartnerRateProposal proposal = proposals.findByIdAndSahayakId(proposalId, id)
+                .orElseThrow(() -> ApiException.notFound("Service proposal not found"));
+        if (!proposal.isPending()) {
+            throw ApiException.conflict("Service proposal is no longer pending");
+        }
+        proposal.withdraw();
     }
 
     private Sahayak lock(String id) {

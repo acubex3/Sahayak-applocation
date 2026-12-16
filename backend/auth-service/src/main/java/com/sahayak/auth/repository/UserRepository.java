@@ -26,6 +26,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     List<User> findByRoleAndApprovalStatusOrderByCreatedAtAsc(UserRole role, ApprovalStatus approvalStatus);
 
+    List<User> findByRoleAndErasedAtIsNullOrderByCreatedAtDesc(UserRole role);
+
     boolean existsByMobileAndIdNot(String mobile, UUID id);
 
     long countByRole(UserRole role);

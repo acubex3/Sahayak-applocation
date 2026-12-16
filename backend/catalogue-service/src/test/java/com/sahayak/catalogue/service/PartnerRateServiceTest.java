@@ -9,6 +9,7 @@ import com.sahayak.catalogue.repository.SahayakRepository;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakDetailDto;
 import com.sahayak.common.error.ApiException;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -80,5 +81,42 @@ class PartnerRateServiceTest {
         verify(proposals).save(saved.capture());
         assertThat(saved.getValue().getTitle()).isEqualTo("Electrician service");
         assertThat(saved.getValue().getPrice()).isEqualTo(299);
+    }
+
+    @Test
+    void deletingOwnCategoryServiceRemovesItAndSuppressesItsDefaultOffer() {
+        Sahayak partner = new Sahayak("partner", "Partner", "electrician", 0, null, null);
+        SahayakRate rate = new SahayakRate(partner, 0, "Electrician service", "", 299);
+        ReflectionTestUtils.setField(rate, "id", 1L);
+        partner.getRates().add(rate);
+
+        SahayakRepository sahayaks = mock(SahayakRepository.class);
+        SahayakRateRepository rates = mock(SahayakRateRepository.class);
+        PartnerRateProposalRepository proposals = mock(PartnerRateProposalRepository.class);
+        var categories = mock(com.sahayak.catalogue.repository.CategoryRepository.class);
+        var category = mock(com.sahayak.catalogue.domain.Category.class);
+        when(category.getName()).thenReturn("Electrician");
+        when(category.getServiceCharge()).thenReturn(299);
+        when(categories.findById("electrician")).thenReturn(Optional.of(category));
+        when(sahayaks.findForRateUpdate("partner")).thenReturn(Optional.of(partner));
+        when(proposals.findBySahayakIdAndStatusOrderByCreatedAtDesc("partner", "PENDING"))
+                .thenReturn(List.of());
+        when(proposals.save(any(PartnerRateProposal.class))).thenAnswer(i -> i.getArgument(0));
+        PartnerRateService service = new PartnerRateService(sahayaks, rates, proposals, categories);
+
+        service.deleteRate("partner", 1L);
+
+        assertThat(partner.getRates()).isEmpty();
+        verify(rates).delete(rate);
+        var tombstone = org.mockito.ArgumentCaptor.forClass(PartnerRateProposal.class);
+        verify(proposals).save(tombstone.capture());
+        assertThat(tombstone.getValue().getStatus()).isEqualTo("WITHDRAWN");
+        when(proposals.findFirstBySahayakIdAndTitleIgnoreCaseOrderByCreatedAtDesc(
+                "partner", "Electrician service"))
+                .thenReturn(Optional.of(tombstone.getValue()));
+
+        service.list("partner");
+
+        verify(proposals).save(any(PartnerRateProposal.class));
     }
 }

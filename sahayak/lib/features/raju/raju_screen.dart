@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,10 +39,18 @@ class RajuScreen extends ConsumerStatefulWidget {
 }
 
 class _RajuScreenState extends ConsumerState<RajuScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
   late final AnimationController _idleController;
+  late final AnimationController _blinkController;
+  Timer? _inactivityTimer;
+  Timer? _gestureTimer;
+  bool _avatarWaving = true;
+  bool _avatarSmiling = false;
+  bool _avatarSpeaking = false;
+  bool _avatarSleeping = false;
+  bool _listening = false;
   final _messages = <RajuMessage>[
     const RajuMessage(
       text:
@@ -62,18 +72,67 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     super.initState();
     _idleController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
-      lowerBound: 0.97,
-      upperBound: 1.03,
-    )..forward();
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+    _blinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    )..repeat();
+    _gestureTimer = Timer(const Duration(milliseconds: 1000), () {
+      if (mounted) setState(() => _avatarWaving = false);
+    });
+    _resetInactivityTimer();
   }
 
   @override
   void dispose() {
+    _inactivityTimer?.cancel();
+    _gestureTimer?.cancel();
     _idleController.dispose();
+    _blinkController.dispose();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _resetInactivityTimer() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = Timer(const Duration(seconds: 60), () {
+      if (mounted && !_thinking) {
+        setState(() => _avatarSleeping = true);
+      }
+    });
+  }
+
+  void _wakeRaju() {
+    if (_avatarSleeping) {
+      setState(() => _avatarSleeping = false);
+    }
+    _resetInactivityTimer();
+  }
+
+  void _showAvatarGesture({
+    bool wave = false,
+    bool smile = false,
+    bool speaking = false,
+  }) {
+    _gestureTimer?.cancel();
+    setState(() {
+      _avatarWaving = wave;
+      _avatarSmiling = smile;
+      _avatarSpeaking = speaking;
+    });
+    if (wave || smile || speaking) {
+      _gestureTimer = Timer(const Duration(milliseconds: 1100), () {
+        if (mounted) {
+          setState(() {
+            _avatarWaving = false;
+            _avatarSmiling = false;
+            _avatarSpeaking = false;
+          });
+        }
+      });
+    }
   }
 
   Future<void> _pick({required ImageSource source, required bool video}) async {
@@ -102,6 +161,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty && _attachment == null) return;
+    _wakeRaju();
     final userText = text.isEmpty
         ? _attachmentIsVideo
             ? 'I attached a video.'
@@ -114,6 +174,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     setState(() {
       _messages.add(RajuMessage(text: userText, isUser: true));
       _controller.clear();
+      _listening = false;
       _thinking = true;
     });
     await _scrollToLatest();
@@ -136,9 +197,11 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final shouldAskAi = !contextualFollowUp &&
         !isSafetyCritical &&
         (imageAttachment != null ||
+            householdTopic != null ||
             localResult.answer
                 .startsWith('Please describe which part is affected'));
     ({String answer, String? categoryId}) result;
+    String? aiFailureAnswer;
     try {
       final accountAnswer = await _liveAccountAnswer(userText);
       if (accountAnswer != null) {
@@ -164,8 +227,11 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             categoryId: localResult.categoryId,
           );
         } on AppException catch (error) {
+          final failureAnswer =
+              _aiUnavailableAnswer(userText, localResult.answer, error);
+          aiFailureAnswer = failureAnswer;
           result = (
-            answer: _aiUnavailableAnswer(userText, localResult.answer, error),
+            answer: failureAnswer,
             categoryId: localResult.categoryId,
           );
         }
@@ -215,12 +281,18 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       _categoryId = result.categoryId ?? _categoryId;
       _messages.add(
         RajuMessage(
-          text: _answerInPreferredLanguage(
-            userText,
-            result.answer,
-            categoryId: categoryId,
-            navigation: navigation,
-          ),
+          text: aiFailureAnswer == null
+              ? _answerInPreferredLanguage(
+                  userText,
+                  result.answer,
+                  categoryId: categoryId,
+                  navigation: navigation,
+                )
+              : _aiFailureInPreferredLanguage(
+                  userText,
+                  aiFailureAnswer,
+                  categoryId: categoryId,
+                ),
           isUser: false,
           actionLabel: actionLabel ?? browseLabel,
           actionRoute: actionRoute,
@@ -233,6 +305,22 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         _messages.removeRange(1, _messages.length - 16);
       }
     });
+    final lowerText = userText.toLowerCase();
+    final isFarewell = lowerText == 'bye' ||
+        lowerText.contains('goodbye') ||
+        lowerText.contains('see you') ||
+        lowerText.contains('take care') ||
+        userText.contains('अलविदा');
+    final isThanks = lowerText.contains('thank') ||
+        lowerText.contains('thanks') ||
+        lowerText.contains('shukriya') ||
+        userText.contains('धन्यवाद');
+    _showAvatarGesture(
+      wave: isFarewell,
+      smile: isThanks,
+      speaking: !isFarewell && !isThanks,
+    );
+    _resetInactivityTimer();
     await _scrollToLatest();
   }
 
@@ -336,6 +424,25 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       return unavailable;
     }
     return '$unavailable\n\n$localAnswer';
+  }
+
+  String _aiFailureInPreferredLanguage(
+    String userText,
+    String answer, {
+    required String? categoryId,
+  }) {
+    if (!_prefersHindi(userText)) return answer;
+    final separator = answer.indexOf('\n\n');
+    if (separator < 0) return answer;
+    final unavailable = answer.substring(0, separator);
+    final fallback = answer.substring(separator + 2);
+    final localizedFallback = _answerInPreferredLanguage(
+      userText,
+      fallback,
+      categoryId: categoryId,
+      navigation: null,
+    );
+    return '$unavailable\n\n$localizedFallback';
   }
 
   Future<String?> _liveAccountAnswer(String text) async {
@@ -737,6 +844,22 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Backend mein aapke liye koi active complimentary access record nahi mila.'
             : 'The backend has no active complimentary access grant for your account.';
       }
+      final limitedGrant = _firstOrNull(
+        active.where((item) => item['usageLimit'] is num),
+      );
+      if (limitedGrant != null) {
+        final limit = (limitedGrant['usageLimit'] as num).toInt();
+        final used = (limitedGrant['usageCount'] as num? ?? 0).toInt();
+        final remaining = math.max(0, limit - used);
+        if (limitedGrant['reason'] == 'FREE_TRIAL' && remaining == 0) {
+          return hindi
+              ? 'Aapke 3 free booking acceptances istemal ho chuke hain. Aur bookings accept karne ke liye subscription chahiye.'
+              : 'Your 3 free booking acceptances are used. You need a subscription to accept more bookings.';
+        }
+        return hindi
+            ? 'Aapke paas $remaining free booking acceptances baaki hain.'
+            : 'You have $remaining free booking acceptances remaining.';
+      }
       final expiresAt = DateTime.parse(active.first['expiresAt'] as String)
           .toLocal()
           .toString()
@@ -770,6 +893,73 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
           ? 'Backend par aapke payment history mein ${items.length} records hain.'
           : 'The backend returned ${items.length} payment-history records for your account.';
     }
+
+    final supportTicketQuestion = lower.contains('support ticket') ||
+        lower.contains('support request') ||
+        lower.contains('my tickets') ||
+        lower.contains('ticket status') ||
+        text.contains('मेरी सहायता') ||
+        text.contains('सपोर्ट टिकट');
+    if (supportTicketQuestion) {
+      if (session.isGuest) {
+        return hindi
+            ? 'Apne support requests dekhne ke liye pehle sign in karein.'
+            : 'Please sign in to view your support requests.';
+      }
+      final tickets =
+          await ref.read(supportTicketsProvider.notifier).loadFromBackend();
+      _accountActionRoute = '/support';
+      _accountActionLabel = hindi ? 'Support kholen' : 'Open Support';
+      if (tickets.isEmpty) {
+        return hindi
+            ? 'Backend par aapke account ke liye koi support request nahi mili.'
+            : 'The backend has no support requests for your account.';
+      }
+      final reference = RegExp(r'\bSUP-\d{4}-\d+\b', caseSensitive: false)
+          .firstMatch(text)
+          ?.group(0)
+          ?.toUpperCase();
+      final ticket = reference == null
+          ? tickets.first
+          : _firstOrNull(tickets.where((item) => item.reference == reference));
+      if (ticket == null) {
+        return hindi
+            ? 'Is reference ka support request aapke account mein nahi mila.'
+            : 'I could not find that support reference in your account.';
+      }
+      final status = switch (ticket.status) {
+        SupportTicketStatus.open => hindi ? 'open hai' : 'is open',
+        SupportTicketStatus.inProgress =>
+          hindi ? 'par kaam chal raha hai' : 'is in progress',
+        SupportTicketStatus.resolved =>
+          hindi ? 'resolve ho chuka hai' : 'is resolved',
+      };
+      return hindi
+          ? 'Aapka support request ${ticket.reference} $status.'
+          : 'Your support request ${ticket.reference} $status.';
+    }
+
+    final unavailableAccountDataQuestion = (lower.contains('wallet') &&
+            (lower.contains('my ') || lower.contains('balance'))) ||
+        lower.contains('my coupon') ||
+        lower.contains('my offer') ||
+        lower.contains('offers for me') ||
+        lower.contains('referral bonus') ||
+        lower.contains('my referral') ||
+        lower.contains('my referral code');
+    if (unavailableAccountDataQuestion) {
+      if (session.isGuest) {
+        return hindi
+            ? 'Apni account jankari ke liye pehle sign in karein.'
+            : 'Please sign in to ask about your account information.';
+      }
+      _accountActionRoute = '/support';
+      _accountActionLabel = hindi ? 'Support kholen' : 'Open Support';
+      return hindi
+          ? 'Main wallet, coupon ya referral data ko abhi backend se verify nahi kar sakta, isliye guess nahi karunga. Madad ke liye Support kholen.'
+          : 'I cannot verify wallet, coupon, or referral data from your account yet, so I will not guess. Open Support for help.';
+    }
+
     return null;
   }
 
@@ -1150,6 +1340,15 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         text.contains('बिजली का झटका')) {
       return 'electric-shock';
     }
+    if (lower.contains('washing machine') ||
+        lower.contains('refrigerator') ||
+        lower.contains('fridge') ||
+        lower.contains('microwave') ||
+        lower.contains('water purifier') ||
+        lower.contains('geyser') ||
+        lower.contains('appliance')) {
+      return 'appliances';
+    }
     if (lower.contains('tap') ||
         lower.contains('pipe') ||
         lower.contains('water') ||
@@ -1160,6 +1359,57 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         text.contains('पानी') ||
         text.contains('लीक')) {
       return 'plumber';
+    }
+    if (lower.contains('babysit') ||
+        lower.contains('baby sitter') ||
+        lower.contains('child care') ||
+        lower.contains('newborn care')) {
+      return 'babysitter';
+    }
+    if (lower.contains('garden') ||
+        lower.contains('gardener') ||
+        lower.contains('lawn') ||
+        lower.contains('plant disease')) {
+      return 'gardener';
+    }
+    if (lower.contains('mechanic') ||
+        lower.contains('car won') ||
+        lower.contains('vehicle') ||
+        lower.contains('flat tyre') ||
+        lower.contains('flat tire') ||
+        lower.contains('puncture') ||
+        lower.contains('brake problem')) {
+      return 'mechanic';
+    }
+    if (lower.contains('pest') ||
+        lower.contains('cockroach') ||
+        lower.contains('termite') ||
+        lower.contains('bed bug') ||
+        lower.contains('rodent')) {
+      return 'pest-control';
+    }
+    if (lower.contains('security guard') ||
+        lower.contains('night guard') ||
+        lower.contains('event security')) {
+      return 'security';
+    }
+    if (lower.contains('tailor') ||
+        lower.contains('stitching') ||
+        lower.contains('alteration') ||
+        lower.contains('clothes repair')) {
+      return 'tailor';
+    }
+    if (lower.contains('tutor') ||
+        lower.contains('teacher') ||
+        lower.contains('tuition') ||
+        lower.contains('homework')) {
+      return 'tutor';
+    }
+    if (lower.contains('driver') ||
+        lower.contains('driving') ||
+        lower.contains('airport pickup') ||
+        lower.contains('outstation trip')) {
+      return 'driver';
     }
     if (lower.contains('fan') ||
         lower.contains('wire') ||
@@ -1205,6 +1455,15 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         'plumber' => 'tap is leaking',
         'electrician' => 'wire is damaged',
         'ac-repair' => 'ac is not cooling',
+        'appliances' => 'washing machine is not working',
+        'babysitter' => 'I need childcare help',
+        'driver' => 'I need a driver for a trip',
+        'gardener' => 'I need help with garden maintenance',
+        'mechanic' => 'my vehicle has a problem',
+        'pest-control' => 'I have a pest problem',
+        'security' => 'I need security help',
+        'tailor' => 'I need clothing alterations',
+        'tutor' => 'I need a tutor',
         'cleaner' => 'cleaning',
         'painter' => 'paint wall',
         'carpenter' => 'door is stuck',
@@ -1305,6 +1564,48 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       return devanagari
           ? 'कृपया विषय और विद्यार्थी की उम्र बताएँ। मैं उपयुक्त ट्यूटर खोजने में मदद कर सकता हूँ।'
           : 'Kripya subject aur student ki age batayein. Main suitable tutor dhoondhne mein madad kar sakta hoon.';
+    }
+    if (categoryId == 'appliances') {
+      return devanagari
+          ? 'सुरक्षित हो तो उपकरण बंद करके प्लग निकालें। धुआँ, जलने की गंध, चिंगारी या करंट हो तो दूर रहें और सुरक्षित हो तभी ब्रेकर से बिजली बंद करें। उपकरण न खोलें; Sahayak Appliances सेवा देखें।'
+          : 'Safe ho to appliance band karke plug nikaalein. Smoke, burning smell, sparks ya shock ho to door rahein aur safe ho tabhi breaker se power band karein. Appliance na kholen; Sahayak Appliances service dekhein.';
+    }
+    if (categoryId == 'babysitter') {
+      return devanagari
+          ? 'कृपया बच्चे की उम्र, देखभाल के घंटे और क्षेत्र बताएँ। मैं Sahayak babysitting सेवा खोजने में मदद कर सकता हूँ।'
+          : 'Kripya bachche ki age, care ke hours aur area batayein. Main Sahayak babysitting service dhoondhne mein madad kar sakta hoon.';
+    }
+    if (categoryId == 'gardener') {
+      return devanagari
+          ? 'बिजली वाले बागवानी उपकरण और रसायनों से बच्चों व पालतू जानवरों को दूर रखें। बताइए आपको लॉन, पौधों या trimming में क्या मदद चाहिए।'
+          : 'Powered garden tools aur chemicals se bachchon aur pets ko door rakhein. Batayein aapko lawn, plants ya trimming mein kya madad chahiye.';
+    }
+    if (categoryId == 'mechanic') {
+      return devanagari
+          ? 'अगर वाहन सड़क पर है, तो ट्रैफ़िक से दूर सुरक्षित जगह जाएँ और संभव हो तो hazard lights चालू करें। ट्रैफ़िक के बीच मरम्मत न करें; Sahayak Mechanic देखें।'
+          : 'Agar vehicle road par hai, traffic se door safe jagah par jaayein aur ho sake to hazard lights on karein. Traffic mein repair na karein; Sahayak Mechanic dekhein.';
+    }
+    if (categoryId == 'pest-control') {
+      return devanagari
+          ? 'बच्चों और पालतू जानवरों को प्रभावित जगह से दूर रखें। रसायन न मिलाएँ और लेबल के निर्देशों के बिना उनका उपयोग न करें; Sahayak Pest Control सेवा देखें।'
+          : 'Bachchon aur pets ko affected jagah se door rakhein. Chemicals na milayein aur label ke bina use na karein; Sahayak Pest Control service dekhein.';
+    }
+    if (categoryId == 'security') {
+      return devanagari
+          ? 'कृपया क्षेत्र, तारीख़ें और आवश्यक समय बताएँ। मैं Sahayak Security सेवाएँ खोजने में मदद कर सकता हूँ।'
+          : 'Kripya area, dates aur required hours batayein. Main Sahayak Security services dhoondhne mein madad kar sakta hoon.';
+    }
+    if (categoryId == 'tailor') {
+      return devanagari
+          ? 'कृपया बताएँ किस कपड़े की सिलाई या alteration चाहिए। मैं Sahayak Tailor खोजने में मदद कर सकता हूँ।'
+          : 'Kripya batayein kis kapde ki stitching ya alteration chahiye. Main Sahayak Tailor dhoondhne mein madad kar sakta hoon.';
+    }
+    if (lower.contains('beauty') ||
+        lower.contains('salon') ||
+        lower.contains('makeup')) {
+      return devanagari
+          ? 'उपलब्ध सेवाएँ देखने के लिए Browse Categories खोलें। ऐप कैटलॉग में Beauty सेवा की पुष्टि नहीं है, इसलिए मैं कोई अप्रमाणित listing नहीं दिखाऊँगा।'
+          : 'Available services ke liye Browse Categories kholen. App catalogue mein Beauty service confirm nahi hai, isliye main unverified listing nahi dikhaunga.';
     }
     if (answer.startsWith('Please describe which part is affected')) {
       return devanagari
@@ -1529,7 +1830,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('subscription page')) {
       return (
         answer:
-            'As a Sahayak, open Profile and choose Subscription to see available plans and access. Purchases are not enabled in the app yet.',
+            'As a Sahayak, open Profile > Subscription to review available plans and continue through the in-app payment flow. The app will confirm when a payment succeeds.',
         categoryId: null,
       );
     }
@@ -1597,7 +1898,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('login')) {
       return (
         answer:
-            'To sign in, choose Login as User or Login as Sahayak and enter your registered email/password. If you forgot the password, tap Forgot Password? and verify your registered mobile using OTP.',
+            'To sign in, choose Login as User or Login as Sahayak and use your registered email or mobile number with your password. If you forgot it, tap Forgot Password? and verify your registered mobile using OTP.',
         categoryId: null,
       );
     }
@@ -1625,6 +1926,19 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         answer:
             'Do not touch the person or equipment while power may still be on. Switch off power at the breaker only if you can do so safely, then contact emergency services. Do not attempt electrical repairs yourself.',
         categoryId: null,
+      );
+    }
+    if (lower.contains('washing machine') ||
+        lower.contains('refrigerator') ||
+        lower.contains('fridge') ||
+        lower.contains('microwave') ||
+        lower.contains('water purifier') ||
+        lower.contains('geyser') ||
+        lower.contains('appliance')) {
+      return (
+        answer:
+            'If it is safe, switch the appliance off and unplug it. If there is smoke, a burning smell, sparks, or electric shock, keep away and switch power off at the breaker only if safe. Do not open the appliance; I suggest an Appliances Sahayak.',
+        categoryId: 'appliances',
       );
     }
     if (lower.contains('tap') ||
@@ -1689,8 +2003,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('makeup')) {
       return (
         answer:
-            'Tell me which beauty service you need. I can help you find a nearby Sahayak for it.',
-        categoryId: 'beauty',
+            'Please check Browse Categories for the services currently available in your area. I do not see a confirmed Beauty category in the app catalogue, so I will not send you to an unverified listing.',
+        categoryId: null,
       );
     }
     if (lower.contains('driver') || lower.contains('driving')) {
@@ -1707,6 +2021,69 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         answer:
             'Avoid forcing a jammed door or moving heavy furniture. I suggest a Carpenter to check the hinges, lock, or damaged wood.',
         categoryId: 'carpenter',
+      );
+    }
+    if (lower.contains('babysit') ||
+        lower.contains('baby sitter') ||
+        lower.contains('child care') ||
+        lower.contains('newborn care')) {
+      return (
+        answer:
+            'Tell me the child’s age, the care hours, and the area you need help in. I can help you browse Sahayak babysitting services.',
+        categoryId: 'babysitter',
+      );
+    }
+    if (lower.contains('garden') ||
+        lower.contains('gardener') ||
+        lower.contains('lawn') ||
+        lower.contains('plant disease')) {
+      return (
+        answer:
+            'Keep children and pets away from powered garden tools and chemicals. Tell me whether you need lawn care, trimming, or help with a plant, and I can suggest a Sahayak Gardener.',
+        categoryId: 'gardener',
+      );
+    }
+    if (lower.contains('mechanic') ||
+        lower.contains('vehicle') ||
+        lower.contains('car won') ||
+        lower.contains('flat tyre') ||
+        lower.contains('flat tire') ||
+        lower.contains('puncture') ||
+        lower.contains('brake problem')) {
+      return (
+        answer:
+            'If your vehicle is on the road, move to a safe place away from traffic and use hazard lights if safe. Do not attempt roadside repairs in traffic. I can help you browse Sahayak Mechanics.',
+        categoryId: 'mechanic',
+      );
+    }
+    if (lower.contains('pest') ||
+        lower.contains('cockroach') ||
+        lower.contains('termite') ||
+        lower.contains('bed bug') ||
+        lower.contains('rodent')) {
+      return (
+        answer:
+            'Keep children and pets away from the affected area, and do not mix or apply chemicals unless the label says it is safe. I suggest a Sahayak Pest Control service.',
+        categoryId: 'pest-control',
+      );
+    }
+    if (lower.contains('security guard') ||
+        lower.contains('night guard') ||
+        lower.contains('event security')) {
+      return (
+        answer:
+            'Tell me the area, dates, and hours you need covered. I can help you browse Sahayak Security services.',
+        categoryId: 'security',
+      );
+    }
+    if (lower.contains('tailor') ||
+        lower.contains('stitching') ||
+        lower.contains('alteration') ||
+        lower.contains('clothes repair')) {
+      return (
+        answer:
+            'Tell me what garment needs stitching or alteration, and I can help you browse Sahayak Tailors.',
+        categoryId: 'tailor',
       );
     }
 
@@ -1761,19 +2138,61 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
           children: [
             AnimatedBuilder(
               animation: _idleController,
-              builder: (context, child) => Transform.scale(
-                scale: _idleController.value,
-                child: child,
-              ),
-              child: CircleAvatar(
-                radius: 18,
-                backgroundColor: AppColors.primary,
-                child: Icon(
-                  _thinking
-                      ? Icons.psychology_alt_rounded
-                      : Icons.smart_toy_rounded,
-                  color: Colors.white,
-                  size: 20,
+              builder: (context, child) {
+                final phase = _idleController.value;
+                final bob = math.sin(phase * math.pi) * 2;
+                final tilt = _avatarWaving
+                    ? math.sin(phase * math.pi * 6) * 0.18
+                    : _avatarSpeaking
+                        ? math.sin(phase * math.pi * 4) * 0.05
+                        : math.sin(phase * math.pi * 2) * 0.018;
+                return Transform.translate(
+                  offset: Offset(0, -bob),
+                  child: Transform.rotate(
+                    angle: tilt,
+                    child: Transform.scale(
+                      scale: 0.98 + math.sin(phase * math.pi) * 0.02,
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+              child: GestureDetector(
+                onTap: _wakeRaju,
+                child: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppColors.primary,
+                  child: AnimatedBuilder(
+                    animation: _blinkController,
+                    builder: (context, child) {
+                      final phase = _blinkController.value;
+                      final blink =
+                          (1 - ((phase - 0.5).abs() / 0.035).clamp(0.0, 1.0))
+                              .toDouble();
+                      return Transform.scale(
+                        scaleY: 1 - blink * 0.88,
+                        child: child,
+                      );
+                    },
+                    child: Icon(
+                      _thinking
+                          ? Icons.psychology_alt_rounded
+                          : _avatarSleeping
+                              ? Icons.bedtime_outlined
+                              : _listening
+                                  ? Icons.hearing_rounded
+                                  : _avatarWaving
+                                      ? Icons.waving_hand_rounded
+                                      : _avatarSmiling
+                                          ? Icons
+                                              .sentiment_satisfied_alt_rounded
+                                          : _avatarSpeaking
+                                              ? Icons.record_voice_over_rounded
+                                              : Icons.smart_toy_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1995,6 +2414,13 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                       maxLines: 4,
                       minLines: 1,
                       textInputAction: TextInputAction.send,
+                      onChanged: (value) {
+                        final listening = value.trim().isNotEmpty;
+                        if (_listening != listening) {
+                          setState(() => _listening = listening);
+                        }
+                        _wakeRaju();
+                      },
                       onSubmitted: (_) => _send(),
                       decoration: InputDecoration(
                         hintText: _attachment == null

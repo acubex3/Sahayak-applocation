@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 
 /**
  * Called only by admin-service for dashboard counts. Not routed by the gateway; guarded by the X-Internal-Token header.
@@ -30,10 +31,18 @@ public class InternalUserController {
     public record UserSummary(long customers, long sahayaks) {
     }
 
-    public record LiveJobsProfile(UUID id, String role, String name, boolean mobileVerified,
+    public record CustomerAccount(UUID id, String name, String mobile, String email,
+                                  boolean mobileVerified, String address, Instant createdAt, Instant updatedAt) {
+        static CustomerAccount from(User user) {
+            return new CustomerAccount(user.getId(), user.getName(), user.getMobile(), user.getEmail(),
+                    user.isMobileVerified(), user.getAddress(), user.getCreatedAt(), user.getUpdatedAt());
+        }
+    }
+
+    public record LiveJobsProfile(UUID id, String role, String name, String mobile, boolean mobileVerified,
                                   boolean profileComplete, Double latitude, Double longitude) {
         static LiveJobsProfile from(User user) {
-            return new LiveJobsProfile(user.getId(), user.getRole().name(), user.getName(),
+            return new LiveJobsProfile(user.getId(), user.getRole().name(), user.getName(), user.getMobile(),
                     user.isMobileVerified(), user.isProfileComplete(), user.getLatitude(), user.getLongitude());
         }
     }
@@ -60,6 +69,25 @@ public class InternalUserController {
                                              @RequestParam UserRole role) {
         requireInternalToken(token);
         return ApiResponse.ok(users.findIdsByRole(role));
+    }
+
+    @GetMapping("/customers")
+    public ApiResponse<List<CustomerAccount>> customers(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(users.findByRoleAndErasedAtIsNullOrderByCreatedAtDesc(UserRole.CUSTOMER)
+                .stream().map(CustomerAccount::from).toList());
+    }
+
+    @GetMapping("/customers/{id}")
+    public ApiResponse<CustomerAccount> customer(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id) {
+        requireInternalToken(token);
+        User user = users.findById(id)
+                .filter(account -> account.getRole() == UserRole.CUSTOMER && !account.isErased())
+                .orElseThrow(() -> ApiException.notFound("Customer not found"));
+        return ApiResponse.ok(CustomerAccount.from(user));
     }
 
     @GetMapping("/{id}/live-jobs-profile")

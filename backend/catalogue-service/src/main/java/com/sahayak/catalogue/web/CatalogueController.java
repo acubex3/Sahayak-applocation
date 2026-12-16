@@ -10,6 +10,7 @@ import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakDetailDto;
 import com.sahayak.catalogue.web.dto.CatalogueDtos.SahayakSummaryDto;
 import com.sahayak.common.api.ApiResponse;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,6 +48,18 @@ public class CatalogueController {
                                             @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody
                                             PartnerRateService.ProposalRequest request) {
         return ApiResponse.ok(rates.setOwnPrice(authentication.getName(), request));
+    }
+
+    @DeleteMapping("/sahayaks/me/rates/{rateId}")
+    public ApiResponse<Void> deleteRate(Authentication authentication, @PathVariable long rateId) {
+        rates.deleteRate(authentication.getName(), rateId);
+        return ApiResponse.ok(null);
+    }
+
+    @DeleteMapping("/sahayaks/me/rate-proposals/{proposalId}")
+    public ApiResponse<Void> deleteRateProposal(Authentication authentication, @PathVariable UUID proposalId) {
+        rates.deleteProposal(authentication.getName(), proposalId);
+        return ApiResponse.ok(null);
     }
 
     @GetMapping("/categories")

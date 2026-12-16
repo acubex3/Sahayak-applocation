@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { customerRepository } from '@/services/repositories/customerRepository';
 import { bookingRepository } from '@/services/repositories/bookingRepository';
 import { ticketRepository } from '@/services/repositories/ticketRepository';
+import { ENV } from '@/config/env';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { formatINR } from '@/lib/utils';
@@ -25,18 +26,27 @@ export function CustomerDetailPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'bookings' | 'payments' | 'complaints' | 'activity'>('overview');
   const [noteText, setNoteText] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!id) return;
-    customerRepository.getById(id).then((c) => setCustomer(c || null));
-    bookingRepository.list().then((all) => setBookings(all.filter((b) => b.customerId === id)));
-    ticketRepository.list().then((all) => setTickets(all.filter((t) => t.requesterId === id)));
+    Promise.all([
+      customerRepository.getById(id),
+      bookingRepository.list(),
+      ticketRepository.list(),
+    ]).then(([foundCustomer, allBookings, allTickets]) => {
+      setCustomer(foundCustomer || null);
+      setBookings(allBookings.filter((booking) => booking.customerId === id));
+      setTickets(allTickets.filter((ticket) => ticket.requesterId === id));
+    }).catch((error: unknown) => {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load customer details');
+    });
   }, [id]);
 
   if (!customer) {
     return (
       <div className="p-8 text-center text-sm text-gray-500">
-        Customer record not found.{' '}
+        {loadError || 'Customer record not found.'}{' '}
         <button onClick={() => navigate('/admin/customers')} className="text-[#0B4619] underline">
           Back to User Management
         </button>
@@ -46,17 +56,33 @@ export function CustomerDetailPage() {
 
   const handleToggle = async () => {
     if (!user) return;
-    const updated = await customerRepository.toggleStatus(customer.id, user.name, user.roleBadge);
-    setCustomer(updated);
-    toast({ title: `Account ${updated.status}` });
+    try {
+      const updated = await customerRepository.toggleStatus(customer.id, user.name, user.roleBadge);
+      setCustomer(updated);
+      toast({ title: `Account ${updated.status}` });
+    } catch (error) {
+      toast({
+        title: 'Unable to update account',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
 
   const handleSaveNote = async () => {
     if (!noteText.trim() || !user) return;
-    const updated = await customerRepository.addNote(customer.id, noteText.trim(), user.name, user.roleBadge);
-    setCustomer(updated);
-    setNoteText('');
-    toast({ title: 'Internal note saved' });
+    try {
+      const updated = await customerRepository.addNote(customer.id, noteText.trim(), user.name, user.roleBadge);
+      setCustomer(updated);
+      setNoteText('');
+      toast({ title: 'Internal note saved' });
+    } catch (error) {
+      toast({
+        title: 'Unable to save note',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
 
   return (
@@ -85,9 +111,15 @@ export function CustomerDetailPage() {
             </p>
           </div>
         </div>
-        <Button variant="danger-outline" onClick={handleToggle}>
-          {customer.status === 'Active' ? 'Deactivate Account' : 'Reactivate Account'}
-        </Button>
+        {ENV.USE_LIVE_ADMIN_API ? (
+          <p className="text-xs text-gray-500">
+            Account status changes are unavailable until existing sessions can be revoked safely.
+          </p>
+        ) : (
+          <Button variant="danger-outline" onClick={handleToggle}>
+            {customer.status === 'Active' ? 'Deactivate Account' : 'Reactivate Account'}
+          </Button>
+        )}
       </Card>
 
       {/* Tabs */}
@@ -129,7 +161,10 @@ export function CustomerDetailPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
                     <p className="text-gray-400">Primary Phone</p>
-                    <p className="font-semibold text-gray-900 mt-1">{customer.phone} (OTP Verified)</p>
+                    <p className="font-semibold text-gray-900 mt-1">
+                      {customer.phone}
+                      {customer.phoneVerified === false ? ' (Not verified)' : ' (OTP Verified)'}
+                    </p>
                   </div>
                   <div>
                     <p className="text-gray-400">Email Address</p>
@@ -176,7 +211,7 @@ export function CustomerDetailPage() {
             <Card className="p-5">
               <h3 className="text-sm font-semibold text-gray-900 mb-3">Payment Summary</h3>
               <p className="text-xs text-gray-600">
-                Lifetime spend: <span className="font-semibold">{formatINR(customer.totalSpend)}</span> via Razorpay UPI &amp; Cards.
+                Recorded paid bookings: <span className="font-semibold">{formatINR(customer.totalSpend)}</span>.
               </p>
             </Card>
           )}
@@ -211,7 +246,7 @@ export function CustomerDetailPage() {
               <h3 className="text-sm font-semibold text-gray-900 mb-3">Activity History</h3>
               <ul className="space-y-2 text-xs text-gray-600">
                 <li>• Last active: {customer.lastActiveAt}</li>
-                <li>• Account registered on {customer.registeredAt} via OTP</li>
+                <li>• Account registered on {customer.registeredAt}</li>
               </ul>
             </Card>
           )}

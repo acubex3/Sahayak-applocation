@@ -8,6 +8,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "categories")
 @Getter
@@ -32,7 +35,45 @@ public class Category {
     @Column(name = "service_charge")
     private int serviceCharge;
 
+    @Column(length = 500, nullable = false)
+    private String description = "";
+
+    @Column(columnDefinition = "text", nullable = false)
+    private String subcategories = "";
+
+    public Category(String id, String name, int sortOrder, String description, List<String> subcategories) {
+        this.id = id;
+        this.name = name;
+        this.sortOrder = sortOrder;
+        this.active = true;
+        this.description = description;
+        this.subcategories = String.join(",", subcategories);
+    }
+
     public void updateServiceCharge(int serviceCharge) {
         this.serviceCharge = serviceCharge;
+    }
+
+    public void updateActive(boolean active) {
+        this.active = active;
+    }
+
+    public void updateDetails(String name, String description, List<String> subcategories) {
+        this.name = name;
+        this.description = description;
+        this.subcategories = String.join(",", subcategories);
+    }
+
+    public List<String> getSubcategoryList() {
+        if (subcategories == null || subcategories.isBlank()) {
+            return List.of();
+        }
+        List<String> items = new ArrayList<>();
+        for (String item : subcategories.split(",")) {
+            if (!item.isBlank()) {
+                items.add(item.trim());
+            }
+        }
+        return List.copyOf(items);
     }
 }

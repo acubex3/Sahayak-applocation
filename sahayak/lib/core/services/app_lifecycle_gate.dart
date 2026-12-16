@@ -152,6 +152,7 @@ class _AppLifecycleGateState extends ConsumerState<AppLifecycleGate>
     ref.invalidate(subscriptionPlansProvider);
     ref.invalidate(activeSubscriptionProvider);
     ref.invalidate(supportTicketsProvider);
+    unawaited(ref.read(supportTicketsProvider.notifier).refresh());
     if (!ref.read(sessionProvider).isGuest) {
       unawaited(ref
           .read(bookingStoreProvider.notifier)

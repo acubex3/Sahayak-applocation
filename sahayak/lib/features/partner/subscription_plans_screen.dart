@@ -14,17 +14,31 @@ import '../../data/providers.dart';
 import '../payments/razorpay_checkout_sheet.dart';
 
 class _AccessGrant {
-  const _AccessGrant(this.expiresAt, this.revokedAt, this.reason);
+  const _AccessGrant(
+    this.expiresAt,
+    this.revokedAt,
+    this.reason,
+    this.usageLimit,
+    this.usageCount,
+  );
   factory _AccessGrant.fromJson(Map<String, dynamic> json) => _AccessGrant(
         DateTime.parse(json['expiresAt'] as String).toLocal(),
         json['revokedAt'] == null
             ? null
             : DateTime.parse(json['revokedAt'] as String),
         json['reason'] as String?,
+        json['usageLimit'] as int?,
+        (json['usageCount'] as int?) ?? 0,
       );
   final DateTime expiresAt;
   final DateTime? revokedAt;
   final String? reason;
+  final int? usageLimit;
+  final int usageCount;
+
+  int get remainingUsage => usageLimit == null
+      ? 0
+      : (usageLimit! - usageCount).clamp(0, usageLimit!).toInt();
 }
 
 final _accessProvider =
@@ -153,19 +167,27 @@ class SubscriptionPlansScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accessGrants = ref.watch(_accessProvider).valueOrNull ?? const [];
     final now = DateTime.now();
-    final activeGrant = accessGrants
+    final activeGrants = accessGrants
         .where((g) => g.revokedAt == null && g.expiresAt.isAfter(now))
+        .toList();
+    final trialGrants =
+        activeGrants.where((grant) => grant.reason == 'FREE_TRIAL');
+    final trialGrant = trialGrants.isEmpty ? null : trialGrants.first;
+    final trialRemaining = trialGrant?.remainingUsage ?? 3;
+    final activeSubscriptionGrant = activeGrants
+        .where((grant) => grant.reason != 'FREE_TRIAL')
         .fold<_AccessGrant?>(
             null,
             (latest, grant) =>
                 latest == null || grant.expiresAt.isAfter(latest.expiresAt)
                     ? grant
                     : latest);
+    final activeGrant = activeSubscriptionGrant;
     final currentPlanType =
         activeGrant?.reason?.startsWith('SUBSCRIPTION:') == true
             ? activeGrant!.reason!.split(':')[1]
             : null;
-    final isActive = activeGrant != null;
+    final isActive = activeGrant != null || trialRemaining > 0;
     return Scaffold(
       body: ScrollPage(
         children: [
@@ -189,7 +211,11 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                       child: Text('Subscription Status', style: AppText.title),
                     ),
                     Tag(
-                      isActive ? 'Active' : 'Not active',
+                      activeGrant == null && trialRemaining > 0
+                          ? '$trialRemaining free accepts'
+                          : isActive
+                              ? 'Active'
+                              : 'Not active',
                       bg: isActive ? AppColors.successBg : AppColors.panel,
                       fg: isActive ? AppColors.success : AppColors.muted,
                     ),
@@ -202,17 +228,24 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                       child: _SubscriptionStatusField(
                         label: 'Current Plan',
                         value: isActive
-                            ? (currentPlanType ?? 'Active access')
-                            : 'No active plan',
+                            ? (currentPlanType ??
+                                (activeGrant == null
+                                    ? 'Free booking trial'
+                                    : 'Active access'))
+                            : (trialGrant != null
+                                ? 'Free trial used'
+                                : 'No active plan'),
                       ),
                     ),
                     Expanded(
                       child: _SubscriptionStatusField(
                         label: 'Renewal Date',
-                        value: isActive
+                        value: activeGrant != null
                             ? MaterialLocalizations.of(context)
                                 .formatShortDate(activeGrant.expiresAt)
-                            : 'Not applicable',
+                            : trialRemaining > 0
+                                ? '$trialRemaining free acceptances left'
+                                : 'Not applicable',
                       ),
                     ),
                   ],
@@ -270,18 +303,39 @@ class SubscriptionPlansScreen extends ConsumerWidget {
               final active = grants
                   .where((g) =>
                       g.revokedAt == null &&
-                      g.expiresAt.isAfter(DateTime.now()))
+                      g.expiresAt.isAfter(DateTime.now()) &&
+                      g.reason != 'FREE_TRIAL')
                   .toList();
-              if (active.isEmpty) {
-                return const SoftCard(
-                  child: Text(
-                    'No active complimentary access. Contact admin.',
-                    style: AppText.caption,
-                  ),
-                );
-              }
               return Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SoftCard(
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.card_giftcard_outlined,
+                            color: AppColors.success,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '$trialRemaining of 3 free booking acceptances remaining.',
+                              style:
+                                  AppText.body.copyWith(color: AppColors.text),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (active.isEmpty)
+                    const SoftCard(
+                      child: Text(
+                        'No other active complimentary access.',
+                        style: AppText.caption,
+                      ),
+                    ),
                   for (final grant in active)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -295,8 +349,10 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Active until ${MaterialLocalizations.of(context).formatFullDate(grant.expiresAt)} '
-                                '${TimeOfDay.fromDateTime(grant.expiresAt).format(context)}',
+                                grant.reason == 'FREE_TRIAL'
+                                    ? '${grant.remainingUsage} of ${grant.usageLimit} free booking acceptances remaining.'
+                                    : 'Active until ${MaterialLocalizations.of(context).formatFullDate(grant.expiresAt)} '
+                                        '${TimeOfDay.fromDateTime(grant.expiresAt).format(context)}',
                                 style: AppText.body.copyWith(
                                   color: AppColors.text,
                                 ),

@@ -20,22 +20,27 @@ export function TechnicalErrorDetailPage() {
   const [assignee, setAssignee] = useState('Arjun Mehta (Tech Lead)');
   const [status, setStatus] = useState<ErrorStatus>('Investigating');
   const [note, setNote] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     if (!id) return;
-    techErrorRepository.getById(id).then((res) => {
-      if (res) {
-        setErr(res);
-        setAssignee(res.assignedTo || 'Arjun Mehta (Tech Lead)');
-        setStatus(res.status);
-      }
-    });
+    techErrorRepository.getById(id)
+      .then((res) => {
+        if (res) {
+          setErr(res);
+          setAssignee(res.assignedTo || 'Arjun Mehta (Tech Lead)');
+          setStatus(res.status);
+        }
+      })
+      .catch((error: unknown) => setLoadError(
+        error instanceof Error ? error.message : 'Unable to load technical error'
+      ));
   }, [id]);
 
   if (!err) {
     return (
       <div className="p-8 text-center text-sm text-gray-500">
-        Error record not found.{' '}
+        {loadError || 'Error record not found.'}{' '}
         <button onClick={() => navigate(-1)} className="text-[#0B4619] underline">
           Go Back
         </button>

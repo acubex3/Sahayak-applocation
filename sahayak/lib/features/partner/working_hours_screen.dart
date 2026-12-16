@@ -70,87 +70,84 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
     var end = const TimeOfDay(hour: 12, minute: 0);
     final reason = TextEditingController();
 
-    final confirmed = await showModalBottomSheet<bool>(
+    final confirmed = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              18,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 18,
+      builder: (ctx) => Dialog.fullscreen(
+        child: StatefulBuilder(
+          builder: (ctx, setModalState) => Scaffold(
+            appBar: AppBar(
+              title: Text(
+                'Block Date / Time · ${date.day}/${date.month}/${date.year}',
+              ),
+              leading: IconButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                icon: const Icon(Icons.close),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Block Date / Time · ${date.day}/${date.month}/${date.year}',
-                  style: AppText.h2,
-                ),
-                const SizedBox(height: 10),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Full day holiday / leave',
-                    style: AppText.title,
+            body: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Full day holiday / leave',
+                      style: AppText.title,
+                    ),
+                    value: fullDay,
+                    activeThumbColor: AppColors.primary,
+                    onChanged: (v) => setModalState(() => fullDay = v),
                   ),
-                  value: fullDay,
-                  activeThumbColor: AppColors.primary,
-                  onChanged: (v) => setModalState(() => fullDay = v),
-                ),
-                if (!fullDay) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: start,
-                            );
-                            if (picked != null) {
-                              setModalState(() => start = picked);
-                            }
-                          },
-                          child: Text('From ${_fmt(start.hour, start.minute)}'),
+                  if (!fullDay) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: ctx,
+                                initialTime: start,
+                              );
+                              if (picked != null) {
+                                setModalState(() => start = picked);
+                              }
+                            },
+                            child:
+                                Text('From ${_fmt(start.hour, start.minute)}'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: end,
-                            );
-                            if (picked != null) {
-                              setModalState(() => end = picked);
-                            }
-                          },
-                          child: Text('To ${_fmt(end.hour, end.minute)}'),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: ctx,
+                                initialTime: end,
+                              );
+                              if (picked != null) {
+                                setModalState(() => end = picked);
+                              }
+                            },
+                            child: Text('To ${_fmt(end.hour, end.minute)}'),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  AppTextField(
+                    hint: 'Reason (optional, e.g. Personal leave)',
+                    controller: reason,
                   ),
-                  const SizedBox(height: 10),
                 ],
-                AppTextField(
-                  hint: 'Reason (optional, e.g. Personal leave)',
-                  controller: reason,
-                ),
-                const SizedBox(height: 14),
-                AppButton(
-                  label: 'Save Block',
-                  onPressed: () => Navigator.pop(ctx, true),
-                ),
-              ],
+              ),
+            ),
+            bottomNavigationBar: SafeArea(
+              minimum: const EdgeInsets.all(20),
+              child: AppButton(
+                label: 'Save Block',
+                onPressed: () => Navigator.pop(ctx, true),
+              ),
             ),
           ),
         ),

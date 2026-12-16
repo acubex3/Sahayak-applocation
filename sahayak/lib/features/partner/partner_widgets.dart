@@ -158,7 +158,8 @@ class FreeClientsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = quota.exhausted
         ? 'Your $freeClientLimit free clients are complete. Standard commission now applies.'
-        : 'Your first $freeClientLimit clients are free of commission. ${quota.remaining} left.';
+        : 'Your first $freeClientLimit completed clients are commission-free. ${quota.remaining} left. '
+            'This is separate from booking-access subscriptions.';
     return SoftCard(
       color: AppColors.chip,
       borderColor: null,

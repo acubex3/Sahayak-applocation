@@ -55,7 +55,7 @@ public class AuthProfileClient {
     public record Envelope<T>(boolean success, T data, String message) {
     }
 
-    public record LiveJobsProfile(UUID id, String role, String name, boolean mobileVerified,
+    public record LiveJobsProfile(UUID id, String role, String name, String mobile, boolean mobileVerified,
                                   boolean profileComplete, Double latitude, Double longitude) {
     }
 }

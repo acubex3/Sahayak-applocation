@@ -24,6 +24,7 @@ import {
 } from '@/types';
 
 const delay = (ms = 100) => new Promise((res) => setTimeout(res, ms));
+const LIVE_UNSUPPORTED = 'This admin feature is not connected to a live backend yet.';
 
 export interface LiveDashboardSummary {
   customers: number;
@@ -58,6 +59,14 @@ export const adminRepository = {
     await httpClient.put(API_ENDPOINTS.ADMIN.CATEGORY_CHARGE(id), { serviceCharge });
   },
   async saveCategory(cat: ServiceCategory, actorName: string, actorRole: string): Promise<ServiceCategory> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const saved = await httpClient.post<CategoryDto>(API_ENDPOINTS.ADMIN.CATEGORIES, {
+        name: cat.name,
+        description: cat.description,
+        subcategories: cat.subcategories,
+      });
+      return toServiceCategory(saved, cat.order - 1);
+    }
     await delay();
     const idx = mockDb.categories.findIndex((c) => c.id === cat.id);
     if (idx >= 0) mockDb.categories[idx] = cat;
@@ -66,6 +75,14 @@ export const adminRepository = {
     return cat;
   },
   async toggleCategoryStatus(id: string, actorName: string, actorRole: string): Promise<ServiceCategory> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const current = (await this.listCategories()).find((category) => category.id === id);
+      if (!current) throw new Error('Category not found');
+      const updated = await httpClient.patch<CategoryDto>(API_ENDPOINTS.ADMIN.CATEGORY_STATUS(id), {
+        active: current.status !== 'Active',
+      });
+      return toServiceCategory(updated, current.order - 1);
+    }
     await delay();
     const c = mockDb.categories.find((item) => item.id === id);
     if (!c) throw new Error('Category not found');
@@ -97,6 +114,7 @@ export const adminRepository = {
   },
 
   async listPolicies(): Promise<PolicyDocument[]> {
+    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.policies];
   },
@@ -107,6 +125,7 @@ export const adminRepository = {
     actorName: string,
     actorRole: string
   ): Promise<PolicyDocument> {
+    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     const p = mockDb.policies.find((item) => item.id === id);
     if (!p) throw new Error('Policy not found');
@@ -206,10 +225,12 @@ export const adminRepository = {
   },
 
   async listCrmReviews(): Promise<CrmReview[]> {
+    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.crmReviews];
   },
   async updateReviewFollowUp(id: string, status: CrmReview['followUpStatus']): Promise<CrmReview> {
+    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     const r = mockDb.crmReviews.find((item) => item.id === id);
     if (!r) throw new Error('Review not found');
@@ -217,10 +238,12 @@ export const adminRepository = {
     return { ...r };
   },
   async listCrmFollowUps(): Promise<CrmFollowUp[]> {
+    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     return [...mockDb.crmFollowUps];
   },
   async toggleFollowUp(id: string): Promise<CrmFollowUp> {
+    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
     await delay();
     const f = mockDb.crmFollowUps.find((item) => item.id === id);
     if (!f) throw new Error('Follow-up not found');

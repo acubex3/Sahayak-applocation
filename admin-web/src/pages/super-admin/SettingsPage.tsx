@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/FormControls';
-import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { mockDb } from '@/services/mock/mockDb';
 import { httpClient } from '@/services/api/httpClient';
 
 interface AdminAppConfig {
+  general?: {
+    latestAndroidVersion?: string;
+    minSupportedVersion?: string;
+    supportEmail?: string;
+    supportPhone?: string;
+    activeCities?: string;
+  };
   payment?: {
     enabled?: boolean;
     mode?: string;
@@ -47,14 +52,14 @@ interface AdminAppConfig {
 }
 
 export function SettingsPage() {
-  const { user } = useAuth();
   const { toast } = useToast();
 
-  const [latestAndroidVersion, setLatestAndroidVersion] = useState('2.4.1');
-  const [minSupportedVersion, setMinSupportedVersion] = useState('2.2.0');
-  const [supportEmail, setSupportEmail] = useState('help.sahayakservice@gmail.com');
+  const [configLoaded, setConfigLoaded] = useState(false);
+  const [latestAndroidVersion, setLatestAndroidVersion] = useState('');
+  const [minSupportedVersion, setMinSupportedVersion] = useState('');
+  const [supportEmail, setSupportEmail] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
-  const [activeCities, setActiveCities] = useState('Pune, Mumbai, Bengaluru');
+  const [activeCities, setActiveCities] = useState('');
   const [paymentEnabled, setPaymentEnabled] = useState(true);
   const [paymentMode, setPaymentMode] = useState('PAY_AFTER_SERVICE');
   const [paymentGateway, setPaymentGateway] = useState('RAZORPAY');
@@ -90,6 +95,11 @@ export function SettingsPage() {
 
   useEffect(() => {
     void httpClient.get<AdminAppConfig>('/app-config').then((config) => {
+      setLatestAndroidVersion(config.general?.latestAndroidVersion ?? '');
+      setMinSupportedVersion(config.general?.minSupportedVersion ?? '');
+      setSupportEmail(config.general?.supportEmail ?? '');
+      setSupportPhone(config.general?.supportPhone ?? '');
+      setActiveCities(config.general?.activeCities ?? '');
       setPaymentEnabled(config.payment?.enabled ?? true);
       setPaymentMode(config.payment?.mode ?? 'PAY_AFTER_SERVICE');
       setPaymentGateway(config.payment?.gateway ?? 'RAZORPAY');
@@ -120,6 +130,7 @@ export function SettingsPage() {
       setLiveOfferValue(config.liveJobs?.offerValue?.toString() ?? '');
       setLiveOfferStartDate(config.liveJobs?.offerStartDate ?? '');
       setLiveOfferEndDate(config.liveJobs?.offerEndDate ?? '');
+      setConfigLoaded(true);
     }).catch((error: unknown) => {
       toast({
         title: 'Could not load configuration',
@@ -130,8 +141,16 @@ export function SettingsPage() {
   }, [toast]);
 
   const handleSave = async () => {
+    if (!configLoaded) return;
     try {
       await httpClient.put('/app-config', {
+        general: {
+          latestAndroidVersion,
+          minSupportedVersion,
+          supportEmail,
+          supportPhone,
+          activeCities,
+        },
         payment: {
           enabled: paymentEnabled,
           mode: paymentMode,
@@ -181,16 +200,6 @@ export function SettingsPage() {
     setWebhookSecret('');
     setKeySecretConfigured(keySecretConfigured || Boolean(keySecret.trim()));
     setWebhookSecretConfigured(webhookSecretConfigured || Boolean(webhookSecret.trim()));
-    if (user) {
-      mockDb.addAuditLog(
-        user.name,
-        user.roleBadge,
-        'SAFE_CONFIG_UPDATED',
-        'Settings',
-        'APP-CFG',
-        `Android ${latestAndroidVersion} (min ${minSupportedVersion}), Cities: ${activeCities}`
-      );
-    }
     toast({
       title: 'Configuration saved',
       description: 'Runtime app settings have been updated.',
@@ -302,7 +311,7 @@ export function SettingsPage() {
       </div>
 
       <div className="flex justify-end">
-        <Button onClick={handleSave}>Save Safe Configuration</Button>
+        <Button disabled={!configLoaded} onClick={handleSave}>Save Safe Configuration</Button>
       </div>
     </div>
   );

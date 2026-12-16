@@ -31,16 +31,19 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/my-posted").hasRole("CUSTOMER")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/my-work",
-                                "/api/v1/live-jobs/earnings", "/api/v1/live-jobs/worker-billing")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/my-posted",
+                                "/api/v1/live-jobs/my-work", "/api/v1/live-jobs/*/applicants")
+                        .hasAnyRole("CUSTOMER", "SAHAYAK")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/earnings",
+                                "/api/v1/live-jobs/worker-billing")
                         .hasRole("SAHAYAK")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/*/applicants").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.POST, "/api/v1/live-jobs/*/accept",
-                                "/api/v1/live-jobs/assignments/*/complete").hasRole("SAHAYAK")
+                                "/api/v1/live-jobs/assignments/*/complete")
+                        .hasAnyRole("CUSTOMER", "SAHAYAK")
                         .requestMatchers(HttpMethod.POST, "/api/v1/live-jobs")
                         .hasAnyRole("CUSTOMER", "SAHAYAK")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/live-jobs/*/cancel").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/live-jobs/*/cancel")
+                        .hasAnyRole("CUSTOMER", "SAHAYAK")
                         .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs", "/api/v1/live-jobs/",
                                 "/api/v1/live-jobs/categories", "/api/v1/live-jobs/*").permitAll()
                         .anyRequest().authenticated())

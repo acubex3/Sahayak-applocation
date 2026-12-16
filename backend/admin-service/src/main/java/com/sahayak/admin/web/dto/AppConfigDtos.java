@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 
 public final class AppConfigDtos {
@@ -33,12 +35,24 @@ public final class AppConfigDtos {
                                 @Min(0) Integer offerValue,
                                 @Pattern(regexp = "^$|^\\d{4}-\\d{2}-\\d{2}$") String offerStartDate,
                                 @Pattern(regexp = "^$|^\\d{4}-\\d{2}-\\d{2}$") String offerEndDate) {}
+    public record GeneralConfig(@Size(max = 32) String latestAndroidVersion,
+                                @Size(max = 32) String minSupportedVersion,
+                                @Email @Size(max = 255) String supportEmail,
+                                @Size(max = 32) String supportPhone,
+                                @Size(max = 1000) String activeCities) {}
     public record ConfigRequest(
             @Valid @NotNull PaymentConfigRequest payment,
             @Valid @NotNull AdConfig ads,
-            @Valid LiveJobConfig liveJobs) {}
-    public record PublicConfig(PaymentPublicConfig payment, AdConfig ads, LiveJobConfig liveJobs) {}
-    public record AdminConfig(PaymentAdminConfig payment, AdConfig ads, LiveJobConfig liveJobs) {}
+            @Valid LiveJobConfig liveJobs,
+            @Valid GeneralConfig general) {
+        public ConfigRequest(PaymentConfigRequest payment, AdConfig ads, LiveJobConfig liveJobs) {
+            this(payment, ads, liveJobs, null);
+        }
+    }
+    public record PublicConfig(PaymentPublicConfig payment, AdConfig ads, LiveJobConfig liveJobs,
+                               GeneralConfig general) {}
+    public record AdminConfig(PaymentAdminConfig payment, AdConfig ads, LiveJobConfig liveJobs,
+                              GeneralConfig general) {}
     public record PaymentPublicConfig(boolean enabled, String mode, String gateway, String keyId, boolean testMode) {}
     public record PaymentAdminConfig(boolean enabled, String mode, String gateway, String keyId,
                                      boolean keySecretConfigured, boolean webhookSecretConfigured,

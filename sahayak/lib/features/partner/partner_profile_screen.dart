@@ -114,6 +114,12 @@ class PartnerProfileScreen extends ConsumerWidget {
               onTap: () => context.push('/p/working-hours'),
             ),
             MenuRow(
+              icon: Icons.family_restroom_outlined,
+              title: 'Nominee Details',
+              subtitle: 'Manage your trusted nominee contact',
+              onTap: () => context.push('/p/nominee'),
+            ),
+            MenuRow(
               icon: Icons.price_change_outlined,
               title: 'Services & Prices',
               subtitle: 'Review and approve proposed service prices',

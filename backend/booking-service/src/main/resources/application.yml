@@ -40,6 +40,6 @@ sahayak:
     ttl-minutes: 15
     max-attempts: 5
   raju:
-    enabled: ${RAJU_AI_ENABLED:false}
+    enabled: ${RAJU_AI_ENABLED:true}
     api-key: ${RAJU_AI_API_KEY:}
     model-id: ${RAJU_AI_MODEL_ID:gemini-3.6-flash}

@@ -18,14 +18,24 @@ export function CommissionPage() {
   const [history, setHistory] = useState<CommissionRuleHistory[]>([]);
   const [rateInput, setRateInput] = useState('12');
   const [reasonInput, setReasonInput] = useState('');
+  const [loadError, setLoadError] = useState('');
 
-  const load = () => {
-    financeRepository.listCommissionLedger().then(setLedger);
-    financeRepository.listCommissionHistory().then(setHistory);
+  const load = async () => {
+    try {
+      const [entries, rules] = await Promise.all([
+        financeRepository.listCommissionLedger(),
+        financeRepository.listCommissionHistory(),
+      ]);
+      setLedger(entries);
+      setHistory(rules);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load commission data');
+    }
   };
 
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   const totalCommission = ledger.reduce((acc, item) => acc + item.commissionAmount, 0);
@@ -44,10 +54,18 @@ export function CommissionPage() {
       return;
     }
     const rate = Math.max(1, Math.min(40, Number(rateInput) || 12));
-    await financeRepository.updateCommissionRule(rate, 25, reasonInput.trim(), user.name, user.roleBadge);
-    setReasonInput('');
-    load();
-    toast({ title: 'Commission Rule Updated', description: `Active platform rate set to ${rate}%.` });
+    try {
+      await financeRepository.updateCommissionRule(rate, 25, reasonInput.trim(), user.name, user.roleBadge);
+      setReasonInput('');
+      await load();
+      toast({ title: 'Commission rule updated', description: `Active platform rate set to ${rate}%.` });
+    } catch (error) {
+      toast({
+        title: 'Commission configuration unavailable',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
 
   return (
@@ -59,17 +77,18 @@ export function CommissionPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <KpiCard label="Total Platform Commission" value={formatINR(totalCommission)} subtext="Sample ledger total" />
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+      {!loadError && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard label="Total Platform Commission" value={formatINR(totalCommission)} />
         <KpiCard label="Sahayak Net Earnings" value={formatINR(totalNet)} subtext="After platform fee" />
         <KpiCard label="Pending Settlements" value={formatINR(pendingSettlements)} subtext="Payout queue" />
         <KpiCard
           label="Active Commission Rule"
-          value={`${history[0]?.ratePercent || 12}%`}
+          value={history[0] ? `${history[0].ratePercent}%` : 'Unavailable'}
           subtext="Rule-Driven • Versioned"
           valueClassName="text-[#0B4619]"
         />
-      </div>
+      </div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <Card className="lg:col-span-2 overflow-hidden">
@@ -101,6 +120,9 @@ export function CommissionPage() {
                     </td>
                   </tr>
                 ))}
+                {ledger.length === 0 && (
+                  <tr><td colSpan={6} className="p-6 text-center text-sm text-gray-500">No live commission entries available.</td></tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -125,7 +147,7 @@ export function CommissionPage() {
               onChange={(e) => setReasonInput(e.target.value)}
               placeholder="Reason for rule update (audit required)"
             />
-            <Button className="w-full" onClick={handleUpdateRule}>
+            <Button disabled={Boolean(loadError)} className="w-full" onClick={handleUpdateRule}>
               Update Commission Rule
             </Button>
           </div>

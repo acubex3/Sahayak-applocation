@@ -10,7 +10,6 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
-import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
 import '../../data/free_quota.dart';
@@ -305,17 +304,6 @@ class PartnerHomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-        const SizedBox(height: 6),
-        const MetaAdSlot(
-          placementId: 'partner-home-inline',
-          fallback: AdCard(
-            title: 'Pro Electrician Tool Kit',
-            body:
-                'Save 25% on insulated multimeter & driver sets for Sahayak partners.',
-            domain: 'protools.example',
-            icon: Icons.handyman,
-          ),
-        ),
       ],
     );
   }

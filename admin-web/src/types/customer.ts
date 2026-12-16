@@ -16,6 +16,7 @@ export interface Customer {
   email: string;
   registeredAt: string;
   registeredIso: string;
+  phoneVerified?: boolean;
   totalBookings: number;
   completedBookings: number;
   completedRate: number;

@@ -3,6 +3,7 @@ package com.sahayak.admin.domain;
 import com.sahayak.admin.service.AppConfigSecretCipher;
 import com.sahayak.admin.web.dto.AppConfigDtos.AdConfig;
 import com.sahayak.admin.web.dto.AppConfigDtos.ConfigRequest;
+import com.sahayak.admin.web.dto.AppConfigDtos.GeneralConfig;
 import com.sahayak.admin.web.dto.AppConfigDtos.PaymentConfigRequest;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,23 @@ class AppRuntimeConfigTest {
         assertEquals(encryptedWebhook, config.getWebhookSecret());
         assertEquals("provider-secret", cipher.decrypt(config.getKeySecret()));
         assertEquals("webhook-secret", cipher.decrypt(config.getWebhookSecret()));
+    }
+
+    @Test
+    void persistsGeneralSettingsWithoutChangingPaymentOrAdSettings() {
+        AppRuntimeConfig config = AppRuntimeConfig.defaults();
+        ConfigRequest base = request("", "");
+        config.update(new ConfigRequest(base.payment(), base.ads(), null,
+                new GeneralConfig("1.0.7", "1.0.0", "support@example.test",
+                        "+911234567890", "Pune, Mumbai")), cipher);
+
+        assertEquals("1.0.7", config.getLatestAndroidVersion());
+        assertEquals("1.0.0", config.getMinSupportedAndroidVersion());
+        assertEquals("support@example.test", config.getSupportEmail());
+        assertEquals("+911234567890", config.getSupportPhone());
+        assertEquals("Pune, Mumbai", config.getActiveCities());
+        assertEquals("ONLINE", config.getPaymentMode());
+        assertTrue(config.isPaymentEnabled());
     }
 
     private static ConfigRequest request(String keySecret, String webhookSecret) {

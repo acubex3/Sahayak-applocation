@@ -165,17 +165,6 @@ class UserHomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        const MetaAdSlot(
-          placementId: 'customer-home-inline',
-          fallback: AdCard(
-            title: 'Home Inverter & Battery Care',
-            body:
-                'Book an annual power-backup checkup with 20% off first visit.',
-            domain: 'powercare.example',
-            icon: Icons.battery_charging_full,
-          ),
-        ),
       ],
     );
   }

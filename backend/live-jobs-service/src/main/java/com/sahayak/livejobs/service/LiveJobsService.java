@@ -100,7 +100,7 @@ public class LiveJobsService {
                         ? normalizedFilter : null,
                 lat, lng, effectiveRadius, MAX_DISCOVERY_RESULTS);
         return found.stream()
-                .map(job -> toJobDto(job, lat, lng, displayStatus(job)))
+                .map(job -> toJobDto(job, lat, lng, displayStatus(job), false))
                 .sorted((a, b) -> compareDistance(a.distanceKm(), b.distanceKm()))
                 .toList();
     }
@@ -109,7 +109,7 @@ public class LiveJobsService {
     public LiveJobDto getJob(UUID id, Double lat, Double lng) {
         validateCoordinates(lat, lng);
         LiveJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("Live Job not found"));
-        return toJobDto(job, lat, lng, displayStatus(job));
+        return toJobDto(job, lat, lng, displayStatus(job), false);
     }
 
     public LiveJobDto create(AuthUser user, CreateJobRequest request) {
@@ -141,6 +141,7 @@ public class LiveJobsService {
                 request.experiencePreferred().trim(),
                 user.id(),
                 clientName,
+                clean(profile.mobile()),
                 profile.mobileVerified(),
                 request.area().trim(),
                 request.city().trim(),
@@ -159,12 +160,12 @@ public class LiveJobsService {
             job.markPromotionalAccess();
         }
         jobs.save(job);
-        return toJobDto(job, request.latitude(), request.longitude(), job.getStatus());
+        return toJobDto(job, request.latitude(), request.longitude(), job.getStatus(), true);
     }
 
     @Transactional(readOnly = true)
     public MyPostedJobsDto myPostedJobs(AuthUser user) {
-        requireCustomer(user);
+        requireLiveJobsMember(user);
         List<LiveJob> ownJobs = jobs.findByClientIdOrderByCreatedAtDesc(user.id());
         List<LiveJobDto> results = new ArrayList<>(ownJobs.size());
         long accepted = 0;
@@ -178,14 +179,14 @@ public class LiveJobsService {
             } else if (status != LiveJobStatus.CANCELLED) {
                 active++;
             }
-            results.add(toJobDto(job, null, null, status));
+            results.add(toJobDto(job, null, null, status, true));
         }
         return new MyPostedJobsDto(results, ownJobs.size(), active, accepted, completed);
     }
 
     @Transactional(readOnly = true)
     public List<ApplicantDto> applicants(AuthUser user, UUID jobId) {
-        requireCustomer(user);
+        requireLiveJobsMember(user);
         LiveJob job = ownedJob(user, jobId);
         List<LiveJobAssignment> acceptedWorkers = assignments.findByJobIdOrderByAcceptedAtAsc(jobId);
         List<ApplicantDto> result = new ArrayList<>(acceptedWorkers.size());
@@ -212,7 +213,7 @@ public class LiveJobsService {
     }
 
     public WorkItemDto accept(AuthUser user, UUID jobId) {
-        requirePartner(user);
+        requireLiveJobsMember(user);
         LiveJob job = jobs.findForUpdate(jobId)
                 .orElseThrow(() -> ApiException.notFound("Live Job not found"));
         Instant now = clock.instant();
@@ -232,7 +233,7 @@ public class LiveJobsService {
             throw ApiException.conflict("All positions for this job have been filled");
         }
         LiveJobsProfile profile = authProfiles.getProfile(user.id());
-        requireMatchingProfile(profile, "SAHAYAK");
+        requireLiveJobsProfile(profile);
         Double distance = distanceKm(job.getLatitude(), job.getLongitude(),
                 profile.latitude(), profile.longitude());
         LiveJobAssignment assignment = LiveJobAssignment.accept(
@@ -245,7 +246,7 @@ public class LiveJobsService {
     }
 
     public LiveJobDto cancel(AuthUser user, UUID jobId) {
-        requireCustomer(user);
+        requireLiveJobsMember(user);
         LiveJob job = ownedJobForUpdate(user, jobId);
         if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED) {
             throw ApiException.conflict("This job is already closed");
@@ -259,12 +260,12 @@ public class LiveJobsService {
             notifications.save(LiveJobNotification.create(assignment.getWorkerId(), jobId,
                     "Job cancelled", job.getJobCode() + " was cancelled by the client.", now));
         }
-        return toJobDto(job, null, null, job.getStatus());
+        return toJobDto(job, null, null, job.getStatus(), true);
     }
 
     @Transactional(readOnly = true)
     public List<WorkItemDto> myWork(AuthUser user) {
-        requirePartner(user);
+        requireLiveJobsMember(user);
         List<LiveJobAssignment> workerAssignments = assignments.findByWorkerIdOrderByAcceptedAtDesc(user.id());
         Map<UUID, LiveJob> jobsById = jobs.findAllById(workerAssignments.stream()
                         .map(LiveJobAssignment::getJobId).distinct().toList())
@@ -280,7 +281,7 @@ public class LiveJobsService {
     }
 
     public WorkItemDto complete(AuthUser user, UUID assignmentId) {
-        requirePartner(user);
+        requireLiveJobsMember(user);
         LiveJobAssignment assignment = assignments.findForUpdate(assignmentId)
                 .orElseThrow(() -> ApiException.notFound("Work assignment not found"));
         if (!assignment.getWorkerId().equals(user.id())) {
@@ -382,13 +383,17 @@ public class LiveJobsService {
         return new ReportReceipt(report.getId(), report.getCreatedAt());
     }
 
-    private LiveJobDto toJobDto(LiveJob job, Double viewerLat, Double viewerLng, LiveJobStatus status) {
+    private LiveJobDto toJobDto(LiveJob job, Double viewerLat, Double viewerLng, LiveJobStatus status,
+                                boolean includePrivateLocation) {
         long jobsPosted = jobs.countByClientId(job.getClientId());
         return new LiveJobDto(
                 job.getId(), job.getJobCode(), job.getTitle(), job.getCategoryId(), job.getCategoryName(),
                 job.getDescription(), job.getDescription(), job.getExperiencePreferred(),
                 job.getClientName(), initials(job.getClientName()), job.isClientVerified(), jobsPosted, null,
-                job.getArea(), job.getCity(), job.getPincode(), job.getLandmarkNote(),
+                includePrivateLocation ? job.getArea() : "",
+                job.getCity(),
+                includePrivateLocation ? job.getPincode() : "",
+                includePrivateLocation ? job.getLandmarkNote() : "",
                 distanceKm(job.getLatitude(), job.getLongitude(), viewerLat, viewerLng),
                 roundCoordinate(job.getLatitude()), roundCoordinate(job.getLongitude()),
                 job.getDailyRateInr(), job.getDurationDays(), job.getTotalVacancies(),
@@ -421,8 +426,16 @@ public class LiveJobsService {
             status = AssignmentStatus.IN_PROGRESS;
         }
         return new WorkItemDto(assignment.getId(), job.getId(), job.getTitle(), job.getDailyRateInr(),
-                job.getDurationDays(), job.getClientName(), job.getArea() + ", " + job.getCity(),
+                job.getDurationDays(), job.getClientName(), job.getClientMobile(),
+                job.getCity(), fullLocation(job),
                 status, "NOT_TRACKED", job.getStartDate());
+    }
+
+    private static String fullLocation(LiveJob job) {
+        return java.util.stream.Stream.of(
+                        job.getArea(), job.getCity(), job.getPincode(), job.getLandmarkNote())
+                .filter(StringUtils::hasText)
+                .collect(Collectors.joining(", "));
     }
 
     private LiveJob ownedJob(AuthUser user, UUID jobId) {
@@ -447,13 +460,6 @@ public class LiveJobsService {
         }
     }
 
-    private static void requireCustomer(AuthUser user) {
-        requireAuthenticated(user);
-        if (!user.isCustomer()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can manage posted jobs");
-        }
-    }
-
     private static void requirePartner(AuthUser user) {
         requireAuthenticated(user);
         if (!user.isPartner()) {
@@ -461,8 +467,16 @@ public class LiveJobsService {
         }
     }
 
-    private static void requireMatchingProfile(LiveJobsProfile profile, String expectedRole) {
-        if (!expectedRole.equals(profile.role()) || !profile.profileComplete()) {
+    private static void requireLiveJobsMember(AuthUser user) {
+        requireAuthenticated(user);
+        if (!user.isCustomer() && !user.isPartner()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only signed-in users can use Live Jobs");
+        }
+    }
+
+    private static void requireLiveJobsProfile(LiveJobsProfile profile) {
+        if (!("CUSTOMER".equals(profile.role()) || "SAHAYAK".equals(profile.role()))
+                || !profile.profileComplete()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Complete your account profile before using Live Jobs");
         }
     }

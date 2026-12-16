@@ -31,18 +31,27 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [reviews, setReviews] = useState<CrmReview[]>([]);
   const [followUps, setFollowUps] = useState<CrmFollowUp[]>([]);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
 
   const load = () => {
-    customerRepository.list().then(setCustomers);
-    sahayakRepository.list().then(setSahayaks);
-    ticketRepository.list().then(setTickets);
-    adminRepository.listCrmReviews().then(setReviews);
-    adminRepository.listCrmFollowUps().then(setFollowUps);
+    setLoadErrors([]);
+    const reportError = (error: unknown) => setLoadErrors((current) => [
+      ...current,
+      error instanceof Error ? error.message : 'Some CRM data is unavailable.',
+    ]);
+    customerRepository.list().then(setCustomers).catch(reportError);
+    sahayakRepository.list().then(setSahayaks).catch(reportError);
+    ticketRepository.list().then(setTickets).catch(reportError);
+    adminRepository.listCrmReviews().then(setReviews).catch(reportError);
+    adminRepository.listCrmFollowUps().then(setFollowUps).catch(reportError);
   };
 
   useEffect(() => {
     load();
   }, []);
+  const loadErrorNotice = loadErrors.length > 0
+    ? <p role="alert" className="text-sm text-red-700">{[...new Set(loadErrors)].join(' ')}</p>
+    : null;
 
   if (view === 'follow-ups') {
     return (
@@ -51,6 +60,7 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
           <h1 className="text-xl font-bold text-gray-900">CRM Follow-ups</h1>
           <p className="text-xs text-gray-500 mt-0.5">Scheduled retention calls and post-complaint follow-ups</p>
         </div>
+        {loadErrorNotice}
         <div className="space-y-3">
           {followUps.map((f) => (
             <Card key={f.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -69,9 +79,17 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
                   size="sm"
                   variant="outline"
                   onClick={async () => {
-                    await adminRepository.toggleFollowUp(f.id);
-                    load();
-                    toast({ title: 'Follow-up status updated' });
+                    try {
+                      await adminRepository.toggleFollowUp(f.id);
+                      load();
+                      toast({ title: 'Follow-up status updated' });
+                    } catch (error) {
+                      toast({
+                        title: 'CRM follow-up unavailable',
+                        description: error instanceof Error ? error.message : 'Please try again later.',
+                        variant: 'error',
+                      });
+                    }
                   }}
                 >
                   {f.status === 'Pending' ? 'Mark Completed' : 'Reopen'}
@@ -93,6 +111,7 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
           </h1>
           <p className="text-xs text-gray-500 mt-0.5">Service ratings and post-booking sentiment</p>
         </div>
+        {loadErrorNotice}
         <div className="space-y-3">
           {reviews.map((r) => (
             <Card key={r.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -115,9 +134,17 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
                     size="sm"
                     variant="outline"
                     onClick={async () => {
-                      await adminRepository.updateReviewFollowUp(r.id, 'Followed Up');
-                      load();
-                      toast({ title: 'Marked Followed Up' });
+                      try {
+                        await adminRepository.updateReviewFollowUp(r.id, 'Followed Up');
+                        load();
+                        toast({ title: 'Marked Followed Up' });
+                      } catch (error) {
+                        toast({
+                          title: 'CRM review unavailable',
+                          description: error instanceof Error ? error.message : 'Please try again later.',
+                          variant: 'error',
+                        });
+                      }
                     }}
                   >
                     Mark Followed Up
@@ -135,6 +162,7 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
     return (
       <div className="space-y-5">
         <h1 className="text-xl font-bold text-gray-900">Sahayak Profiles (CRM View)</h1>
+        {loadErrorNotice}
         <Card className="overflow-hidden">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -167,6 +195,7 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
         <h1 className="text-xl font-bold text-gray-900">
           {view === 'complaints' ? 'Customer Complaints' : 'Communication History'}
         </h1>
+        {loadErrorNotice}
         <div className="space-y-3">
           {tickets.map((t) => (
             <Card key={t.id} className="p-4 flex items-center justify-between">
@@ -192,12 +221,13 @@ export function CrmWorkspacePage({ view }: { view: CrmView }) {
         </h1>
         <p className="text-xs text-gray-500 mt-0.5">Customer satisfaction, retention, and profile insights</p>
       </div>
+      {loadErrorNotice}
 
       {view === 'overview' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <KpiCard label="Active Customers" value={customers.filter((c) => c.status === 'Active').length} />
-          <KpiCard label="Avg Feedback Score" value="4.6 / 5" valueClassName="text-[#0B4619]" />
-          <KpiCard label="Pending Follow-ups" value={followUps.filter((f) => f.status === 'Pending').length} valueClassName="text-amber-700" />
+          <KpiCard label="Avg Feedback Score" value={reviews.length ? `${(reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)} / 5` : 'Unavailable'} valueClassName="text-[#0B4619]" />
+          <KpiCard label="Pending Follow-ups" value={followUps.length ? followUps.filter((f) => f.status === 'Pending').length : 'Unavailable'} valueClassName="text-amber-700" />
           <KpiCard label="Open Complaints" value={tickets.filter((t) => t.status !== 'Resolved').length} />
         </div>
       )}

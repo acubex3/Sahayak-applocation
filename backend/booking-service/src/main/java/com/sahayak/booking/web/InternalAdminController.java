@@ -1,6 +1,7 @@
 package com.sahayak.booking.web;
 
 import com.sahayak.booking.service.AdminOpsService;
+import com.sahayak.booking.service.AdminOpsService.CustomerSummary;
 import com.sahayak.booking.service.PartnerAccessService;
 import com.sahayak.booking.service.PartnerAccessService.GrantDto;
 import com.sahayak.booking.service.SubscriptionPlanService;
@@ -129,6 +130,13 @@ public class InternalAdminController {
     public ApiResponse<List<BookingDto>> bookings(@RequestHeader(value = HEADER, required = false) String token) {
         requireInternalToken(token);
         return ApiResponse.ok(ops.listBookings());
+    }
+
+    @GetMapping("/customer-summaries")
+    public ApiResponse<List<CustomerSummary>> customerSummaries(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(ops.customerSummaries());
     }
 
     @GetMapping("/bookings/{id}")

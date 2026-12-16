@@ -705,6 +705,9 @@ class UserProfileData {
     this.longitude,
     this.photoPath,
     this.mobileVerified = true,
+    this.nomineeName,
+    this.nomineeRelation,
+    this.nomineeMobile,
   });
 
   final String id;
@@ -717,6 +720,9 @@ class UserProfileData {
   final double? longitude;
   final String? photoPath;
   final bool mobileVerified;
+  final String? nomineeName;
+  final String? nomineeRelation;
+  final String? nomineeMobile;
 
   UserProfileData copyWith({
     String? fullName,
@@ -729,6 +735,9 @@ class UserProfileData {
     String? photoPath,
     bool clearPhoto = false,
     bool? mobileVerified,
+    String? nomineeName,
+    String? nomineeRelation,
+    String? nomineeMobile,
   }) =>
       UserProfileData(
         id: id,
@@ -741,6 +750,9 @@ class UserProfileData {
         longitude: longitude ?? this.longitude,
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
         mobileVerified: mobileVerified ?? this.mobileVerified,
+        nomineeName: nomineeName ?? this.nomineeName,
+        nomineeRelation: nomineeRelation ?? this.nomineeRelation,
+        nomineeMobile: nomineeMobile ?? this.nomineeMobile,
       );
 }
 

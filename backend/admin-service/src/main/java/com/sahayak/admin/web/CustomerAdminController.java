@@ -1,0 +1,60 @@
+package com.sahayak.admin.web;
+
+import com.sahayak.admin.domain.AdminWorkspace;
+import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
+import com.sahayak.admin.service.AdminAccess;
+import com.sahayak.admin.service.CustomerAdminService;
+import com.sahayak.admin.service.CustomerAdminService.CustomerNoteView;
+import com.sahayak.admin.service.CustomerAdminService.CustomerView;
+import com.sahayak.common.api.ApiResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/admin/customers")
+@RequiredArgsConstructor
+public class CustomerAdminController {
+
+    private static final AdminWorkspace[] CUSTOMER_WORKSPACES = {
+            AdminWorkspace.SUPER_ADMIN, AdminWorkspace.CRM
+    };
+
+    public record NoteRequest(@NotBlank @Size(max = 2000) String content) {
+    }
+
+    private final CustomerAdminService customers;
+    private final AdminAccess access;
+
+    @GetMapping
+    public ApiResponse<List<CustomerView>> list(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, CUSTOMER_WORKSPACES);
+        return ApiResponse.ok(customers.list());
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<CustomerView> get(@AuthenticationPrincipal AdminPrincipal admin,
+                                         @PathVariable UUID id) {
+        access.require(admin, CUSTOMER_WORKSPACES);
+        return ApiResponse.ok(customers.get(id));
+    }
+
+    @PostMapping("/{id}/notes")
+    public ApiResponse<CustomerNoteView> addNote(@AuthenticationPrincipal AdminPrincipal admin,
+                                                 @PathVariable UUID id,
+                                                 @Valid @RequestBody NoteRequest request) {
+        access.require(admin, CUSTOMER_WORKSPACES);
+        return ApiResponse.ok(customers.addNote(admin, id, request.content()), "Internal note saved");
+    }
+}

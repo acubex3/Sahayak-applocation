@@ -39,5 +39,6 @@ public class PartnerRateProposal {
 
     public void supersede() { status = "SUPERSEDED"; }
     public void accept() { status = "ACCEPTED"; }
+    public void withdraw() { status = "WITHDRAWN"; }
     public boolean isPending() { return "PENDING".equals(status); }
 }

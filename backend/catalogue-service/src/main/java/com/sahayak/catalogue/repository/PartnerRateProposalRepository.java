@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface PartnerRateProposalRepository extends JpaRepository<PartnerRateProposal, UUID> {
     List<PartnerRateProposal> findBySahayakIdAndStatusOrderByCreatedAtDesc(String id, String status);
     Optional<PartnerRateProposal> findByIdAndSahayakId(UUID id, String sahayakId);
+    Optional<PartnerRateProposal> findFirstBySahayakIdAndTitleIgnoreCaseOrderByCreatedAtDesc(
+            String id, String title);
 }

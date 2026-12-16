@@ -7,6 +7,7 @@ class RouteNames {
   static const String onboarding = '/onboarding';
   static const String onboardingReplay = '/onboarding?replay=1';
   static const String login = '/login';
+  static const String authRequired = '/auth-required';
   static const String register = '/register';
   static const String completeProfile = '/complete-profile';
   static const String forgotPassword = '/forgot-password';
@@ -47,6 +48,7 @@ class RouteNames {
   static const String editProfile = '/edit-profile';
   static const String subscriptions = '/subscriptions';
   static const String partnerEditProfile = '/p/edit-profile';
+  static const String partnerNominee = '/p/nominee';
   static const String partnerWorkingHours = '/p/working-hours';
 
   // Dynamic path builders

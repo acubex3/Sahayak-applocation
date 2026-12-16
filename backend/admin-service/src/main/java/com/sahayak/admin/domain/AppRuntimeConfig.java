@@ -63,6 +63,11 @@ public class AppRuntimeConfig {
     private Integer liveJobOfferValue;
     private String liveJobOfferStartDate;
     private String liveJobOfferEndDate;
+    private String latestAndroidVersion = "";
+    private String minSupportedAndroidVersion = "";
+    private String supportEmail = "help.sahayakservice@gmail.com";
+    private String supportPhone = "";
+    private String activeCities = "";
 
     public static AppRuntimeConfig defaults() {
         AppRuntimeConfig c = new AppRuntimeConfig();
@@ -126,5 +131,16 @@ public class AppRuntimeConfig {
             liveJobOfferStartDate = r.liveJobs().offerStartDate();
             liveJobOfferEndDate = r.liveJobs().offerEndDate();
         }
+        if (r.general() != null) {
+            latestAndroidVersion = valueOrEmpty(r.general().latestAndroidVersion());
+            minSupportedAndroidVersion = valueOrEmpty(r.general().minSupportedVersion());
+            supportEmail = valueOrEmpty(r.general().supportEmail());
+            supportPhone = valueOrEmpty(r.general().supportPhone());
+            activeCities = valueOrEmpty(r.general().activeCities());
+        }
+    }
+
+    private static String valueOrEmpty(String value) {
+        return value == null ? "" : value.trim();
     }
 }

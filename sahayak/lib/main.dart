@@ -9,12 +9,11 @@ import 'package:sahayak_live_jobs/features/live_jobs/presentation/providers/live
 
 import 'app/app.dart';
 import 'core/l10n/l10n.dart';
-import 'core/services/google_mobile_ads_service.dart';
 import 'data/app_data_providers.dart' show userProfileProvider;
+import 'data/models.dart' show UserRole;
 import 'data/live_jobs_api_adapter.dart';
 import 'data/providers.dart'
     show apiClientProvider, sessionProvider, viewerLocationProvider;
-import 'core/widgets/marketplace_widgets.dart';
 import 'app/config/app_config.dart';
 import 'core/network/api_client.dart';
 
@@ -45,7 +44,6 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
-        metaAdBuilderProvider.overrideWithValue(buildGoogleNativeAd),
         liveJobPostingAccessProvider.overrideWith((scopeRef) async {
           final response =
               await scopeRef.read(apiClientProvider).get('/app/config');
@@ -66,6 +64,10 @@ Future<void> main() async {
         liveJobsAuthenticatedProvider.overrideWith(
           (scopeRef) => !scopeRef
               .watch(sessionProvider.select((session) => session.isGuest)),
+        ),
+        liveJobsIsSahayakProvider.overrideWith(
+          (scopeRef) => scopeRef.watch(sessionProvider
+              .select((session) => session.role == UserRole.partner)),
         ),
         liveJobsViewerNameProvider.overrideWith((scopeRef) {
           final name =

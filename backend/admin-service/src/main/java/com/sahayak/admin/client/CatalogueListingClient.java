@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.core.ParameterizedTypeReference;
 
 import java.util.Map;
+import java.util.List;
 
 /** Publishes an approved partner into catalogue-service, where the listing stays hidden until accepted. */
 @Component
@@ -93,6 +94,33 @@ public class CatalogueListingClient {
             return data(rest.put().uri("/internal/v1/categories/{id}/service-charge", categoryId)
                     .header(TOKEN_HEADER, internalToken)
                     .body(Map.of("serviceCharge", serviceCharge))
+                    .retrieve().body(ENVELOPE));
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) throw ApiException.notFound("Category not found");
+            throw rateError(e);
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogue service is unavailable");
+        }
+    }
+
+    public JsonNode createCategory(String name, String description, List<String> subcategories) {
+        try {
+            return data(rest.post().uri("/internal/v1/categories")
+                    .header(TOKEN_HEADER, internalToken)
+                    .body(Map.of("name", name, "description", description, "subcategories", subcategories))
+                    .retrieve().body(ENVELOPE));
+        } catch (RestClientResponseException e) {
+            throw rateError(e);
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Catalogue service is unavailable");
+        }
+    }
+
+    public JsonNode updateCategoryStatus(String categoryId, boolean active) {
+        try {
+            return data(rest.patch().uri("/internal/v1/categories/{id}/status", categoryId)
+                    .header(TOKEN_HEADER, internalToken)
+                    .body(Map.of("active", active))
                     .retrieve().body(ENVELOPE));
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == 404) throw ApiException.notFound("Category not found");

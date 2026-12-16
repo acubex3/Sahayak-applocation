@@ -137,9 +137,20 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        String email = request.email().trim().toLowerCase();
-        User user = users.findByEmail(email)
-                .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
+        String identifier = request.email().trim();
+        Optional<User> account;
+        if (identifier.contains("@")) {
+            account = users.findByEmail(Validation.requireEmail(identifier));
+        } else {
+            Optional<String> mobile = Validation.normalizeIndianMobile(identifier);
+            if (mobile.isEmpty()) {
+                throw ApiException.badRequest("Enter a valid email address or mobile number");
+            }
+            account = users.findByMobile(mobile.get());
+        }
+        User user = account
+                .filter(candidate -> candidate.getPasswordHash() != null
+                        && passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
                 .orElseThrow(() -> ApiException.unauthorized("Invalid email or password"));
         if (user.getRole() != request.role()) {
             throw ApiException.unauthorized("No account found for this role");

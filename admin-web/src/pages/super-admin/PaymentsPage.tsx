@@ -22,14 +22,24 @@ export function PaymentsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedTxn, setSelectedTxn] = useState<PaymentTransaction | null>(null);
+  const [loadError, setLoadError] = useState('');
 
-  const load = () => {
-    financeRepository.listPayments().then(setPayments);
-    financeRepository.listRefunds().then(setRefunds);
+  const load = async () => {
+    try {
+      const [transactions, refundRequests] = await Promise.all([
+        financeRepository.listPayments(),
+        financeRepository.listRefunds(),
+      ]);
+      setPayments(transactions);
+      setRefunds(refundRequests);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load payment data');
+    }
   };
 
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   const filteredPayments = useMemo(() => {
@@ -48,19 +58,27 @@ export function PaymentsPage() {
 
   const handleSimulateRefund = async (r: RefundRequest, decision: 'Approved' | 'Rejected') => {
     if (!user) return;
-    await financeRepository.processRefundDecision(
-      r.id,
-      decision,
-      `Simulated ${decision.toLowerCase()} from Payments module`,
-      user.name,
-      user.roleBadge
-    );
-    load();
-    toast({
-      title: `Refund ${decision} (Simulated)`,
-      description: `${r.id} for ${formatINR(r.amount)} updated. No real gateway call executed.`,
-    });
+    try {
+      await financeRepository.processRefundDecision(
+        r.id,
+        decision,
+        `Refund decision from Payments module`,
+        user.name,
+        user.roleBadge
+      );
+      await load();
+      toast({ title: `Refund ${decision}` });
+    } catch (error) {
+      toast({
+        title: 'Refund operation unavailable',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
+
+  const paymentTotal = payments.reduce((total, payment) => total + payment.amount, 0);
+  const refundTotal = refunds.reduce((total, refund) => total + refund.amount, 0);
 
   return (
     <div className="space-y-5">
@@ -68,26 +86,26 @@ export function PaymentsPage() {
         <div>
           <h1 className="text-xl font-bold text-gray-900">Payments, Razorpay &amp; Refunds</h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Backend-verified Razorpay transactions, webhook reconciliation, refund approvals, and financial reports
+            Backend-verified Razorpay transactions and refund records
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-medium self-start">
           <ShieldCheck className="h-3.5 w-3.5" />
-          Backend Webhook Verified • Keys Server-Only
+          Live finance API required
         </span>
       </div>
 
-      {/* 8 KPI Cards (4x2) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <KpiCard label="Total Transactions" value="4,892" />
-        <KpiCard label="Successful Payments" value="4,710" />
-        <KpiCard label="Failed Payments" value="118" valueClassName="text-red-700" />
-        <KpiCard label="Pending Payments" value="64" />
-        <KpiCard label="Total Refunds" value="₹ 28,450" valueClassName="text-red-700" />
-        <KpiCard label="Total Payment Amount" value="₹ 34.2L" />
-        <KpiCard label="Subscription Revenue" value="₹ 3.8L" />
-        <KpiCard label="Booking Revenue" value="₹ 30.4L" />
-      </div>
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+      {!loadError && <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <KpiCard label="Transactions" value={payments.length} />
+        <KpiCard label="Successful Payments" value={payments.filter((payment) => payment.status === 'Success').length} />
+        <KpiCard label="Failed Payments" value={payments.filter((payment) => payment.status === 'Failed').length} valueClassName="text-red-700" />
+        <KpiCard label="Pending Payments" value={payments.filter((payment) => payment.status === 'Pending').length} />
+        <KpiCard label="Refund Requests" value={refunds.length} />
+        <KpiCard label="Refund Amount" value={formatINR(refundTotal)} valueClassName="text-red-700" />
+        <KpiCard label="Payment Amount" value={formatINR(paymentTotal)} />
+        <KpiCard label="Subscription Revenue" value={formatINR(payments.filter((payment) => payment.type === 'Subscription').reduce((total, payment) => total + payment.amount, 0))} />
+      </div>}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
@@ -180,7 +198,7 @@ export function PaymentsPage() {
                           variant={p.status === 'Failed' ? 'danger-outline' : 'outline'}
                           onClick={() => setSelectedTxn(p)}
                         >
-                          {p.status === 'Failed' ? 'Investigate' : 'Verify'}
+                          {p.status === 'Failed' ? 'Investigate' : 'Details'}
                         </Button>
                       </td>
                     </tr>
@@ -203,7 +221,7 @@ export function PaymentsPage() {
                   <th className="py-3 px-3">Reason</th>
                   <th className="py-3 px-3">Amount</th>
                   <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-4 text-right">Action (Simulated)</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0EC] text-xs">
@@ -222,10 +240,10 @@ export function PaymentsPage() {
                     <td className="py-3.5 px-4 text-right">
                       {r.status === 'Pending Approval' || r.status === 'Disputed' ? (
                         <div className="inline-flex gap-2">
-                          <Button size="sm" onClick={() => handleSimulateRefund(r, 'Approved')}>
+                          <Button size="sm" disabled={Boolean(loadError)} onClick={() => handleSimulateRefund(r, 'Approved')}>
                             Approve
                           </Button>
-                          <Button size="sm" variant="danger-outline" onClick={() => handleSimulateRefund(r, 'Rejected')}>
+                          <Button size="sm" disabled={Boolean(loadError)} variant="danger-outline" onClick={() => handleSimulateRefund(r, 'Rejected')}>
                             Reject
                           </Button>
                         </div>
@@ -245,22 +263,8 @@ export function PaymentsPage() {
         <Card className="p-6 space-y-3">
           <h3 className="text-sm font-semibold text-gray-900">Financial Reconciliation Reports</h3>
           <p className="text-xs text-gray-600">
-            Export Razorpay settlement reconciliation or GST-ready summaries for offline review.
+            Settlement and refund export APIs are not connected. No report was generated.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => toast({ title: 'CSV Exported', description: 'Razorpay_Settlement_Dec2026.csv downloaded.' })}
-            >
-              Export Razorpay Settlement CSV
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => toast({ title: 'CSV Exported', description: 'Refund_Audit_Dec2026.csv downloaded.' })}
-            >
-              Export Refund Audit CSV
-            </Button>
-          </div>
         </Card>
       )}
 

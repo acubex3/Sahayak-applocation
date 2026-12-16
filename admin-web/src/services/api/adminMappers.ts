@@ -107,15 +107,20 @@ export interface CategoryDto {
   active: boolean;
   serviceCharge: number;
   partners: number;
+  sortOrder?: number;
+  description?: string;
+  subcategories?: string[];
 }
 
 export function toServiceCategory(c: CategoryDto, index: number): ServiceCategory {
   return {
     id: c.id,
-    order: index + 1,
+    order: c.sortOrder ?? index + 1,
     name: c.name,
-    description: `${c.partners} registered Sahayak${c.partners === 1 ? '' : 's'}`,
-    subcategories: [],
+    description: c.description?.trim() ||
+      `${c.partners} registered Sahayak${c.partners === 1 ? '' : 's'}`,
+    registeredPartners: c.partners,
+    subcategories: c.subcategories ?? [],
     bookingsCount: 0,
     iconName: 'Grid',
     status: c.active ? 'Active' : 'Inactive',

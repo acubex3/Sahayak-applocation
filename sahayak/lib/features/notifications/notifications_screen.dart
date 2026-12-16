@@ -79,6 +79,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final async = ref.watch(notificationsProvider);
     final all = async.value ?? const <AppNotification>[];
     final list = all;
+    final hasUnread = list.any((notification) => notification.unread);
 
     return Scaffold(
       body: ScrollPage(
@@ -89,12 +90,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextButton(
-                  onPressed: list.isEmpty
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    textStyle: const TextStyle(fontSize: 10.5),
+                  ),
+                  icon: const Icon(Icons.done_all, size: 15),
+                  onPressed: !hasUnread
                       ? null
                       : () => runUserAction(context,
                           () => ref.read(notificationsProvider.notifier).markAllRead()),
-                  child: const Text('Mark all read'),
+                  label: const Text('Mark all'),
                 ),
                 TextButton(
                   onPressed: list.isEmpty ? null : _clearAll,

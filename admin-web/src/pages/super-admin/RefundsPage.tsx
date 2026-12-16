@@ -17,28 +17,41 @@ export function RefundsPage() {
   const [refunds, setRefunds] = useState<RefundRequest[]>([]);
   const [activeRefund, setActiveRefund] = useState<RefundRequest | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+  const [loadError, setLoadError] = useState('');
 
-  const load = () => financeRepository.listRefunds().then(setRefunds);
+  const load = async () => {
+    try {
+      setRefunds(await financeRepository.listRefunds());
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load refund requests');
+    }
+  };
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   const handleDecision = async (decision: 'Approved' | 'Rejected') => {
     if (!activeRefund || !user) return;
-    await financeRepository.processRefundDecision(
-      activeRefund.id,
-      decision,
-      reviewNote.trim() || `${decision} by ${user.name}`,
-      user.name,
-      user.roleBadge
-    );
-    setActiveRefund(null);
-    setReviewNote('');
-    load();
-    toast({
-      title: `Refund ${decision} (Simulated)`,
-      description: 'Mock refund status updated. No real Razorpay refund executed.',
-    });
+    try {
+      await financeRepository.processRefundDecision(
+        activeRefund.id,
+        decision,
+        reviewNote.trim() || `${decision} by ${user.name}`,
+        user.name,
+        user.roleBadge
+      );
+      setActiveRefund(null);
+      setReviewNote('');
+      await load();
+      toast({ title: `Refund ${decision}` });
+    } catch (error) {
+      toast({
+        title: 'Refund operation unavailable',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
 
   return (
@@ -46,11 +59,12 @@ export function RefundsPage() {
       <div>
         <h1 className="text-xl font-bold text-gray-900">Refunds Management</h1>
         <p className="text-xs text-gray-500 mt-0.5">
-          Review customer refund requests and payment disputes (frontend simulation only — no live transactions)
+          Review customer refund requests and payment disputes
         </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+      {!loadError && <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <KpiCard label="Total Requests" value={refunds.length} />
         <KpiCard
           label="Pending Approval"
@@ -67,7 +81,7 @@ export function RefundsPage() {
           value={refunds.filter((r) => r.status === 'Processed').length}
           valueClassName="text-[#0B4619]"
         />
-      </div>
+      </div>}
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -107,6 +121,9 @@ export function RefundsPage() {
                   </td>
                 </tr>
               ))}
+              {refunds.length === 0 && (
+                <tr><td colSpan={7} className="p-6 text-center text-sm text-gray-500">No live refund records available.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -116,7 +133,7 @@ export function RefundsPage() {
         open={Boolean(activeRefund)}
         onClose={() => setActiveRefund(null)}
         title={`Refund Review: ${activeRefund?.id || ''}`}
-        subtitle="Simulated refund approval workflow"
+        subtitle="Refund decisions require a live payment backend."
       >
         {activeRefund && (
           <div className="space-y-4 text-xs">
@@ -143,10 +160,10 @@ export function RefundsPage() {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="danger-outline" onClick={() => handleDecision('Rejected')}>
+              <Button disabled={Boolean(loadError)} variant="danger-outline" onClick={() => handleDecision('Rejected')}>
                 Reject Refund
               </Button>
-              <Button onClick={() => handleDecision('Approved')}>Approve Refund (Simulated)</Button>
+              <Button disabled={Boolean(loadError)} onClick={() => handleDecision('Approved')}>Approve Refund</Button>
             </div>
           </div>
         )}

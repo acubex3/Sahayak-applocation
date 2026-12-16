@@ -1,13 +1,9 @@
-import 'package:flutter/foundation.dart';
-
 enum AppEnvironment { dev, staging, prod }
 
 /// Centralized runtime & environment configuration.
 /// Override via `--dart-define=APP_ENV=prod --dart-define=API_BASE_URL=https://54-253-204-153.sslip.io/api/v1`.
 class AppConfig {
   AppConfig._();
-
-  static final ValueNotifier<int> runtimeConfigRevision = ValueNotifier(0);
 
   static const String _envName = String.fromEnvironment(
     'APP_ENV',
@@ -52,16 +48,11 @@ class AppConfig {
   static bool paymentTestMode = true;
   static bool paymentsEnabled = true;
   static bool paymentRuntimeConfigLoaded = false;
-  static bool adsEnabled = false;
-  static String adProvider = 'NONE';
-  static bool adTestMode = true;
-  static Map<String, dynamic> advertisement = const {};
 
   static void applyRuntimeConfig(Map<String, dynamic>? config) {
     if (config == null) return;
     paymentRuntimeConfigLoaded = true;
     final payment = config['payment'] as Map<String, dynamic>? ?? const {};
-    final ads = config['ads'] as Map<String, dynamic>? ?? const {};
     paymentsEnabled = payment['enabled'] as bool? ?? true;
     paymentMode =
         (payment['mode'] as String? ?? 'PAY_AFTER_SERVICE').toUpperCase();
@@ -69,18 +60,5 @@ class AppConfig {
         (payment['gateway'] as String? ?? 'RAZORPAY').toUpperCase();
     paymentTestMode = payment['testMode'] as bool? ?? true;
     runtimeRazorpayKeyId = (payment['keyId'] as String? ?? '').trim();
-    adsEnabled = ads['enabled'] as bool? ?? false;
-    adProvider = (ads['provider'] as String? ?? 'NONE').toUpperCase();
-    adTestMode = ads['testMode'] as bool? ?? true;
-    advertisement = Map<String, dynamic>.from(ads);
-    runtimeConfigRevision.value++;
   }
-
-  static bool isAdPlacementEnabled(String placement) =>
-      adsEnabled &&
-      advertisement['${placement}Enabled'] == true &&
-      (advertisement['${placement}AdUnitId'] as String? ?? '').isNotEmpty;
-
-  static String adUnitId(String placement) =>
-      advertisement['${placement}AdUnitId'] as String? ?? '';
 }

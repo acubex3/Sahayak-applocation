@@ -5,27 +5,37 @@ import { mockDb } from '@/services/mock/mockDb';
 import { Customer, CustomerNote } from '@/types';
 
 const delay = (ms = 100) => new Promise((res) => setTimeout(res, ms));
+const LIVE_UNSUPPORTED = 'Customer management is not connected to a live backend yet.';
 
 export const customerRepository = {
   async list(): Promise<Customer[]> {
-    if (!ENV.USE_MOCK_API) {
+    if (ENV.USE_LIVE_ADMIN_API) {
       return httpClient.get<Customer[]>(API_ENDPOINTS.CUSTOMERS.LIST);
+    }
+    if (!ENV.USE_MOCK_API) {
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     return [...mockDb.customers];
   },
 
   async getById(id: string): Promise<Customer | undefined> {
-    if (!ENV.USE_MOCK_API) {
+    if (ENV.USE_LIVE_ADMIN_API) {
       return httpClient.get<Customer>(API_ENDPOINTS.CUSTOMERS.DETAIL(id));
+    }
+    if (!ENV.USE_MOCK_API) {
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     return mockDb.customers.find((c) => c.id === id);
   },
 
   async toggleStatus(id: string, actorName: string, actorRole: string): Promise<Customer> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      throw new Error('Customer account status changes are not available until active sessions can be revoked safely.');
+    }
     if (!ENV.USE_MOCK_API) {
-      return httpClient.patch<Customer>(API_ENDPOINTS.CUSTOMERS.TOGGLE_STATUS(id));
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     const target = mockDb.customers.find((c) => c.id === id);
@@ -43,8 +53,14 @@ export const customerRepository = {
   },
 
   async addNote(id: string, content: string, author: string, authorRole: string): Promise<Customer> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      await httpClient.post<CustomerNote>(API_ENDPOINTS.CUSTOMERS.ADD_NOTE(id), { content });
+      const updated = await httpClient.get<Customer>(API_ENDPOINTS.CUSTOMERS.DETAIL(id));
+      if (!updated) throw new Error('Customer not found');
+      return updated;
+    }
     if (!ENV.USE_MOCK_API) {
-      return httpClient.post<Customer>(API_ENDPOINTS.CUSTOMERS.ADD_NOTE(id), { content });
+      throw new Error(LIVE_UNSUPPORTED);
     }
     await delay();
     const target = mockDb.customers.find((c) => c.id === id);

@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/l10n/l10n.dart';
 
-import '../../app/config/app_config.dart';
 import '../../data/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -200,144 +198,6 @@ class _PromoBannerState extends State<PromoBanner> {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Ad card
-
-/// Placeholder ad card matching the "Google Ads" card in the designs.
-/// Swap for a real AdMob native ad widget when ads are enabled.
-typedef MetaAdBuilder = Widget? Function(
-  BuildContext context,
-  String placementId,
-  Widget fallback,
-);
-
-final metaAdBuilderProvider = Provider<MetaAdBuilder?>((ref) => null);
-
-class MetaAdSlot extends ConsumerWidget {
-  const MetaAdSlot({
-    super.key,
-    required this.placementId,
-    required this.fallback,
-    this.builder,
-  });
-
-  final String placementId;
-  final Widget fallback;
-  final MetaAdBuilder? builder;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AppConfig.runtimeConfigRevision,
-      builder: (context, _, __) {
-        final buildAd = AppConfig.adProvider == 'ADMOB' &&
-                AppConfig.isAdPlacementEnabled('native')
-            ? builder ?? ref.watch(metaAdBuilderProvider)
-            : null;
-        return buildAd?.call(context, placementId, fallback) ?? fallback;
-      },
-    );
-  }
-}
-
-class AdCard extends StatelessWidget {
-  const AdCard({
-    super.key,
-    required this.title,
-    required this.body,
-    required this.domain,
-    required this.icon,
-  });
-
-  final String title;
-  final String body;
-  final String domain;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return SoftCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Tag('AD'),
-              SizedBox(width: 6),
-              Text('Google Ads', style: AppText.caption),
-              Spacer(),
-              Icon(Icons.info_outline, size: 14, color: AppColors.muted),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppText.title.copyWith(fontSize: 14)),
-                    const SizedBox(height: 3),
-                    Text(body, style: AppText.body.copyWith(fontSize: 11)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.chip,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 20, color: AppColors.primary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  domain,
-                  style: AppText.caption,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Material(
-                color: AppColors.chip,
-                shape: const StadiumBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => showComingSoon(context, 'Ad links'),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Learn More',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(width: 4),
-                        Icon(Icons.open_in_new, size: 11),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),

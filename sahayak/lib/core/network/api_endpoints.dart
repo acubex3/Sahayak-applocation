@@ -37,6 +37,9 @@ class ApiEndpoints {
   static const String acceptMyListing = '/sahayaks/me/accept';
   static const String myRates = '/sahayaks/me/rates';
   static String acceptRate(String id) => '/sahayaks/me/rates/$id/accept';
+  static String deleteRate(String id) => '/sahayaks/me/rates/$id';
+  static String deleteRateProposal(String id) =>
+      '/sahayaks/me/rate-proposals/$id';
 
   // Favourites
   static const String favourites = '/favourites';

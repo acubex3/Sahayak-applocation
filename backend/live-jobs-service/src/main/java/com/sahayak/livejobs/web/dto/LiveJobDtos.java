@@ -103,7 +103,9 @@ public final class LiveJobDtos {
             int dailyRateInr,
             int totalDays,
             String clientName,
+            String clientMobile,
             String locationLabel,
+            String locationAddress,
             AssignmentStatus status,
             String paymentStatus,
             LocalDate startDate) {

@@ -72,36 +72,44 @@ export function CategoriesPage() {
 
   const handleToggle = async (cat: ServiceCategory) => {
     if (!user) return;
-    await adminRepository.toggleCategoryStatus(cat.id, user.name, user.roleBadge);
-    load();
-    toast({ title: `${cat.name} ${cat.status === 'Active' ? 'Deactivated' : 'Activated'}` });
+    try {
+      await adminRepository.toggleCategoryStatus(cat.id, user.name, user.roleBadge);
+      await load();
+      toast({ title: `${cat.name} ${cat.status === 'Active' ? 'Deactivated' : 'Activated'}` });
+    } catch (e) {
+      toast({ title: 'Could not update category', description: e instanceof Error ? e.message : undefined });
+    }
   };
 
   const handleAdd = async () => {
     if (!user || !name.trim()) return;
-    await adminRepository.saveCategory(
-      {
-        id: `CAT-${Date.now()}`,
-        order: categories.length + 1,
-        name: name.trim(),
-        description: description.trim() || 'Service category',
-        subcategories: subcats
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        bookingsCount: 0,
-        iconName: 'Grid',
-        status: 'Active',
-      },
-      user.name,
-      user.roleBadge
-    );
-    setName('');
-    setDescription('');
-    setSubcats('');
-    setShowAdd(false);
-    load();
-    toast({ title: 'Category Added', description: `${name} synced to mobile catalog.` });
+    try {
+      await adminRepository.saveCategory(
+        {
+          id: `CAT-${Date.now()}`,
+          order: categories.length + 1,
+          name: name.trim(),
+          description: description.trim() || 'Service category',
+          subcategories: subcats
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          bookingsCount: 0,
+          iconName: 'Grid',
+          status: 'Active',
+        },
+        user.name,
+        user.roleBadge
+      );
+      setName('');
+      setDescription('');
+      setSubcats('');
+      setShowAdd(false);
+      await load();
+      toast({ title: 'Category Added', description: `${name} synced to mobile catalog.` });
+    } catch (e) {
+      toast({ title: 'Could not add category', description: e instanceof Error ? e.message : undefined });
+    }
   };
 
   return (
@@ -113,12 +121,10 @@ export function CategoriesPage() {
             Manage service categories, subcategories, icons, and display order synced dynamically to the Flutter app
           </p>
         </div>
-        {!live && (
-          <Button onClick={() => setShowAdd(true)}>
-            <Plus className="h-4 w-4" />
-            Add Category
-          </Button>
-        )}
+        <Button onClick={() => setShowAdd(true)}>
+          <Plus className="h-4 w-4" />
+          Add Category
+        </Button>
       </div>
 
       <Card className="overflow-hidden">
@@ -155,16 +161,21 @@ export function CategoriesPage() {
                       {live ? `₹${c.serviceCharge ?? 0}` : c.subcategories.join(', ')}
                     </td>
                     <td className="py-3.5 px-3 font-medium text-gray-800">
-                      {live ? c.description : `${c.bookingsCount} ${c.isProtected ? '(Protected)' : ''}`}
+                      {live ? c.registeredPartners ?? 0 : `${c.bookingsCount} ${c.isProtected ? '(Protected)' : ''}`}
                     </td>
                     <td className="py-3.5 px-3">
                       <StatusBadge status={c.status} />
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {live ? (
-                        <Button size="sm" variant="outline" onClick={() => openCharge(c)}>
-                          Edit charge
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => openCharge(c)}>
+                            Edit charge
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => void handleToggle(c)}>
+                            {c.status === 'Active' ? 'Deactivate' : 'Activate'}
+                          </Button>
+                        </div>
                       ) : (
                         <Button size="sm" variant="outline" onClick={() => handleToggle(c)}>
                           {c.status === 'Active' ? 'Deactivate' : 'Activate'}

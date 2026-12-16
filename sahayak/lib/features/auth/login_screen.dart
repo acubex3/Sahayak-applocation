@@ -23,7 +23,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _identifier = TextEditingController();
   final _password = TextEditingController();
   int _role = 0; // 0 = user, 1 = Sahayak
   StreamSubscription<String>? _webGoogleSub;
@@ -45,7 +45,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void dispose() {
     _webGoogleSub?.cancel();
-    _email.dispose();
+    _identifier.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -55,7 +55,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isSahayak = _role == 1;
     try {
       final session = await ref.read(authRepositoryProvider).login(
-            email: _email.text.trim(),
+            email: _identifier.text.trim(),
             password: _password.text,
             isSahayak: isSahayak,
           );
@@ -119,7 +119,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         const AuthTitle(
           'Log In',
-          'Enter your email and password to securely access your account and manage your services.',
+          'Sign in with your email address or mobile number and password.',
         ),
         const SizedBox(height: 16),
         SegmentTabs(
@@ -137,12 +137,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Column(
             children: [
               AppTextField(
-                hint: 'Email address',
-                icon: Icons.mail_outline,
-                controller: _email,
+                hint: 'Email address or phone number',
+                icon: Icons.alternate_email,
+                controller: _identifier,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
-                validator: Validators.email,
+                validator: (value) {
+                  if (Validators.email(value) == null ||
+                      Validators.phone(value) == null) {
+                    return null;
+                  }
+                  return 'Enter a valid email address or mobile number';
+                },
               ),
               const SizedBox(height: 12),
               PasswordField(

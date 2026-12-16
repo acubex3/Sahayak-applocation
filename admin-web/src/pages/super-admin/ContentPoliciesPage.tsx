@@ -15,13 +15,16 @@ export function ContentPoliciesPage() {
   const [docs, setDocs] = useState<PolicyDocument[]>([]);
   const [selectedId, setSelectedId] = useState('POL-01');
   const [draftContent, setDraftContent] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     adminRepository.listPolicies().then((list) => {
       setDocs(list);
       const first = list.find((d) => d.id === 'POL-01') || list[0];
       if (first) setDraftContent(first.content);
-    });
+    }).catch((error: unknown) => setLoadError(
+      error instanceof Error ? error.message : 'Unable to load policy documents'
+    ));
   }, []);
 
   const selected = docs.find((d) => d.id === selectedId) || docs[0];
@@ -33,18 +36,22 @@ export function ContentPoliciesPage() {
 
   const handleSave = async (publish: boolean) => {
     if (!selected || !user) return;
-    const updated = await adminRepository.savePolicy(
-      selected.id,
-      draftContent,
-      publish,
-      user.name,
-      user.roleBadge
-    );
-    setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-    toast({
-      title: publish ? 'Published to Mobile App' : 'Draft Saved',
-      description: `${updated.title} (${updated.version})`,
-    });
+    try {
+      const updated = await adminRepository.savePolicy(
+        selected.id,
+        draftContent,
+        publish,
+        user.name,
+        user.roleBadge
+      );
+      setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      toast({
+        title: publish ? 'Published to Mobile App' : 'Draft Saved',
+        description: `${updated.title} (${updated.version})`,
+      });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to save policy');
+    }
   };
 
   return (
@@ -55,6 +62,7 @@ export function ContentPoliciesPage() {
           Draft, preview, and publish versioned legal policies, FAQs, and help content synced to the mobile app
         </p>
       </div>
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Card className="lg:col-span-4 p-4">

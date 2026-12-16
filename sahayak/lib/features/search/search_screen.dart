@@ -54,29 +54,28 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _openFiltersSheet() {
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => Dialog.fullscreen(
+        child: StatefulBuilder(
+          builder: (ctx, setDialogState) => Scaffold(
+            appBar: AppBar(
+              title: const Text('Filter Sahayaks'),
+              leading: IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close),
+              ),
+            ),
+            body: ListView(
+              padding: const EdgeInsets.all(20),
               children: [
-                const Text('Filter Sahayaks', style: AppText.h2),
-                const SizedBox(height: 12),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Available Now', style: AppText.title),
                   value: _filters.availableNow,
                   activeThumbColor: AppColors.primary,
                   onChanged: (v) {
-                    setModalState(() {});
+                    setDialogState(() {});
                     setState(
                       () => _filters = _filters.copyWith(availableNow: v),
                     );
@@ -88,7 +87,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   value: _filters.minRating == 4.5,
                   activeThumbColor: AppColors.primary,
                   onChanged: (v) {
-                    setModalState(() {});
+                    setDialogState(() {});
                     setState(
                       () => _filters = _filters.copyWith(
                         minRating: v ? 4.5 : null,
@@ -103,7 +102,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   value: _filters.maxKm == 2,
                   activeThumbColor: AppColors.primary,
                   onChanged: (v) {
-                    setModalState(() {});
+                    setDialogState(() {});
                     setState(
                       () => _filters = _filters.copyWith(
                         maxKm: v ? 2 : null,
@@ -112,12 +111,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     );
                   },
                 ),
-                const SizedBox(height: 10),
-                AppButton(
-                  label: 'Apply Filters',
-                  onPressed: () => Navigator.pop(ctx),
-                ),
               ],
+            ),
+            bottomNavigationBar: SafeArea(
+              minimum: const EdgeInsets.all(20),
+              child: AppButton(
+                label: 'Apply Filters',
+                onPressed: () => Navigator.pop(ctx),
+              ),
             ),
           ),
         ),

@@ -45,6 +45,7 @@ export const ticketRepository = {
         requesterType: payload.requesterType.toUpperCase(),
         priority: toTicketPriorityCode(payload.priority),
         bookingId: payload.bookingId || null,
+        performedBy: actorName,
       });
       return toSupportTicket(detail);
     }
@@ -92,7 +93,11 @@ export const ticketRepository = {
   ): Promise<SupportTicket> {
     if (ENV.USE_LIVE_ADMIN_API) {
       return toSupportTicket(
-        await httpClient.post<TicketDetailDto>(API_ENDPOINTS.TICKETS.REPLY(id), { body, internal: isInternal })
+        await httpClient.post<TicketDetailDto>(API_ENDPOINTS.TICKETS.REPLY(id), {
+          body,
+          internal: isInternal,
+          senderName: actorName,
+        })
       );
     }
     await delay();
@@ -130,12 +135,14 @@ export const ticketRepository = {
       if (updates.assignedStaff !== undefined) {
         detail = await httpClient.post<TicketDetailDto>(API_ENDPOINTS.TICKETS.ASSIGN(id), {
           staffName: updates.assignedStaff || null,
+          performedBy: actorName,
         });
       }
       if (updates.status !== undefined || updates.priority !== undefined) {
         detail = await httpClient.post<TicketDetailDto>(API_ENDPOINTS.TICKETS.STATUS(id), {
           status: updates.status ? toTicketStatusCode(updates.status) : null,
           priority: updates.priority ? toTicketPriorityCode(updates.priority) : null,
+          performedBy: actorName,
         });
       }
       if (!detail) detail = await httpClient.get<TicketDetailDto>(API_ENDPOINTS.TICKETS.DETAIL(id));

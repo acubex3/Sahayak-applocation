@@ -21,31 +21,46 @@ export function RefundWorkspacePage({ view }: { view: RefundView }) {
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [selectedRefund, setSelectedRefund] = useState<RefundRequest | null>(null);
   const [note, setNote] = useState('');
+  const [loadError, setLoadError] = useState('');
 
-  const load = () => {
-    financeRepository.listRefunds().then(setRefunds);
-    financeRepository.listPayments().then(setPayments);
+  const load = async () => {
+    try {
+      const [refundRequests, transactions] = await Promise.all([
+        financeRepository.listRefunds(),
+        financeRepository.listPayments(),
+      ]);
+      setRefunds(refundRequests);
+      setPayments(transactions);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load payment operations');
+    }
   };
   useEffect(() => {
-    load();
+    void load();
   }, []);
 
   const handleDecision = async (decision: 'Approved' | 'Rejected') => {
     if (!selectedRefund || !user) return;
-    await financeRepository.processRefundDecision(
-      selectedRefund.id,
-      decision,
-      note.trim() || `${decision} in Refund Workspace`,
-      user.name,
-      user.roleBadge
-    );
-    setSelectedRefund(null);
-    setNote('');
-    load();
-    toast({
-      title: `Refund ${decision} (Simulated)`,
-      description: 'Mock refund state updated. No live gateway call made.',
-    });
+    try {
+      await financeRepository.processRefundDecision(
+        selectedRefund.id,
+        decision,
+        note.trim() || `${decision} in Refund Workspace`,
+        user.name,
+        user.roleBadge
+      );
+      setSelectedRefund(null);
+      setNote('');
+      await load();
+      toast({ title: `Refund ${decision}` });
+    } catch (error) {
+      toast({
+        title: 'Refund operation unavailable',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
 
   if (view === 'failed-transactions') {
@@ -108,7 +123,8 @@ export function RefundWorkspacePage({ view }: { view: RefundView }) {
         </p>
       </div>
 
-      {view === 'dashboard' && (
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+      {view === 'dashboard' && !loadError && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <KpiCard label="Pending Refunds" value={refunds.filter((r) => r.status === 'Pending Approval').length} valueClassName="text-amber-700" />
           <KpiCard label="Open Disputes" value={refunds.filter((r) => r.status === 'Disputed').length} valueClassName="text-red-700" />

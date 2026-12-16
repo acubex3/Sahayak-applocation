@@ -80,22 +80,21 @@ class BookingDetailScreen extends ConsumerWidget {
       return;
     }
 
-    final chosen = await showModalBottomSheet<DateTime>(
+    final chosen = await showDialog<DateTime>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Select New Time Slot', style: AppText.h2),
-              const SizedBox(height: 12),
-              Wrap(
+      builder: (ctx) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Select New Time Slot'),
+            leading: IconButton(
+              onPressed: () => Navigator.pop(ctx),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
@@ -107,7 +106,7 @@ class BookingDetailScreen extends ConsumerWidget {
                     ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -54,7 +54,7 @@ public final class AuthDtos {
     }
 
     public record LoginRequest(
-            @NotBlank(message = "Email is required") String email,
+            @NotBlank(message = "Email or mobile number is required") String email,
             @NotBlank(message = "Password is required") String password,
             @NotNull(message = "Role is required") UserRole role) {
     }

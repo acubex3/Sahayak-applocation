@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { customerRepository } from '@/services/repositories/customerRepository';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
+import { ENV } from '@/config/env';
 import { Customer } from '@/types';
 
 export function CustomersPage() {
@@ -24,9 +25,21 @@ export function CustomersPage() {
   const [sortBy, setSortBy] = useState<'newest' | 'bookings' | 'name'>('newest');
   const [page, setPage] = useState(1);
   const [confirmTarget, setConfirmTarget] = useState<Customer | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
   const pageSize = 5;
 
-  const load = () => customerRepository.list().then(setCustomers);
+  const load = async () => {
+    setLoading(true);
+    try {
+      setCustomers(await customerRepository.list());
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to load customers');
+    } finally {
+      setLoading(false);
+    }
+  };
   useEffect(() => {
     load();
   }, []);
@@ -55,16 +68,29 @@ export function CustomersPage() {
 
   const handleToggleStatus = async (c: Customer) => {
     if (!user) return;
-    await customerRepository.toggleStatus(c.id, user.name, user.roleBadge);
-    await load();
-    toast({
-      title: `Account ${c.status === 'Active' ? 'Deactivated' : 'Activated'}`,
-      description: `${c.name} (${c.id}) status updated.`,
-    });
+    try {
+      await customerRepository.toggleStatus(c.id, user.name, user.roleBadge);
+      await load();
+      toast({
+        title: `Account ${c.status === 'Active' ? 'Deactivated' : 'Activated'}`,
+        description: `${c.name} (${c.id}) status updated.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Unable to update account',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
   };
 
   const activeCount = customers.filter((c) => c.status === 'Active').length;
   const deactivatedCount = customers.filter((c) => c.status === 'Deactivated').length;
+  const newCustomersCount = customers.filter((customer) => {
+    const registeredAt = new Date(customer.registeredIso);
+    const daysOld = (Date.now() - registeredAt.getTime()) / (1000 * 60 * 60 * 24);
+    return Number.isFinite(daysOld) && daysOld >= 0 && daysOld <= 30;
+  }).length;
 
   return (
     <div className="space-y-5">
@@ -77,18 +103,17 @@ export function CustomersPage() {
         </div>
         <Button
           variant="outline"
-          onClick={() => {
-            load();
-            toast({ title: 'Directory synced', description: 'Customer records refreshed from repository.' });
-          }}
+          disabled={loading}
+          onClick={() => void load()}
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Sync Directory
         </Button>
       </div>
+      {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {!loadError && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard label="Total Customers" value={customers.length} subtext="Registered accounts" />
         <KpiCard
           label="Active Accounts"
@@ -96,8 +121,8 @@ export function CustomersPage() {
           subtext={`${Math.round((activeCount / Math.max(1, customers.length)) * 100)}% active rate`}
         />
         <KpiCard label="Deactivated" value={deactivatedCount} subtext="Policy or user request" valueClassName="text-red-700" />
-        <KpiCard label="New (Last 30 Days)" value="+142" subtext="Verified mobile signups" valueClassName="text-[#0B4619]" />
-      </div>
+        <KpiCard label="New (Last 30 Days)" value={newCustomersCount} subtext="From registration dates" valueClassName="text-[#0B4619]" />
+      </div>}
 
       {/* Search & Filter Card */}
       <Card className="p-4">
@@ -181,17 +206,26 @@ export function CustomersPage() {
                       <Button size="sm" onClick={() => navigate(`/admin/customers/${c.id}`)}>
                         View Profile
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setConfirmTarget(c)}
-                      >
-                        {c.status === 'Active' ? 'Deactivate' : 'Activate'}
-                      </Button>
+                      {ENV.USE_LIVE_ADMIN_API ? (
+                        <span className="max-w-32 text-[10px] leading-tight text-gray-500">
+                          Status changes unavailable
+                        </span>
+                      ) : (
+                        <Button size="sm" variant="outline" onClick={() => setConfirmTarget(c)}>
+                          {c.status === 'Active' ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
               ))}
+              {paginated.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-sm text-gray-500">
+                    {loading ? 'Loading customers...' : loadError ? 'Customer data is unavailable.' : 'No customers found.'}
+                  </td>
+                </tr>
+              )}
               {paginated.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-sm text-gray-500">

@@ -19,7 +19,7 @@ class _Rate {
         json['title'] as String,
         json['subtitle'] as String,
         (json['price'] as num).toInt(),
-        json['id'] as String?,
+        json['id']?.toString(),
         isPending: isPending,
       );
   final String title;
@@ -78,6 +78,43 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
       await ref.read(apiClientProvider).post(ApiEndpoints.acceptRate(id));
       ref.invalidate(_ratesProvider);
     }, success: 'Service price approved.');
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!success) ref.invalidate(_ratesProvider);
+  }
+
+  Future<void> _deleteRate(_Rate rate) async {
+    final id = rate.id;
+    if (_saving || id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete service?'),
+        content: Text(
+          'Remove "${rate.title}" from your services and prices? '
+          'This only removes your service listing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _saving = true);
+    final success = await runBookingAction(context, () async {
+      final path = rate.isPending
+          ? ApiEndpoints.deleteRateProposal(id)
+          : ApiEndpoints.deleteRate(id);
+      await ref.read(apiClientProvider).delete(path);
+      ref.invalidate(_ratesProvider);
+    }, success: 'Service removed from your services and prices.');
     if (!mounted) return;
     setState(() => _saving = false);
     if (!success) ref.invalidate(_ratesProvider);
@@ -300,15 +337,27 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                                     ? () => _approveRate(rate)
                                     : () => _editRate(rate),
                           );
+                          final deleteButton = IconButton(
+                            tooltip: 'Delete service',
+                            visualDensity: VisualDensity.compact,
+                            onPressed:
+                                _saving ? null : () => _deleteRate(rate),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: AppColors.error,
+                            ),
+                          );
                           if (constraints.maxWidth < 420) {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 details,
                                 const SizedBox(height: 12),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: actionButton,
+                                Row(
+                                  children: [
+                                    Expanded(child: actionButton),
+                                    deleteButton,
+                                  ],
                                 ),
                               ],
                             );
@@ -318,6 +367,7 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                               Expanded(child: details),
                               const SizedBox(width: 10),
                               actionButton,
+                              deleteButton,
                             ],
                           );
                         },

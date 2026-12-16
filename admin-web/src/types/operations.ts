@@ -9,6 +9,7 @@ export interface ServiceCategory {
   status: 'Active' | 'Inactive';
   isProtected?: boolean;
   serviceCharge?: number;
+  registeredPartners?: number;
 }
 
 export type ErrorSeverity = 'Critical' | 'High' | 'Medium' | 'Low';

@@ -6,22 +6,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:sahayak/app/config/app_config.dart';
 import 'package:sahayak/core/network/api_client.dart';
 import 'package:sahayak/core/network/api_endpoints.dart';
 import 'package:sahayak/core/services/app_info_service.dart';
+import 'package:sahayak/core/widgets/auth_prompt.dart';
 import 'package:sahayak/core/widgets/common.dart';
 import 'package:sahayak/core/widgets/language_picker.dart';
-import 'package:sahayak/core/widgets/marketplace_widgets.dart';
 import 'package:sahayak/data/app_data_providers.dart';
 import 'package:sahayak/data/models.dart';
 import 'package:sahayak/data/providers.dart';
 import 'package:sahayak/features/raju/raju_screen.dart';
+import 'package:sahayak/features/auth/auth_required_screen.dart';
+import 'package:sahayak/features/signup/signup_widgets.dart';
 
 class _CustomerSessionNotifier extends SessionNotifier {
   @override
   Session build() =>
       const Session(role: UserRole.customer, id: 'customer-1', name: 'Asha');
+}
+
+class _PartnerSessionNotifier extends SessionNotifier {
+  @override
+  Session build() =>
+      const Session(role: UserRole.partner, id: 'partner-1', name: 'Nisha');
 }
 
 class _UserProfileNotifier extends UserProfileNotifier {
@@ -61,7 +68,69 @@ Map<String, dynamic> _bookingJson({
       'createdAt': '2026-12-16T10:00:00Z',
     };
 
+Future<void> _pumpRaju(WidgetTester tester) async {
+  for (var frame = 0; frame < 5; frame++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 void main() {
+  testWidgets('guest sign-in prompt opens as a responsive full-screen page',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (context, _) => Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => showAuthPrompt(
+                    context,
+                    message: 'Sign in or register to book a Sahayak.',
+                  ),
+                  child: const Text('Book'),
+                ),
+              ),
+            ),
+            bottomNavigationBar: const Text('Bottom navigation'),
+          ),
+        ),
+        GoRoute(
+          path: '/auth-required',
+          builder: (_, state) => AuthRequiredScreen(
+            message: state.extra as String,
+          ),
+        ),
+        GoRoute(
+          path: '/login',
+          builder: (_, __) => const Scaffold(body: Text('Login destination')),
+        ),
+        GoRoute(
+          path: '/register',
+          builder: (_, __) =>
+              const Scaffold(body: Text('Registration destination')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text('Book'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign in to continue'), findsOneWidget);
+    expect(find.text('Sign in or register to book a Sahayak.'), findsOneWidget);
+    expect(find.text('Bottom navigation'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('opening an FAQ closes the previously opened FAQ',
       (tester) async {
     await tester.pumpWidget(
@@ -109,77 +178,6 @@ void main() {
     expect(find.text('Choose your language'), findsOneWidget);
   });
 
-  testWidgets('Meta ad slot supports injected placements and fallback',
-      (tester) async {
-    AppConfig.applyRuntimeConfig({
-      'ads': {
-        'enabled': true,
-        'provider': 'ADMOB',
-        'nativeEnabled': true,
-        'nativeAdUnitId': 'test-native-unit',
-      },
-    });
-    addTearDown(() {
-      AppConfig.adsEnabled = false;
-      AppConfig.adProvider = 'NONE';
-      AppConfig.advertisement = const {};
-    });
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          metaAdBuilderProvider.overrideWithValue(
-            (_, placementId, __) => Text('Meta placement: $placementId'),
-          ),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: MetaAdSlot(
-              placementId: 'customer-home-inline',
-              fallback: Text('Fallback ad'),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Meta placement: customer-home-inline'), findsOneWidget);
-    expect(find.text('Fallback ad'), findsNothing);
-
-    AppConfig.applyRuntimeConfig({
-      'ads': {'enabled': false}
-    });
-    await tester.pumpAndSettle();
-
-    expect(find.text('Fallback ad'), findsOneWidget);
-  });
-
-  testWidgets('disabled ad placements do not invoke the ad builder',
-      (tester) async {
-    AppConfig.adsEnabled = false;
-    var builderCalled = false;
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          metaAdBuilderProvider.overrideWithValue((_, __, ___) {
-            builderCalled = true;
-            return const Text('Ad');
-          }),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: MetaAdSlot(
-              placementId: 'customer-home-inline',
-              fallback: Text('Fallback ad'),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(builderCalled, isFalse);
-    expect(find.text('Fallback ad'), findsOneWidget);
-  });
-
   test('app version display omits the build number', () {
     const version = AppVersionInfo(
       appName: 'SAHAYAK',
@@ -203,21 +201,89 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Good Afternoon');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(
         find.text('Good afternoon! How can I help you today?'), findsOneWidget);
+    expect(find.byIcon(Icons.record_voice_over_rounded), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Where is Logout?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(
       find.text(
           'I can take you there. Tap "Open Security & Privacy" below when you are ready.'),
       findsOneWidget,
     );
     expect(find.text('Open Security & Privacy'), findsOneWidget);
+  });
+
+  testWidgets('Sahayak registration back button returns to the previous step',
+      (tester) async {
+    final router = GoRouter(
+      initialLocation: '/previous',
+      routes: [
+        GoRoute(
+          path: '/previous',
+          builder: (context, _) => Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => context.push('/next'),
+                  child: const Text('Continue to next step'),
+                ),
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/next',
+          builder: (_, __) => const SignupScaffold(
+            step: 2,
+            title: 'Professional Details',
+            subtitle: 'Continue registration',
+            children: [Text('Second step')],
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    );
+    await tester.tap(find.text('Continue to next step'));
+    await tester.pumpAndSettle();
+    expect(find.text('Second step'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Continue to next step'), findsOneWidget);
+    expect(find.text('Second step'), findsNothing);
+  });
+
+  testWidgets('Raju waves goodbye and wakes after idle sleep', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Bye');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byIcon(Icons.waving_hand_rounded), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 61));
+    expect(find.byIcon(Icons.bedtime_outlined), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.pump();
+    expect(find.byIcon(Icons.bedtime_outlined), findsNothing);
+    expect(find.byIcon(Icons.hearing_rounded), findsOneWidget);
   });
 
   testWidgets('Raju action buttons navigate to their destination',
@@ -248,9 +314,9 @@ void main() {
     );
     await tester.enterText(find.byType(TextField), 'Where is Logout?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
     await tester.tap(find.text('Open Security & Privacy'));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
 
     expect(find.text('Security destination'), findsOneWidget);
   });
@@ -307,7 +373,7 @@ void main() {
       'Cancel booking SHY-2026-1',
     );
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
 
     expect(find.text('Review cancellation'), findsOneWidget);
     expect(
@@ -315,7 +381,7 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.text('Review cancellation'));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
     expect(find.text('Booking detail: booking-1'), findsOneWidget);
   });
 
@@ -354,7 +420,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Cancel booking');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
 
     expect(find.textContaining('several active bookings'), findsOneWidget);
     expect(find.text('Review cancellation'), findsNothing);
@@ -375,11 +441,147 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'What is my email address?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
 
     expect(find.text('Your profile email address is asha@example.test.'),
         findsOneWidget);
     expect(find.textContaining('9876543210'), findsNothing);
+  });
+
+  testWidgets('Raju reads support ticket status from the signed-in account',
+      (tester) async {
+    final httpClient = MockClient((request) async {
+      expect(request.url.path, '/api/v1${ApiEndpoints.supportTickets}');
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': [
+            {
+              'id': 'private-id',
+              'reference': 'SUP-2026-42',
+              'category': 'Bookings',
+              'subject': 'Booking help',
+              'description': 'Need help with a booking',
+              'status': 'IN_PROGRESS',
+              'createdAt': '2026-12-16T10:00:00Z',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sessionProvider.overrideWith(_CustomerSessionNotifier.new),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(
+        find.byType(TextField), 'What is the status of my support ticket?');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+
+    expect(
+      find.text('Your support request SUP-2026-42 is in progress.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private-id'), findsNothing);
+    expect(find.text('Open Support'), findsOneWidget);
+  });
+
+  testWidgets('Raju does not invent unsupported wallet or referral data',
+      (tester) async {
+    var apiRequests = 0;
+    final httpClient = MockClient((request) async {
+      apiRequests++;
+      return http.Response('', 500);
+    });
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sessionProvider.overrideWith(_CustomerSessionNotifier.new),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(
+        find.byType(TextField), 'What is my wallet balance?');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+
+    expect(apiRequests, 0);
+    expect(find.textContaining('I will not guess'), findsOneWidget);
+    expect(find.text('Open Support'), findsOneWidget);
+  });
+
+  testWidgets('Raju reports remaining free booking acceptances from backend',
+      (tester) async {
+    final httpClient = MockClient((request) async {
+      expect(request.url.path, '/api/v1${ApiEndpoints.partnerAccess}');
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': [
+            {
+              'id': 'private-grant-id',
+              'reason': 'FREE_TRIAL',
+              'revokedAt': null,
+              'expiresAt': '2126-12-16T00:00:00Z',
+              'usageLimit': 3,
+              'usageCount': 1,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sessionProvider.overrideWith(_PartnerSessionNotifier.new),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(
+        find.byType(TextField), 'How many free trial acceptances remain?');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+
+    expect(find.text('You have 2 free booking acceptances remaining.'),
+        findsOneWidget);
+    expect(find.textContaining('private-grant-id'), findsNothing);
   });
 
   testWidgets('Raju sends recent AI context but excludes account data',
@@ -417,15 +619,15 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'What is my email address?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
     await tester.enterText(
         find.byType(TextField), 'How can I organize a small home project?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
     await tester.enterText(
         find.byType(TextField), 'Could you make a checklist for this project?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
 
     expect(requests, hasLength(2));
     expect(
@@ -440,11 +642,119 @@ void main() {
     expect(jsonEncode(requests), isNot(contains('9876543210')));
   });
 
-  testWidgets('Raju keeps brief household context and answers in Hindi',
+  testWidgets('Raju sends household descriptions to AI with recent context',
       (tester) async {
+    final requests = <Map<String, dynamic>>[];
+    final httpClient = MockClient((request) async {
+      expect(request.url.path, '/api/v1${ApiEndpoints.rajuChat}');
+      requests.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'answer': 'Close the nearby valve and book a Sahayak plumber.'
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(
+        find.byType(TextField), 'My kitchen sink is leaking again.');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+    await tester.enterText(find.byType(TextField),
+        'It is still leaking. How can I keep the floor dry?');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+
+    expect(requests, hasLength(2));
+    expect(requests[0]['message'], 'My kitchen sink is leaking again.');
+    expect(requests[1]['message'],
+        'It is still leaking. How can I keep the floor dry?');
+    expect(requests[1]['history'], [
+      {'role': 'user', 'content': 'My kitchen sink is leaking again.'},
+      {
+        'role': 'assistant',
+        'content': 'Close the nearby valve and book a Sahayak plumber.',
+      },
+    ]);
+    expect(find.text('Close the nearby valve and book a Sahayak plumber.'),
+        findsNWidgets(2));
+    expect(find.text('See nearby Sahayaks'), findsNWidgets(2));
+  });
+
+  testWidgets('Raju shows safe local appliance guidance if AI is unavailable',
+      (tester) async {
+    final httpClient = MockClient((_) async => http.Response(
+          jsonEncode({'success': false, 'message': 'Service unavailable'}),
+          503,
+          headers: {'content-type': 'application/json'},
+        ));
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(
+        find.byType(TextField), 'My washing machine is not working.');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+
+    expect(find.textContaining('Raju AI is unavailable right now'),
+        findsOneWidget);
+    expect(find.textContaining('switch the appliance off and unplug it'),
+        findsOneWidget);
+    expect(find.text('See nearby Sahayaks'), findsOneWidget);
+  });
+
+  testWidgets('Raju keeps brief household context and answers in Hindi',
+      (tester) async {
+    final httpClient = MockClient((request) async => http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {'answer': 'I can help you with a safe next step.'},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        ));
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
           sahayaksProvider(null).overrideWith((ref) async => const []),
         ],
         child: const MaterialApp(home: RajuScreen()),
@@ -454,17 +764,25 @@ void main() {
     await tester.enterText(
         find.byType(TextField), 'मेरे नल से पानी leak हो रहा है');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
     expect(find.textContaining('वाल्व बंद करें'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'अब क्या करूँ?');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
+    await _pumpRaju(tester);
     expect(find.textContaining('टूटी फिटिंग'), findsNWidgets(2));
 
     await tester.enterText(find.byType(TextField), 'Tap leak ho raha hai');
     await tester.tap(find.byIcon(Icons.send_rounded));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('balti rakhein'), findsOneWidget);
+    await _pumpRaju(tester);
+    expect(
+      find.textContaining('balti rakhein'),
+      findsOneWidget,
+      reason: tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => text.data)
+          .whereType<String>()
+          .join(' | '),
+    );
   });
 }
