@@ -24,16 +24,13 @@ the requirements PDF before making further changes:
   or CloudFront distribution.
 - Raju is enabled and its API key is configured as a production secret (value
   must not be read or copied). A live Gemini response is still unverified.
-  No new APK was built; the published APK remains version 1.0.6, build 7.
+  The published APK remains version 1.0.6, build 7; a signed 1.0.7+8 APK is
+  now built locally but has not been published to the Play Store.
 - The production deployment does not complete every requirement. The remaining
   Admin Dashboard integrations and Raju Section 8 actions are listed in
   `FINAL_IMPLEMENTATION_REPORT.md`.
 - A public Route 53 zone was created and then deleted with the user's approval;
   Route 53 now shows zero hosted zones. No CloudFront distribution was created.
-  No application deployment or database migration was performed. CloudShell
-  is available, but command input through the control layer was unreliable;
-  SSH to the EC2 host was rejected because no authorized public key was
-  available.
 - Latest validation passed: 108 backend Maven tests; 54 Flutter app tests and
   full Flutter analysis; 1 Live Jobs Flutter test and analysis; and the admin
   TypeScript/Vite production build. Remaining work and release limitations are
@@ -43,15 +40,17 @@ the requirements PDF before making further changes:
   broadcasts have persisted history with per-broadcast progress/failure state
   (Admin V5). Customer and technical-error live screens no longer claim mock
   data as production data; their missing backend connections are explicit.
-- No APK was rebuilt after the latest code changes. The previously generated
-  APK predates the deployed backend and is not a verified release for it.
+- The new APK targets the deployed backend and is verified; see the release
+  details below. Remaining release gates are live OTP/payment/device checks
+  and publishing the APK to the Play Store.
 
 ## Repository state
 
 - Branch: `admin/live-backend-only`
 - Base commit: `d90ab17`
-- The implementation code is committed at `67652a1`. Do not reset, clean, or
-  discard any subsequent user changes.
+- Backend implementation commit `67652a1` is deployed. Android release commit
+  `d8a4cbc` sets version 1.0.7+8. Do not reset, clean, or discard subsequent
+  user changes.
 - The AWS CLI is installed at
   `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\aws.exe`; authenticated identity
   verification succeeded and the production EC2 instance is Online in SSM.
@@ -61,9 +60,9 @@ the requirements PDF before making further changes:
 - Origin has the feature branch and `prod`; `dev` and `QA` remain unpublished.
   This release was directly promoted at the user's instruction. Use the normal
   promotion flow for future releases when those branches are restored.
-- A previously generated signed APK is recorded at
-  `sahayak\build\app\outputs\flutter-apk\app-release.apk`; it predates the
-  latest code changes and must not be presented as the final release.
+- The verified 1.0.7+8 signed APK is at
+  `sahayak\build\app\outputs\flutter-apk\app-release.apk`; its checksum and
+  verification details are recorded below.
 
 ## Implemented or substantially implemented
 
@@ -147,11 +146,17 @@ the requirements PDF before making further changes:
 5. **Final verification and release**
    - Latest validation passed: 108 backend Maven tests, 54 Flutter app tests
      and full analysis, 1 Live Jobs Flutter test and analysis, and the admin
-     TypeScript/Vite build.
-   - The earlier signed APK predates the deployed backend and remains version
-     1.0.6, build 7. No APK was built for commit `67652a1`. Do not distribute
-     the old APK as the current release. The signing key is local; do not copy
-     it or its passwords into this file or source control.
+     TypeScript/Vite build. The release APK build also passed.
+   - A signed ad-free APK was built from app release commit `d8a4cbc` as
+     version 1.0.7, build 8, targeting
+     `https://54-253-204-153.sslip.io/api/v1`. It is at
+     `sahayak\build\app\outputs\flutter-apk\app-release.apk`, size 69,073,965
+     bytes, SHA-256
+     `8CE8363FA6A0081722031E844FBED5DA97040B9B223F0FC51A4BD9B118664C5A`.
+     `apksigner` verified the APK with one signer and Android signature scheme
+     v2; `aapt` confirmed package `com.acubex.sahayak` and version 1.0.7/build
+     8. This APK has not been published to the Play Store. Keep the signing
+     key and passwords local; never copy them into this file or source control.
    - Live Gemini invocation remains unverified even though the production
      setting is enabled and its API key is configured. Wallet, coupon,
      referral, and support-ticket data still lack supported authenticated APIs.
@@ -202,24 +207,20 @@ pair):
 
 ## Validation already observed
 
-- Full backend Maven reactor tests passed.
-- Flutter app analysis and all 45 app tests passed after the Gemini provider and
-  bounded AI-context changes.
-- Live Jobs Flutter test suite passed.
-- Admin dashboard TypeScript/Vite build passed; Vite reports its existing
-  large-chunk warning.
-- Full backend Maven reactor tests passed after the Gemini provider change;
-  focused Gemini request, image, history, and rate-limit tests passed.
-- A signed 71.6 MB release APK was verified with Android `apksigner`; SHA-1
-  and SHA-256 match the first user-supplied certificate pair, and `aapt`
-  confirmed the packaged AdMob application ID. APK:
-  `sahayak\build\app\outputs\flutter-apk\app-release.apk`.
+- Full backend Maven reactor tests passed (108 tests).
+- Flutter app analysis passed; 54 Flutter app tests and 1 Live Jobs test passed.
+- Admin dashboard TypeScript/Vite build passed.
+- Production commit `67652a1` is deployed; database migrations, gateway health,
+  app-config endpoint, and admin S3 bundle were verified.
+- The signed 1.0.7+8 ad-free production APK was verified with `apksigner` and
+  `aapt`; SHA-256:
+  `8CE8363FA6A0081722031E844FBED5DA97040B9B223F0FC51A4BD9B118664C5A`.
 - The currently configured Firebase project/app/package match the supplied
   Android Firebase config. Phone provider is enabled; no Firebase settings
   were changed in the console.
-- The production code deployment is complete at `67652a1`; the deployment
-  report/handoff commit `ed39205` is synced to `prod` and the production source
-  checkout. The API health check returns `UP`, and app config returns HTTP 200.
+- The production code deployment is complete at `67652a1`; release commit
+  `d8a4cbc` and report/handoff updates are source-only commits and do not require
+  restarting backend services.
 
 ## Prompt for the next agent
 

@@ -20,8 +20,12 @@ verified.
 
 This deployment does **not** mean every requirement is complete. The Admin
 Dashboard still has unsupported modules/actions, Raju still lacks some
-Section 8 actions, live payment/device checks remain outstanding, and no new
-signed APK was built. The published APK remains version 1.0.6, build 7.
+Section 8 actions, and live payment/device checks remain outstanding. A new
+signed ad-free APK was built from app release commit `d8a4cbc` as version
+1.0.7, build 8, targeting the deployed HTTPS API. It is available at
+`sahayak/build/app/outputs/flutter-apk/app-release.apk` (SHA-256:
+`8CE8363FA6A0081722031E844FBED5DA97040B9B223F0FC51A4BD9B118664C5A`).
+It has not been published to the Play Store.
 
 ## Changes implemented in production commit `67652a1`
 
@@ -90,9 +94,9 @@ signed APK was built. The published APK remains version 1.0.6, build 7.
   during this deployment. The remote repository still lacks `dev` and `QA`;
   this release was promoted directly to `prod` at the user's explicit
   direction. Future releases should restore the normal promotion flow.
-- The prior signed APK and S3 metadata are still version 1.0.6 build 7 and
-  predate these changes. They must not be presented as the requested updated
-  release.
+- The previously published APK remains version 1.0.6 build 7. The new
+  1.0.7+8 APK is signed and verified locally but has not been published to the
+  Play Store.
 - Real Android device launch/OTP testing, live Gemini behavior, and payment
   provider verification remain external checks.
 
@@ -135,8 +139,9 @@ the deployment of `67652a1`.
 | Admin S3 website | New index and hashed assets uploaded; website served the updated index |
 | Production source | `prod` at code commit `67652a1` |
 | Raju deployment configuration | Enabled and API key present; live Gemini response not verified |
-| Published APK metadata | Still version 1.0.6, build 7 |
-| New release APK/signature | Not built |
+| Previously published APK metadata | Version 1.0.6, build 7 |
+| New release APK/signature | Version 1.0.7, build 8; signed and verified |
+| APK SHA-256 | `8CE8363FA6A0081722031E844FBED5DA97040B9B223F0FC51A4BD9B118664C5A` |
 
 ## Required next steps before claiming completion
 
@@ -151,5 +156,5 @@ the deployment of `67652a1`.
    migrations before applying them.
 4. Verify live payment provider behavior, a real Gemini response, and Android
    device launch/OTP behavior.
-5. Build and verify a fresh signed ad-free APK against the deployed HTTPS API,
-   then publish its version metadata. Do not present the old APK as current.
+5. Complete live OTP/payment/device checks, then publish the verified 1.0.7+8
+   APK and its version metadata. Do not present the old APK as current.
