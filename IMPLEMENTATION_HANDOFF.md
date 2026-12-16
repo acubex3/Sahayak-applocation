@@ -217,10 +217,9 @@ pair):
 - The currently configured Firebase project/app/package match the supplied
   Android Firebase config. Phone provider is enabled; no Firebase settings
   were changed in the console.
-- Full requirements PDF was re-read in this session. AWS production exists,
-  but local changes remain undeployed: the existing health and app-config
-  endpoints returned HTTP 200, and this agent cannot reliably enter commands into CloudShell or access
-  the host over SSH.
+- The production code deployment is complete at `67652a1`; the deployment
+  report/handoff commit `ed39205` is synced to `prod` and the production source
+  checkout. The API health check returns `UP`, and app config returns HTTP 200.
 
 ## Prompt for the next agent
 
