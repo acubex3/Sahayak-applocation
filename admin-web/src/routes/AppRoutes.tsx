@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, Route, Routes, useLocation, matchPath } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { WORKSPACE_META } from '@/services/mock/auth.mock';
 import { WorkspaceId } from '@/types';
@@ -54,19 +54,8 @@ function RequireWorkspace({
   children: React.ReactNode;
 }) {
   const { hasWorkspaceAccess } = useAuth();
-  const { pathname } = useLocation();
   if (!hasWorkspaceAccess(workspace)) {
     return <AccessDenied />;
-  }
-  const livePaths: Partial<Record<WorkspaceId, string[]>> = {
-    super_admin: ['/admin/dashboard', '/admin/sahayaks', '/admin/bookings', '/admin/bookings/:id', '/admin/tickets', '/admin/tickets/:id', '/admin/staff', '/admin/roles', '/admin/audit-logs', '/admin/notifications', '/admin/subscriptions', '/admin/invoice-template'],
-    help_support: ['/support/assigned', '/support/tickets/:id'],
-    booking_manager: ['/booking-mgr/overview', '/booking-mgr/list', '/booking-mgr/bookings/:id'],
-    verification_exec: ['/verification/applications'],
-    operations_manager: ['/ops/dashboard', '/ops/bookings', '/ops/bookings/:id'],
-  };
-  if (!livePaths[workspace]?.some((path) => matchPath({ path, end: true }, pathname))) {
-    return <div className="p-6 text-sm text-gray-700">This feature is unavailable until its backend integration is ready.</div>;
   }
   return <>{children}</>;
 }
