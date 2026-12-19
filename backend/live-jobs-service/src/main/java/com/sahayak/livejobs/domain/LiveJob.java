@@ -36,6 +36,9 @@ public class LiveJob {
     @Column(name = "category_name", nullable = false, length = 80)
     private String categoryName;
 
+    @Column(name = "custom_category", length = 50)
+    private String customCategory;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
@@ -125,12 +128,25 @@ public class LiveJob {
                                  String landmarkNote, Double latitude, Double longitude, int dailyRateInr,
                                  int durationDays, int totalVacancies, LocalDate startDate, String workingHours,
                                  Instant expiresAt, Instant now) {
+        return createWithCustomCategory(jobCode, title, categoryId, categoryName, null,
+                description, experiencePreferred, clientId, clientName, clientMobile, clientVerified,
+                area, city, pincode, landmarkNote, latitude, longitude, dailyRateInr, durationDays,
+                totalVacancies, startDate, workingHours, expiresAt, now);
+    }
+
+    public static LiveJob createWithCustomCategory(
+            String jobCode, String title, String categoryId, String categoryName, String customCategory,
+            String description, String experiencePreferred, UUID clientId, String clientName,
+            String clientMobile, boolean clientVerified, String area, String city, String pincode,
+            String landmarkNote, Double latitude, Double longitude, int dailyRateInr, int durationDays,
+            int totalVacancies, LocalDate startDate, String workingHours, Instant expiresAt, Instant now) {
         LiveJob job = new LiveJob();
         job.id = UUID.randomUUID();
         job.jobCode = jobCode;
         job.title = title;
         job.categoryId = categoryId;
         job.categoryName = categoryName;
+        job.customCategory = customCategory;
         job.description = description;
         job.experiencePreferred = experiencePreferred;
         job.clientId = clientId;

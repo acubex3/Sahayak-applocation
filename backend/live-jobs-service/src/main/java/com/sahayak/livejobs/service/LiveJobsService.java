@@ -108,7 +108,7 @@ public class LiveJobsService {
     @Transactional(readOnly = true)
     public LiveJobDto getJob(UUID id, Double lat, Double lng) {
         validateCoordinates(lat, lng);
-        LiveJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("Live Job not found"));
+        LiveJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("Live Work not found"));
         return toJobDto(job, lat, lng, displayStatus(job), false);
     }
 
@@ -121,10 +121,11 @@ public class LiveJobsService {
             throw ApiException.badRequest("Start date must be in the future");
         }
         if (request.expiresAt() != null && !request.expiresAt().isAfter(clock.instant())) {
-            throw ApiException.badRequest("Live Job expiry must be in the future");
+            throw ApiException.badRequest("Live Work expiry must be in the future");
         }
         JobCategory category = categories.findByIdAndActiveTrue(request.categoryId())
                 .orElseThrow(() -> ApiException.badRequest("Choose an available work category"));
+        String customCategory = normalizeCustomCategory(request.categoryId(), request.customCategory());
         LiveJobsProfile profile = authProfiles.getProfile(user.id());
         if (!"CUSTOMER".equals(profile.role()) && !"SAHAYAK".equals(profile.role())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only signed-in customers or Sahayaks can post work");
@@ -132,11 +133,12 @@ public class LiveJobsService {
         String clientName = cleanName(profile.name());
         Instant now = clock.instant();
         String jobCode = "JOB-" + jobs.nextReferenceNumber();
-        LiveJob job = LiveJob.create(
+        LiveJob job = LiveJob.createWithCustomCategory(
                 jobCode,
                 request.title().trim(),
                 category.getId(),
                 category.getName(),
+                customCategory,
                 request.description().trim(),
                 request.experiencePreferred().trim(),
                 user.id(),
@@ -215,22 +217,22 @@ public class LiveJobsService {
     public WorkItemDto accept(AuthUser user, UUID jobId) {
         requireLiveJobsMember(user);
         LiveJob job = jobs.findForUpdate(jobId)
-                .orElseThrow(() -> ApiException.notFound("Live Job not found"));
+                .orElseThrow(() -> ApiException.notFound("Live Work not found"));
         Instant now = clock.instant();
         if (job.getClientId().equals(user.id())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You cannot accept your own job");
+            throw new ApiException(HttpStatus.FORBIDDEN, "You cannot accept your own work");
         }
         if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED
                 || job.getStatus() == LiveJobStatus.IN_PROGRESS || job.getStatus() == LiveJobStatus.EXPIRED
                 || (job.getExpiresAt() != null && !job.getExpiresAt().isAfter(now))
                 || !job.getStartDate().isAfter(LocalDate.now(clock))) {
-            throw ApiException.conflict("This job is no longer accepting workers");
+            throw ApiException.conflict("This work is no longer accepting workers");
         }
         if (assignments.existsByJobIdAndWorkerId(jobId, user.id())) {
-            throw ApiException.conflict("You have already accepted this job");
+            throw ApiException.conflict("You have already accepted this work");
         }
         if (job.getAcceptedCount() >= job.getTotalVacancies()) {
-            throw ApiException.conflict("All positions for this job have been filled");
+            throw ApiException.conflict("All positions for this work have been filled");
         }
         LiveJobsProfile profile = authProfiles.getProfile(user.id());
         requireLiveJobsProfile(profile);
@@ -240,8 +242,8 @@ public class LiveJobsService {
                 jobId, user.id(), cleanName(profile.name()), profile.mobileVerified(), distance, now);
         job.acceptWorker(now);
         assignments.save(assignment);
-        notifications.save(LiveJobNotification.create(job.getClientId(), jobId, "Worker accepted your job",
-                cleanName(profile.name()) + " accepted " + job.getJobCode() + ".", now));
+        notifications.save(LiveJobNotification.create(job.getClientId(), jobId, "Work Accepted",
+                cleanName(profile.name()) + " accepted \"" + job.getTitle() + "\".", now));
         return toWorkItem(assignment, job, now);
     }
 
@@ -249,16 +251,16 @@ public class LiveJobsService {
         requireLiveJobsMember(user);
         LiveJob job = ownedJobForUpdate(user, jobId);
         if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED) {
-            throw ApiException.conflict("This job is already closed");
+            throw ApiException.conflict("This work is already closed");
         }
         if (!job.getStartDate().isAfter(LocalDate.now(clock))) {
-            throw ApiException.conflict("A job cannot be cancelled after its start date");
+            throw ApiException.conflict("Work cannot be cancelled after its start date");
         }
         Instant now = clock.instant();
         job.cancel(now);
         for (LiveJobAssignment assignment : assignments.findByJobIdOrderByAcceptedAtAsc(jobId)) {
             notifications.save(LiveJobNotification.create(assignment.getWorkerId(), jobId,
-                    "Job cancelled", job.getJobCode() + " was cancelled by the client.", now));
+                    "Work Cancelled", "Your work \"" + job.getTitle() + "\" was cancelled by the client.", now));
         }
         return toJobDto(job, null, null, job.getStatus(), true);
     }
@@ -274,7 +276,7 @@ public class LiveJobsService {
         return workerAssignments.stream().map(assignment -> {
             LiveJob job = jobsById.get(assignment.getJobId());
             if (job == null) {
-                throw ApiException.notFound("An assigned job is no longer available");
+                throw ApiException.notFound("The assigned work is no longer available");
             }
             return toWorkItem(assignment, job, now);
         }).toList();
@@ -288,7 +290,7 @@ public class LiveJobsService {
             throw new ApiException(HttpStatus.FORBIDDEN, "This assignment does not belong to you");
         }
         LiveJob job = jobs.findForUpdate(assignment.getJobId())
-                .orElseThrow(() -> ApiException.notFound("Live Job not found"));
+                .orElseThrow(() -> ApiException.notFound("Live Work not found"));
         if (assignment.getStatus() == AssignmentStatus.COMPLETED) {
             return toWorkItem(assignment, job, clock.instant());
         }
@@ -304,7 +306,7 @@ public class LiveJobsService {
             job.markInProgress(now);
         }
         notifications.save(LiveJobNotification.create(job.getClientId(), job.getId(), "Work marked completed",
-                assignment.getWorkerName() + " marked " + job.getJobCode() + " as completed.", now));
+                assignment.getWorkerName() + " marked \"" + job.getTitle() + "\" as completed.", now));
         return toWorkItem(assignment, job, now);
     }
 
@@ -339,8 +341,9 @@ public class LiveJobsService {
     public List<NotificationDto> notifications(AuthUser user) {
         requireAuthenticated(user);
         return notifications.findTop100ByUserIdOrderByCreatedAtDesc(user.id()).stream()
-                .map(item -> new NotificationDto(item.getId(), item.getJobId(), item.getTitle(),
-                        item.getBody(), item.getCreatedAt(), !item.isRead()))
+                .map(item -> new NotificationDto(item.getId(), item.getJobId(),
+                        displayNotificationTitle(item.getTitle()),
+                        displayNotificationBody(item.getBody()), item.getCreatedAt(), !item.isRead()))
                 .toList();
     }
 
@@ -371,11 +374,11 @@ public class LiveJobsService {
     public ReportReceipt report(AuthUser user, ReportRequest request) {
         requireAuthenticated(user);
         LiveJob job = jobs.findById(request.jobId())
-                .orElseThrow(() -> ApiException.notFound("Live Job not found"));
+                .orElseThrow(() -> ApiException.notFound("Live Work not found"));
         if (request.targetUserId() != null
                 && !request.targetUserId().equals(job.getClientId())
                 && !assignments.existsByJobIdAndWorkerId(job.getId(), request.targetUserId())) {
-            throw ApiException.badRequest("The reported user is not associated with this job");
+            throw ApiException.badRequest("The reported user is not associated with this work");
         }
         Instant now = clock.instant();
         LiveJobReport report = reports.save(LiveJobReport.create(
@@ -386,8 +389,11 @@ public class LiveJobsService {
     private LiveJobDto toJobDto(LiveJob job, Double viewerLat, Double viewerLng, LiveJobStatus status,
                                 boolean includePrivateLocation) {
         long jobsPosted = jobs.countByClientId(job.getClientId());
+        String category = StringUtils.hasText(job.getCustomCategory())
+                ? job.getCustomCategory()
+                : "other".equalsIgnoreCase(job.getCategoryId()) ? "Other" : job.getCategoryName();
         return new LiveJobDto(
-                job.getId(), job.getJobCode(), job.getTitle(), job.getCategoryId(), job.getCategoryName(),
+                job.getId(), job.getJobCode(), job.getTitle(), job.getCategoryId(), category,
                 job.getDescription(), job.getDescription(), job.getExperiencePreferred(),
                 job.getClientName(), initials(job.getClientName()), job.isClientVerified(), jobsPosted, null,
                 includePrivateLocation ? job.getArea() : "",
@@ -398,7 +404,7 @@ public class LiveJobsService {
                 roundCoordinate(job.getLatitude()), roundCoordinate(job.getLongitude()),
                 job.getDailyRateInr(), job.getDurationDays(), job.getTotalVacancies(),
                 job.getAcceptedCount(), status, job.getStartDate(), job.getWorkingHours(),
-                job.getExpiresAt(), job.getCreatedAt(), job.isPromotionalAccess());
+                job.getExpiresAt(), job.getCreatedAt(), job.isPromotionalAccess(), job.getCustomCategory());
     }
 
     private LiveJobStatus displayStatus(LiveJob job) {
@@ -439,17 +445,17 @@ public class LiveJobsService {
     }
 
     private LiveJob ownedJob(AuthUser user, UUID jobId) {
-        LiveJob job = jobs.findById(jobId).orElseThrow(() -> ApiException.notFound("Live Job not found"));
+        LiveJob job = jobs.findById(jobId).orElseThrow(() -> ApiException.notFound("Live Work not found"));
         if (!job.getClientId().equals(user.id())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You do not own this job");
+            throw new ApiException(HttpStatus.FORBIDDEN, "You do not own this work");
         }
         return job;
     }
 
     private LiveJob ownedJobForUpdate(AuthUser user, UUID jobId) {
-        LiveJob job = jobs.findForUpdate(jobId).orElseThrow(() -> ApiException.notFound("Live Job not found"));
+        LiveJob job = jobs.findForUpdate(jobId).orElseThrow(() -> ApiException.notFound("Live Work not found"));
         if (!job.getClientId().equals(user.id())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "You do not own this job");
+            throw new ApiException(HttpStatus.FORBIDDEN, "You do not own this work");
         }
         return job;
     }
@@ -470,14 +476,14 @@ public class LiveJobsService {
     private static void requireLiveJobsMember(AuthUser user) {
         requireAuthenticated(user);
         if (!user.isCustomer() && !user.isPartner()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Only signed-in users can use Live Jobs");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only signed-in users can use Live Work");
         }
     }
 
     private static void requireLiveJobsProfile(LiveJobsProfile profile) {
         if (!("CUSTOMER".equals(profile.role()) || "SAHAYAK".equals(profile.role()))
                 || !profile.profileComplete()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Complete your account profile before using Live Jobs");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Complete your account profile before using Live Work");
         }
     }
 
@@ -496,7 +502,7 @@ public class LiveJobsService {
         }
         String normalized = filter.trim().replace('-', '_').replace(' ', '_').toUpperCase();
         if (!List.of("NEARBY", "ONE_DAY", "MULTIPLE_DAYS").contains(normalized)) {
-            throw ApiException.badRequest("Unsupported Live Jobs filter");
+            throw ApiException.badRequest("Unsupported Live Work filter");
         }
         return normalized;
     }
@@ -528,13 +534,49 @@ public class LiveJobsService {
 
     private static String cleanName(String name) {
         if (!StringUtils.hasText(name)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Add your name to your profile before using Live Jobs");
+            throw new ApiException(HttpStatus.CONFLICT, "Add your name to your profile before using Live Work");
         }
         return name.trim();
     }
 
     private static String clean(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private static String normalizeCustomCategory(String categoryId, String customCategory) {
+        if (!StringUtils.hasText(customCategory)) {
+            return null;
+        }
+        String normalized = customCategory.strip();
+        if (!"other".equalsIgnoreCase(categoryId)) {
+            throw ApiException.badRequest("A custom category can only be used with Other");
+        }
+        if (normalized.codePointCount(0, normalized.length()) > 50) {
+            throw ApiException.badRequest("Custom category must be 50 characters or fewer");
+        }
+        if (normalized.codePoints().noneMatch(Character::isLetterOrDigit)) {
+            throw ApiException.badRequest("Enter at least one letter or number for the custom category");
+        }
+        return normalized;
+    }
+
+    private static String displayNotificationTitle(String title) {
+        return switch (title.trim().toLowerCase()) {
+            case "worker accepted your job" -> "Work Accepted";
+            case "job cancelled" -> "Work Cancelled";
+            case "job completed" -> "Work Completed";
+            default -> title.replace("Live Jobs", "Live Work").replace("Live Job", "Live Work");
+        };
+    }
+
+    private static String displayNotificationBody(String body) {
+        return body.replaceAll("(?i)\\baccepted\\s+JOB-[\\w-]+\\.", "accepted your work.")
+                .replaceAll("(?i)JOB-[\\w-]+\\s+was cancelled by the client\\.",
+                        "Your work was cancelled by the client.")
+                .replaceAll("(?i)marked\\s+JOB-[\\w-]+\\s+as completed\\.",
+                        "marked the work as completed.")
+                .replace("Live Jobs", "Live Work")
+                .replace("Live Job", "Live Work");
     }
 
     private static String firstNonBlank(String preferred, String fallback) {

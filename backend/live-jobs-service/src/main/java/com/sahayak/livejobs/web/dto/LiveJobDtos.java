@@ -40,7 +40,8 @@ public final class LiveJobDtos {
             @Size(max = 255) String landmarkNote,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
-            Instant expiresAt) {
+            Instant expiresAt,
+            String customCategory) {
     }
 
     public record LiveJobDto(
@@ -73,7 +74,8 @@ public final class LiveJobDtos {
             String workingHours,
             Instant expiresAt,
             Instant createdAt,
-            boolean promotionalAccess) {
+            boolean promotionalAccess,
+            String customCategory) {
     }
 
     public record MyPostedJobsDto(List<LiveJobDto> jobs, long totalPosted, long activeJobs,

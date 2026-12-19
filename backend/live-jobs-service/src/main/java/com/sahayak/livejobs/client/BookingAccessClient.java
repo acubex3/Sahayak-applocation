@@ -28,7 +28,7 @@ public class BookingAccessClient {
     public boolean hasActiveAccess(UUID partnerId) {
         if (internalToken.isBlank()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Live Job subscription verification is not configured");
+                    "Live Work subscription verification is not configured");
         }
         ResponseEntity<Envelope<Boolean>> response;
         try {

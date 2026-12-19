@@ -2,6 +2,7 @@ package com.sahayak.livejobs.service;
 
 import com.sahayak.common.error.ApiException;
 import com.sahayak.livejobs.client.AuthProfileClient;
+import com.sahayak.livejobs.domain.JobCategory;
 import com.sahayak.livejobs.client.CatalogueClient;
 import com.sahayak.livejobs.domain.AssignmentStatus;
 import com.sahayak.livejobs.domain.LiveJob;
@@ -14,6 +15,9 @@ import com.sahayak.livejobs.repository.LiveJobReportRepository;
 import com.sahayak.livejobs.repository.LiveJobRepository;
 import com.sahayak.livejobs.security.AuthUser;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.BillingDto;
+import com.sahayak.livejobs.web.dto.LiveJobDtos.CreateJobRequest;
+import com.sahayak.livejobs.web.dto.LiveJobDtos.LiveJobDto;
+import com.sahayak.livejobs.web.dto.LiveJobDtos.NotificationDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,6 +28,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
+import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -70,6 +75,83 @@ class LiveJobsServiceTest {
     }
 
     @Test
+    void customOtherCategoryIsTrimmedStoredAndReturnedAsDisplayCategory() {
+        UUID clientId = UUID.randomUUID();
+        JobCategory other = mockCategory("other", "Other");
+        when(categories.findByIdAndActiveTrue("other")).thenReturn(Optional.of(other));
+        when(authProfiles.getProfile(clientId)).thenReturn(
+                new AuthProfileClient.LiveJobsProfile(
+                        clientId, "CUSTOMER", "Customer", "9876543210", true, true, null, null));
+
+        LiveJobDto result = service.create(
+                new AuthUser(clientId, "CUSTOMER"), createRequest("other", "  Pet Grooming  "));
+
+        assertThat(result.categoryId()).isEqualTo("other");
+        assertThat(result.category()).isEqualTo("Pet Grooming");
+        assertThat(result.customCategory()).isEqualTo("Pet Grooming");
+        ArgumentCaptor<LiveJob> saved = ArgumentCaptor.forClass(LiveJob.class);
+        verify(jobs).save(saved.capture());
+        assertThat(saved.getValue().getCategoryId()).isEqualTo("other");
+        assertThat(saved.getValue().getCustomCategory()).isEqualTo("Pet Grooming");
+    }
+
+    @Test
+    void emptyOtherCustomCategoryIsOptionalAndDisplaysOther() {
+        UUID clientId = UUID.randomUUID();
+        JobCategory other = mockCategory("other", "Other");
+        when(categories.findByIdAndActiveTrue("other")).thenReturn(Optional.of(other));
+        when(authProfiles.getProfile(clientId)).thenReturn(
+                new AuthProfileClient.LiveJobsProfile(
+                        clientId, "CUSTOMER", "Customer", "9876543210", true, true, null, null));
+
+        LiveJobDto result = service.create(
+                new AuthUser(clientId, "CUSTOMER"), createRequest("other", "   "));
+
+        assertThat(result.category()).isEqualTo("Other");
+        assertThat(result.customCategory()).isNull();
+    }
+
+    @Test
+    void customCategoryMustContainALetterOrNumberAndUseOther() {
+        UUID clientId = UUID.randomUUID();
+        JobCategory other = mockCategory("other", "Other");
+        JobCategory electrician = mockCategory("electrician", "Electrician");
+        when(categories.findByIdAndActiveTrue("other")).thenReturn(Optional.of(other));
+        when(categories.findByIdAndActiveTrue("electrician")).thenReturn(Optional.of(electrician));
+
+        assertThatThrownBy(() -> service.create(
+                new AuthUser(clientId, "CUSTOMER"), createRequest("other", "!!!")))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("letter or number");
+
+        assertThatThrownBy(() -> service.create(
+                new AuthUser(clientId, "CUSTOMER"), createRequest("electrician", "Pet Grooming")))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("only be used with Other");
+    }
+
+    @Test
+    void customCategoryLimitCountsUnicodeCharacters() {
+        UUID clientId = UUID.randomUUID();
+        JobCategory other = mockCategory("other", "Other");
+        when(categories.findByIdAndActiveTrue("other")).thenReturn(Optional.of(other));
+        when(authProfiles.getProfile(clientId)).thenReturn(
+                new AuthProfileClient.LiveJobsProfile(
+                        clientId, "CUSTOMER", "Customer", "9876543210", true, true, null, null));
+        String fiftyCharacters = "😀".repeat(25) + "a".repeat(25);
+
+        LiveJobDto result = service.create(
+                new AuthUser(clientId, "CUSTOMER"), createRequest("other", fiftyCharacters));
+
+        assertThat(result.customCategory()).isEqualTo(fiftyCharacters);
+        assertThatThrownBy(() -> service.create(
+                new AuthUser(clientId, "CUSTOMER"),
+                createRequest("other", fiftyCharacters + "a")))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("50 characters or fewer");
+    }
+
+    @Test
     void deletingALiveJobNotificationIsScopedToTheSignedInUser() {
         UUID userId = UUID.randomUUID();
         LiveJobNotification notification = LiveJobNotification.create(
@@ -80,6 +162,23 @@ class LiveJobsServiceTest {
         service.deleteNotification(new AuthUser(userId, "SAHAYAK"), notification.getId());
 
         verify(notifications).delete(notification);
+    }
+
+    @Test
+    void legacyNotificationWordingIsShownAsLiveWork() {
+        UUID userId = UUID.randomUUID();
+        LiveJobNotification notification = LiveJobNotification.create(
+                userId, UUID.randomUUID(), "Worker accepted your job",
+                "A Sahayak accepted JOB-1001.", clock.instant());
+        when(notifications.findTop100ByUserIdOrderByCreatedAtDesc(userId))
+                .thenReturn(List.of(notification));
+
+        List<NotificationDto> result = service.notifications(new AuthUser(userId, "CUSTOMER"));
+
+        assertThat(result).singleElement().satisfies(item -> {
+            assertThat(item.title()).isEqualTo("Work Accepted");
+            assertThat(item.body()).isEqualTo("A Sahayak accepted your work.");
+        });
     }
 
     @Test
@@ -218,5 +317,33 @@ class LiveJobsServiceTest {
                 LocalDate.now(clock).plusDays(1),
                 "Day shift",
                 clock.instant());
+    }
+
+    private JobCategory mockCategory(String id, String name) {
+        JobCategory category = mock(JobCategory.class);
+        when(category.getId()).thenReturn(id);
+        when(category.getName()).thenReturn(name);
+        return category;
+    }
+
+    private CreateJobRequest createRequest(String categoryId, String customCategory) {
+        return new CreateJobRequest(
+                "Temporary help",
+                categoryId,
+                "Help with home tasks",
+                "No prior experience required",
+                500,
+                1,
+                1,
+                LocalDate.now(clock).plusDays(1),
+                "9 AM to 5 PM",
+                "Koramangala",
+                "Bengaluru",
+                null,
+                null,
+                null,
+                null,
+                null,
+                customCategory);
     }
 }

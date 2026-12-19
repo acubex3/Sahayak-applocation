@@ -50,7 +50,7 @@ public class AppRuntimeConfigClient {
         Object rawLiveJobs = body.data().get("liveJobs");
         if (!(rawLiveJobs instanceof Map<?, ?> liveJobs)) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Live Job access settings are missing from app configuration");
+                    "Live Work access settings are missing from app configuration");
         }
         try {
             LiveJobAccessConfig config =
@@ -58,7 +58,7 @@ public class AppRuntimeConfigClient {
             return config.withParsedDates();
         } catch (IllegalArgumentException | DateTimeParseException ex) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Live Job access settings are invalid");
+                    "Live Work access settings are invalid");
         }
     }
 

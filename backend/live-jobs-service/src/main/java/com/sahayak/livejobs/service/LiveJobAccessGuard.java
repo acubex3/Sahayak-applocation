@@ -31,7 +31,7 @@ public class LiveJobAccessGuard {
         LocalDate today = LocalDate.now(clock);
         if (config.liveJobPrice() != null && config.liveJobPrice() < 0) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Live Job posting price is invalid");
+                    "Live Work posting price is invalid");
         }
         boolean promotionalAccess = config.promotionalAccessActive(today);
         if (config.freeEnabled() || promotionalAccess) {
@@ -42,13 +42,13 @@ public class LiveJobAccessGuard {
                 return false;
             }
             throw new ApiException(HttpStatus.FORBIDDEN,
-                    "An active Sahayak subscription is required to post a Live Job");
+                    "An active Sahayak subscription is required to post Live Work");
         }
         if (config.liveJobPrice() != null && config.liveJobPrice() > 0) {
             throw new ApiException(HttpStatus.PAYMENT_REQUIRED,
-                    "A Live Job posting fee is required; online posting payments are not configured");
+                    "A Live Work posting fee is required; online posting payments are not configured");
         }
         throw new ApiException(HttpStatus.FORBIDDEN,
-                "Live Job posting is currently disabled");
+                "Live Work posting is currently disabled");
     }
 }

@@ -40,7 +40,7 @@ public class RajuAiService {
             review a Sahayak's profile and rates, select a time and address, and confirm through the app's booking
             flow. They can view bookings, tracking when available, notifications, payment history, completed-booking
             invoices, and support in the app. Sahayaks can manage their profile, verification, services, availability,
-            booking requests, Live Jobs, and subscription access where offered by their account.
+            booking requests, Live Work, and subscription access where offered by their account.
             Explain only these known flows. Do not invent prices, account status, availability, policies, coupons,
             wallet balances, referrals, or features that are not confirmed by the app. Direct users to the relevant
             in-app screen when an action or live account detail must be checked.
