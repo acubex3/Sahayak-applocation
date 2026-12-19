@@ -12,16 +12,34 @@ the requirements PDF before making further changes:
   catalogue, admin, Live Jobs, and gateway images were rebuilt from a fresh
   snapshot of that commit and restarted. The admin portal bundle was uploaded
   to `sahayak-admin-web-268489081807`.
+- Incremental backend commit `65eb610` was subsequently pushed directly to
+  `prod` at the user's request. Booking, Live Jobs, and gateway images were
+  rebuilt from that commit and recreated; other services were left running.
+  Live Jobs V6 applied successfully. Production health, app config, core
+  categories, and Live Work categories returned HTTP 200 after startup. The
+  Live Work API returned 23 categories with `Other` last; the admin-origin
+  CORS preflight also returned HTTP 200.
 - Production database versions now report admin 5, auth 6, booking 15,
-  catalogue 13, notifications 2, and Live Jobs 5. Pending-payment duplicate
+  catalogue 13, notifications 2, and Live Jobs 6. Pending-payment duplicate
   checks and free-trial duplicate checks returned zero before migration.
-  Private pre-deployment database backups are at
-  `/var/backups/sahayak/20261216T175907Z-67652a1`.
+  Private database backups are at
+  `/var/backups/sahayak/20261216T175907Z-67652a1` and
+  `/var/backups/sahayak/20261219T2310-65eb610-livejobs.dump`; the latter was
+  verified as a readable PostgreSQL archive before V6.
 - The production gateway health endpoint returned `UP` and
   `/api/v1/app/config` returned HTTP 200 after service startup. The admin S3
-  website served the new bundle. The host still uses the existing HTTPS API
-  host `https://54-253-204-153.sslip.io`; do not create a replacement domain
-  or CloudFront distribution.
+  website served the new bundle. The API remains at
+  `https://54-253-204-153.sslip.io`. CloudFront distribution
+  `E1XFBPQK0GMQJJ` (`d1u1pjyhmo2bti.cloudfront.net`) is deployed with the
+  `admin.sahayakservice.com` alias, issued ACM certificate, HTTPS redirect,
+  and SPA fallback. The ACM validation CNAME is published and the certificate
+  is issued. The current Admin bundle was uploaded to the S3 website with the
+  HTTPS API URL; CloudFront invalidation completed. Its `/` and `/login` routes
+  returned HTTP 200 when tested through CloudFront using the custom host, and
+  the API CORS preflight returns HTTP 200 for that origin. The only remaining
+  domain step is complete: the DNS-only Cloudflare CNAME `admin` →
+  `d1u1pjyhmo2bti.cloudfront.net` resolves on authoritative and public DNS.
+  The hostname opens to the Admin login page.
 - Admin route fix `1f08b75` is pushed to `prod` and its rebuilt bundle is
   uploaded to the S3 website. It removes the workspace route allowlist that
   incorrectly replaced most screens with a generic unavailable message.
@@ -30,13 +48,19 @@ the requirements PDF before making further changes:
   backend gap, not a routing issue.
 - Raju is enabled and its API key is configured as a production secret (value
   must not be read or copied). A live Gemini response is still unverified.
-  The published APK remains version 1.0.6, build 7; a signed 1.0.7+8 APK is
-  now built locally but has not been published to the Play Store.
+  The published APK remains version 1.0.6, build 7. A reported APK
+  connectivity issue exposed that `APP_ENV` defaulted to development, so a
+  plain release build could target `localhost`. Release builds now default to
+  production; debug builds remain on development. The latest local APK is
+  signed version 1.0.9+10, targeting arm64-v8a only; it is not published to
+  the Play Store. SHA-256:
+  `04029E46800EE8ACB1FCC73652022D5CE88BA1C928904FDA84B8BEB8B48F90FF`.
 - The production deployment does not complete every requirement. The remaining
   Admin Dashboard integrations and Raju Section 8 actions are listed in
   `FINAL_IMPLEMENTATION_REPORT.md`.
 - A public Route 53 zone was created and then deleted with the user's approval;
-  Route 53 now shows zero hosted zones. No CloudFront distribution was created.
+  Route 53 now shows zero hosted zones. The separate CloudFront distribution
+  for the admin custom domain is deployed as described above.
 - Latest validation passed: 108 backend Maven tests; 54 Flutter app tests and
   full Flutter analysis; 1 Live Jobs Flutter test and analysis; and the admin
   TypeScript/Vite production build. Remaining work and release limitations are
@@ -54,7 +78,8 @@ the requirements PDF before making further changes:
 
 - Branch: `admin/live-backend-only`
 - Base commit: `d90ab17`
-- Backend implementation commit `67652a1` is deployed. Android release commit
+- Backend commit `65eb610` is deployed to `prod`; baseline `67652a1` remains
+  the source for the other unchanged backend services. Android release commit
   `d8a4cbc` sets version 1.0.7+8. Do not reset, clean, or discard subsequent
   user changes.
 - The AWS CLI is installed at
@@ -66,9 +91,11 @@ the requirements PDF before making further changes:
 - Origin has the feature branch and `prod`; `dev` and `QA` remain unpublished.
   This release was directly promoted at the user's instruction. Use the normal
   promotion flow for future releases when those branches are restored.
-- The verified 1.0.7+8 signed APK is at
+- The latest verified 1.0.9+10 arm64-v8a signed APK is at
   `sahayak\build\app\outputs\flutter-apk\app-release.apk`; its checksum and
-  verification details are recorded below.
+  verification details are recorded below. It embeds the production API
+  endpoint and fetches live backend data. Production health, app-config,
+  categories, and Live Work categories returned HTTP 200 after deployment.
 
 ## Implemented or substantially implemented
 
@@ -167,17 +194,20 @@ the requirements PDF before making further changes:
      setting is enabled and its API key is configured. Wallet, coupon,
      referral, and support-ticket data still lack supported authenticated APIs.
 6. **AWS deployment**
-   - The existing AWS target is the EC2 host in `ap-southeast-2`, now running
-     code commit `67652a1` on `prod`. Auth, booking, catalogue, admin, Live
-     Jobs, and gateway images were rebuilt from
-     `/tmp/sahayak-deploy-67652a1` and restarted. The S3 admin bundle was
-     uploaded to `sahayak-admin-web-268489081807`.
+   - The existing AWS target is the EC2 host in `ap-southeast-2`, with
+     incremental backend commit `65eb610` on `prod`. Booking, Live Jobs, and
+     gateway images were rebuilt from `/tmp/sahayak-deploy-65eb610` and
+     restarted. Auth, catalogue, admin, and notifications remain on the
+     existing deployment. The S3 admin bundle was uploaded to
+     `sahayak-admin-web-268489081807`.
    - The gateway health endpoint returned `UP`; `/api/v1/app/config` returned
      HTTP 200 after startup. Database versions were verified at admin 5,
-     auth 6, booking 15, catalogue 13, notifications 2, and Live Jobs 5.
+     auth 6, booking 15, catalogue 13, notifications 2, and Live Jobs 6.
      Duplicate checks required by the pending-payment and free-trial indexes
-     returned zero. Private database backups are at
-     `/var/backups/sahayak/20261216T175907Z-67652a1`.
+     returned zero. The Live Work category endpoint returned 23 entries,
+     including `electrician`, with `other` last. The pre-V6 Live Jobs backup
+     was verified at
+     `/var/backups/sahayak/20261219T2310-65eb610-livejobs.dump`.
    - The deployed HTTPS API is `https://54-253-204-153.sslip.io`. Do not
      create a replacement domain or CloudFront distribution. The production
      host has untracked Compose/secrets files; preserve them, and never print
@@ -214,19 +244,21 @@ pair):
 ## Validation already observed
 
 - Full backend Maven reactor tests passed (108 tests).
+- The changed common/booking/Live Jobs backend modules passed 64 focused Maven
+  tests before production deployment; the gateway module has no tests.
 - Flutter app analysis passed; 54 Flutter app tests and 1 Live Jobs test passed.
 - Admin dashboard TypeScript/Vite build passed.
-- Production commit `67652a1` is deployed; database migrations, gateway health,
-  app-config endpoint, and admin S3 bundle were verified.
+- Production commit `65eb610` is deployed; Live Jobs V6, gateway health,
+  app-config, Live Work categories, and admin CORS were verified.
 - The signed 1.0.7+8 ad-free production APK was verified with `apksigner` and
   `aapt`; SHA-256:
   `8CE8363FA6A0081722031E844FBED5DA97040B9B223F0FC51A4BD9B118664C5A`.
 - The currently configured Firebase project/app/package match the supplied
   Android Firebase config. Phone provider is enabled; no Firebase settings
   were changed in the console.
-- The production code deployment is complete at `67652a1`; release commit
-  `d8a4cbc` and report/handoff updates are source-only commits and do not require
-  restarting backend services.
+- The latest backend production deployment is `65eb610`; no other worktree
+  changes should be assumed deployed. The Flutter release APK 1.0.9+10 targets
+  the production API but remains unpublished and requires device verification.
 
 ## Prompt for the next agent
 
@@ -261,15 +293,20 @@ pair):
 > AWS host and authorized deployment; the S3 admin bundle points to
 > `https://54-253-204-153.sslip.io`, whose HTTPS health route is `UP`. The
 > current APK used unresolved `api.sahayak.app`; the local production default
-> now targets the existing host. Do not create a new domain or CloudFront.
-> Establish the documented branch promotion flow before deploying. The user approved replacing Bedrock
+> now targets the existing host. For the separate admin hostname
+> `admin.sahayakservice.com`, the CloudFront distribution and ACM certificate
+> are deployed, the HTTPS API bundle is uploaded, CORS is verified, and the
+> Cloudflare DNS-only CNAME resolves publicly. The hostname opens to the Admin
+> login page.
+> Commit `65eb610` is already deployed to AWS production at the user's explicit
+> request. Preserve the remaining dirty worktree; do not assume unrelated
+> mobile/admin changes are deployed. Use the documented branch promotion flow
+> for future releases when available. The user approved replacing Bedrock
 > with Gemini; do not add another model provider without new approval. Raju may
 > only report authenticated data from existing APIs; do not invent missing
 > wallet/coupon/referral data.
 >
 > Re-run the complete backend tests, both Flutter test suites/analyzers, and
-> admin-web build after changes. Build and verify a fresh signed APK, then
-> produce the Section 19 report. Do not deploy directly from this dirty branch
-> to production: follow the documented feature → `dev` → `QA` → `prod` flow,
-> and only deploy after blockers, release checks, and required user approvals
-> are resolved.
+> admin-web build after any remaining changes. Verify the signed 1.0.9+10 APK
+> on device; the backend commit `65eb610` and Live Jobs migration V6 are
+> already in production.
