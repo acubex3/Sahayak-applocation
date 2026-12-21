@@ -19,7 +19,7 @@ spring:
         - id: booking
           uri: ${BOOKING_URL:http://localhost:8083}
           predicates:
-            - Path=/api/v1/bookings/**,/api/v1/partner/**,/api/v1/availability/**,/api/v1/support/**,/api/v1/payments/**,/api/v1/assistant/**
+            - Path=/api/v1/bookings/**,/api/v1/partner/**,/api/v1/availability/**,/api/v1/support/**,/api/v1/payments/**,/api/v1/subscriptions/**,/api/v1/assistant/**
         - id: notifications
           uri: ${NOTIFICATIONS_URL:http://localhost:8084}
           predicates:
@@ -31,7 +31,7 @@ spring:
         - id: admin
           uri: ${ADMIN_URL:http://localhost:8085}
           predicates:
-            - Path=/api/v1/admin/**,/app/config,/api/v1/app/config
+            - Path=/api/v1/admin/**,/api/v1/home-banners/**,/api/v1/advertisements/**,/app/config,/api/v1/app/config
       globalcors:
         cors-configurations:
           '[/**]':

@@ -36,6 +36,12 @@ public class PushService {
     private static final Logger log = LoggerFactory.getLogger(PushService.class);
     private static final int MAX_TOKENS_PER_BATCH = 500;
 
+    public record DeliverySummary(boolean configured, int devices, int delivered, int failed) {
+    }
+
+    private record BatchSummary(int delivered, int failed) {
+    }
+
     private final DeviceTokenRepository tokens;
     private final String serviceAccountFile;
     private FirebaseMessaging messaging;
@@ -81,18 +87,24 @@ public class PushService {
 
     /** Best-effort: failures are logged and never fail the caller's transaction. */
     @Transactional
-    public void sendToUsers(Collection<UUID> userIds, String title, String body) {
-        if (messaging == null || userIds.isEmpty()) {
-            return;
-        }
+    public DeliverySummary sendToUsers(Collection<UUID> userIds, String title, String body) {
+        if (userIds.isEmpty()) return new DeliverySummary(messaging != null, 0, 0, 0);
         List<String> recipients = tokens.findByUserIdIn(userIds).stream().map(DeviceToken::getToken).toList();
+        if (messaging == null) {
+            return new DeliverySummary(false, recipients.size(), 0, 0);
+        }
+        int delivered = 0;
+        int failed = 0;
         for (int from = 0; from < recipients.size(); from += MAX_TOKENS_PER_BATCH) {
             List<String> batch = recipients.subList(from, Math.min(from + MAX_TOKENS_PER_BATCH, recipients.size()));
-            sendBatch(batch, title, body);
+            BatchSummary result = sendBatch(batch, title, body);
+            delivered += result.delivered();
+            failed += result.failed();
         }
+        return new DeliverySummary(true, recipients.size(), delivered, failed);
     }
 
-    private void sendBatch(List<String> batch, String title, String body) {
+    private BatchSummary sendBatch(List<String> batch, String title, String body) {
         MulticastMessage message = MulticastMessage.builder()
                 .addAllTokens(batch)
                 .setNotification(Notification.builder().setTitle(title).setBody(body).build())
@@ -125,8 +137,10 @@ public class PushService {
             if (response.getFailureCount() > 0) {
                 log.warn("Push delivered to {} of {} devices", response.getSuccessCount(), batch.size());
             }
+            return new BatchSummary(response.getSuccessCount(), response.getFailureCount());
         } catch (FirebaseMessagingException e) {
             log.error("Push batch failed", e);
+            return new BatchSummary(0, batch.size());
         }
     }
 }

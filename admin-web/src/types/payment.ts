@@ -13,7 +13,7 @@ export interface PaymentTransaction {
   ticketId?: string;
   method: string;
   amount: number;
-  type: 'Booking' | 'Subscription';
+  type: 'Booking' | 'Subscription' | 'Commission Settlement';
   status: PaymentStatus;
   createdAt: string;
 }

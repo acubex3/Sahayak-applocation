@@ -6,7 +6,8 @@ class LiveJobsLoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Center(
-        child: CircularProgressIndicator(color: LiveJobsColors.primaryDarkGreen),
+        child:
+            CircularProgressIndicator(color: LiveJobsColors.primaryDarkGreen),
       );
 }
 
@@ -36,7 +37,7 @@ class LiveJobsErrorState extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               const Text(
-                'Live Jobs data could not be loaded.',
+                'Live Work data could not be loaded.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
@@ -445,12 +446,14 @@ class LiveJobsPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final EdgeInsetsGeometry? padding;
+  final bool isLoading;
 
   const LiveJobsPrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.padding,
+    this.isLoading = false,
   });
 
   @override
@@ -463,13 +466,30 @@ class LiveJobsPrimaryButton extends StatelessWidget {
         foregroundColor: Colors.white,
         disabledForegroundColor: LiveJobsColors.textSecondary,
         elevation: 0,
-        padding: padding ??
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        padding:
+            padding ?? const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         shape: const StadiumBorder(),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (isLoading) ...[
+            const SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Text(
+            label,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }
@@ -479,12 +499,14 @@ class LiveJobsOutlinedButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final EdgeInsetsGeometry? padding;
+  final bool isLoading;
 
   const LiveJobsOutlinedButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.padding,
+    this.isLoading = false,
   });
 
   @override
@@ -495,13 +517,32 @@ class LiveJobsOutlinedButton extends StatelessWidget {
         foregroundColor: LiveJobsColors.textPrimary,
         backgroundColor: LiveJobsColors.cardWhite,
         side: const BorderSide(color: LiveJobsColors.borderLight),
-        padding: padding ??
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        padding:
+            padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         shape: const StadiumBorder(),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (isLoading) ...[
+            const SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  LiveJobsColors.primaryDarkGreen,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Text(
+            label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }

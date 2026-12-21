@@ -41,7 +41,7 @@ Future<void> showInAppRelaySheet(
           ),
           const SizedBox(height: 6),
           const Text(
-            'In-app messaging and masked calling are not available for Live Jobs yet. Contact details have not been shared.',
+            'In-app messaging and masked calling are not available for Live Work yet. Contact details have not been shared.',
             style: TextStyle(fontSize: 13, color: LiveJobsColors.textSecondary),
           ),
           const SizedBox(height: 16),
@@ -64,70 +64,75 @@ Future<bool?> showAcceptJobConfirmationSheet(
 }) {
   return showModalBottomSheet<bool>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: LiveJobsColors.cardWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: LiveJobsColors.borderLight,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Confirm Job Acceptance',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: LiveJobsColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${job.title} • ${job.dateRangeLabel}',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: LiveJobsColors.primaryDarkGreen,
-            ),
-          ),
-          const SizedBox(height: 10),
-          LiveJobsInfoBanner(
-            icon: Icons.payments_outlined,
-            title: 'Direct Client Payment',
-            message:
-                'The client listed ₹${job.dailyRateInr}/day. Payment is arranged directly and is not tracked in the app. Confirm the work location with the client before starting.',
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: LiveJobsOutlinedButton(
-                  label: 'Go Back',
-                  onPressed: () => Navigator.pop(ctx, false),
+    builder: (ctx) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: LiveJobsColors.borderLight,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LiveJobsPrimaryButton(
-                  label: 'Confirm & Accept',
-                  onPressed: () => Navigator.pop(ctx, true),
-                ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Confirm Work Acceptance',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: LiveJobsColors.textPrimary,
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${job.title} • ${job.dateRangeLabel}',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: LiveJobsColors.primaryDarkGreen,
+              ),
+            ),
+            const SizedBox(height: 10),
+            LiveJobsInfoBanner(
+              icon: Icons.payments_outlined,
+              title: 'Direct Client Payment',
+              message:
+                  'The client listed ₹${job.dailyRateInr}/day. Payment is arranged directly and is not tracked in the app. Confirm the work location with the client before starting.',
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: LiveJobsOutlinedButton(
+                    label: 'Go Back',
+                    onPressed: () => Navigator.pop(ctx, false),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LiveJobsPrimaryButton(
+                    label: 'Confirm & Accept',
+                    onPressed: () => Navigator.pop(ctx, true),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -213,7 +218,7 @@ Future<bool?> showCancelJobDialog(BuildContext context, String jobTitle) {
       backgroundColor: LiveJobsColors.cardWhite,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       title: const Text(
-        'Cancel Posted Job?',
+        'Cancel Posted Work?',
         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       ),
       content: Text(
@@ -227,7 +232,7 @@ Future<bool?> showCancelJobDialog(BuildContext context, String jobTitle) {
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
           child: const Text(
-            'Keep Job',
+            'Keep Work',
             style: TextStyle(color: LiveJobsColors.textSecondary),
           ),
         ),
@@ -238,7 +243,7 @@ Future<bool?> showCancelJobDialog(BuildContext context, String jobTitle) {
             foregroundColor: Colors.white,
             shape: const StadiumBorder(),
           ),
-          child: const Text('Cancel Job'),
+          child: const Text('Cancel Work'),
         ),
       ],
     ),

@@ -22,6 +22,7 @@ export interface PartnerDto {
   mobile: string;
   shopName: string;
   address: string;
+  idProofUrl?: string | null;
   categoryId?: string | null;
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   rejectionReason: string | null;
@@ -229,6 +230,9 @@ export interface BookingDto {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
+  cancellationRequestStatus?: string;
+  cancellationReason?: string | null;
+  cancellationResponseNote?: string | null;
   history: BookingHistoryDto[];
 }
 
@@ -406,7 +410,10 @@ export function toBooking(dto: BookingDto, interventions: InterventionDto[] = []
         timestamp: formatDateTime(i.createdAt),
       })
     ),
-    cancellationRequested: false,
+    cancellationRequested: dto.cancellationRequestStatus === 'REQUESTED',
+    cancellationRequestStatus: dto.cancellationRequestStatus ?? 'NONE',
+    cancellationReason: dto.cancellationReason ?? undefined,
+    cancellationResponseNote: dto.cancellationResponseNote ?? undefined,
     rescheduleRequested: false,
   };
 }

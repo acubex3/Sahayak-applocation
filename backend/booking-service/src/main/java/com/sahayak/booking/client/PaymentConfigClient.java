@@ -38,7 +38,11 @@ public class PaymentConfigClient {
     }
 
     public record PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
-                                  String keySecret, boolean testMode) {
+                                  String keySecret, boolean testMode, String webhookSecret) {
+        public PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
+                               String keySecret, boolean testMode) {
+            this(enabled, mode, gateway, keyId, keySecret, testMode, null);
+        }
     }
 
     private record Envelope(boolean success, PaymentSettings data, String message) {

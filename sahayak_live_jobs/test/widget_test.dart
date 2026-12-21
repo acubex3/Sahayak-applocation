@@ -11,14 +11,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahayak_live_jobs/main.dart';
 
 void main() {
-  testWidgets('Live Jobs app reports an unconfigured API',
+  testWidgets('Live Work app reports an unconfigured API',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const ProviderScope(child: SahayakLiveJobsApp()),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Live Jobs'), findsWidgets);
-    expect(find.text('Live Jobs data could not be loaded.'), findsOneWidget);
+    expect(find.text('Live Work'), findsWidgets);
+    expect(find.text('Live Work data could not be loaded.'), findsOneWidget);
   });
 }

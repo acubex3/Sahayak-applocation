@@ -295,7 +295,7 @@ class _Body extends StatelessWidget {
               ),
               Row(
                 children: [
-                  _stat('${s.jobsDone}', 'Jobs done'),
+                  _stat('${s.jobsDone}', 'Work completed'),
                   _stat('Verified', 'ID checked', color: AppColors.success),
                 ],
               ),
@@ -371,83 +371,314 @@ class _Body extends StatelessWidget {
               ),
             ),
           ),
+        _ReviewsSection(sahayak: s),
+      ],
+    );
+  }
+}
+
+class _ReviewsSection extends StatelessWidget {
+  const _ReviewsSection({required this.sahayak});
+
+  final Sahayak sahayak;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviews = sahayak.reviews;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         SectionHeader(
           'Recent Reviews',
-          trailing: Text('${s.reviewCount} reviews', style: AppText.caption),
+          trailing:
+              Text('${sahayak.reviewCount} reviews', style: AppText.caption),
         ),
-        for (final r in s.reviews)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SoftCard(
-              radius: AppRadius.md,
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 19,
-                        backgroundColor: AppColors.successBg,
-                        child: Text(
-                          r.author.isEmpty ? '?' : r.author[0].toUpperCase(),
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(r.author, style: AppText.title),
-                            Text(r.when, style: AppText.caption),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.successBg,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.star,
-                                size: 14, color: AppColors.accent),
-                            const SizedBox(width: 3),
-                            Text(
-                              r.rating
-                                  .toStringAsFixed(r.rating % 1 == 0 ? 0 : 1),
-                              style: AppText.label.copyWith(
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.panel,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    child: Text(r.text, style: AppText.body),
-                  ),
-                ],
+        if (reviews.isNotEmpty || sahayak.reviewCount > 0) ...[
+          _RatingSummary(
+            average: sahayak.rating,
+            reviewCount: sahayak.reviewCount,
+            reviews: reviews,
+          ),
+          if (reviews.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'Reviews are unavailable right now.',
+                style: AppText.caption,
               ),
-            ),
+            )
+          else ...[
+            for (final review in reviews.take(3)) ...[
+              _ReviewItem(review: review),
+              const Divider(height: 20, color: AppColors.border),
+            ],
+            if (reviews.length > 3)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => _AllReviewsScreen(sahayak: sahayak),
+                    ),
+                  ),
+                  child: const Text('See all reviews'),
+                ),
+              ),
+          ],
+        ] else
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('No reviews yet', style: AppText.caption),
           ),
       ],
     );
   }
+}
+
+class _RatingSummary extends StatelessWidget {
+  const _RatingSummary({
+    required this.average,
+    required this.reviewCount,
+    required this.reviews,
+  });
+
+  final double average;
+  final int reviewCount;
+  final List<Review> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = [
+      for (var stars = 5; stars >= 1; stars--)
+        reviews.where((review) => review.rating.round() == stars).length,
+    ];
+    final maxCount =
+        counts.fold<int>(0, (max, count) => count > max ? count : max);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Column(
+            children: [
+              Text(
+                average.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 36,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              _ReviewStars(rating: average, size: 17),
+              const SizedBox(height: 2),
+              Text('$reviewCount reviews', style: AppText.caption),
+            ],
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              children: [
+                for (var index = 0; index < counts.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          child: Text(
+                            '${5 - index}',
+                            style: AppText.caption,
+                            textAlign: TextAlign.right,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              minHeight: 6,
+                              value:
+                                  maxCount == 0 ? 0 : counts[index] / maxCount,
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                              color: AppColors.accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 22,
+                          child: Text(
+                            '${counts[index]}',
+                            style: AppText.caption,
+                            textAlign: TextAlign.right,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewStars extends StatelessWidget {
+  const _ReviewStars({required this.rating, this.size = 14});
+
+  final double rating;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: L10n.tr('Rated ${rating.toStringAsFixed(1)} out of 5 stars'),
+        child: ExcludeSemantics(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var star = 1; star <= 5; star++)
+                Icon(
+                  rating >= star
+                      ? Icons.star
+                      : rating >= star - 0.5
+                          ? Icons.star_half
+                          : Icons.star_border,
+                  size: size,
+                  color:
+                      rating >= star - 0.5 ? AppColors.accent : AppColors.muted,
+                ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _ReviewItem extends StatefulWidget {
+  const _ReviewItem({required this.review});
+
+  final Review review;
+
+  @override
+  State<_ReviewItem> createState() => _ReviewItemState();
+}
+
+class _ReviewItemState extends State<_ReviewItem> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final review = widget.review;
+    final comment = review.text.trim();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: AppColors.successBg,
+                child: Text(
+                  review.author.trim().isEmpty
+                      ? '?'
+                      : review.author.trim()[0].toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  review.author,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.title,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _ReviewStars(rating: review.rating),
+              Text(review.when, style: AppText.caption),
+            ],
+          ),
+          if (comment.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textPainter = TextPainter(
+                  text: TextSpan(text: comment, style: AppText.body),
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  maxLines: 4,
+                )..layout(maxWidth: constraints.maxWidth);
+                final isLong = textPainter.didExceedMaxLines;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      comment,
+                      maxLines: _expanded ? null : 4,
+                      overflow: _expanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      style: AppText.body,
+                    ),
+                    if (isLong)
+                      TextButton(
+                        onPressed: () => setState(() => _expanded = !_expanded),
+                        child: Text(_expanded ? 'Read less' : 'Read more'),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AllReviewsScreen extends StatelessWidget {
+  const _AllReviewsScreen({required this.sahayak});
+
+  final Sahayak sahayak;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('See all reviews')),
+        body: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          itemCount: sahayak.reviews.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return _RatingSummary(
+                average: sahayak.rating,
+                reviewCount: sahayak.reviewCount,
+                reviews: sahayak.reviews,
+              );
+            }
+            return Column(
+              children: [
+                _ReviewItem(review: sahayak.reviews[index - 1]),
+                if (index < sahayak.reviews.length)
+                  const Divider(height: 20, color: AppColors.border),
+              ],
+            );
+          },
+        ),
+      );
 }

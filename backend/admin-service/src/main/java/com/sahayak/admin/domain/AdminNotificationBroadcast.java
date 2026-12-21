@@ -35,6 +35,18 @@ public class AdminNotificationBroadcast {
     @Column(nullable = false)
     private int recipients;
 
+    @Column(name = "push_configured", nullable = false)
+    private boolean pushConfigured;
+
+    @Column(name = "push_devices", nullable = false)
+    private int pushDevices;
+
+    @Column(name = "push_sent", nullable = false)
+    private int pushSent;
+
+    @Column(name = "push_failed", nullable = false)
+    private int pushFailed;
+
     @Column(nullable = false, length = 16)
     private String status;
 
@@ -55,17 +67,29 @@ public class AdminNotificationBroadcast {
         this.createdAt = Instant.now();
     }
 
-    public void updateProgress(int recipients) {
+    public void updateProgress(int recipients, boolean pushConfigured, int pushDevices, int pushSent, int pushFailed) {
         this.recipients = recipients;
+        this.pushConfigured = pushConfigured;
+        this.pushDevices = pushDevices;
+        this.pushSent = pushSent;
+        this.pushFailed = pushFailed;
     }
 
-    public void markSent(int recipients) {
+    public void markSent(int recipients, boolean pushConfigured, int pushDevices, int pushSent, int pushFailed) {
         this.recipients = recipients;
+        this.pushConfigured = pushConfigured;
+        this.pushDevices = pushDevices;
+        this.pushSent = pushSent;
+        this.pushFailed = pushFailed;
         this.status = "SENT";
     }
 
-    public void markFailed(int recipients) {
+    public void markFailed(int recipients, boolean pushConfigured, int pushDevices, int pushSent, int pushFailed) {
         this.recipients = recipients;
+        this.pushConfigured = pushConfigured;
+        this.pushDevices = pushDevices;
+        this.pushSent = pushSent;
+        this.pushFailed = pushFailed;
         this.status = "FAILED";
     }
 }

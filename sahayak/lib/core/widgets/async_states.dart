@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/routes/route_names.dart';
 import '../errors/app_exceptions.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -20,7 +22,21 @@ Future<bool> runUserAction(
     if (context.mounted && success != null) showToast(context, success);
     return true;
   } on AppException catch (error) {
-    if (context.mounted) showToast(context, error.message);
+    if (context.mounted &&
+        error.message
+            .toLowerCase()
+            .contains('free booking acceptances are used')) {
+      await showAppAlertDialog(
+        context,
+        title: 'Free acceptances used',
+        message:
+            'Your 3 free booking acceptances are used. Choose a subscription to accept more bookings.',
+        primaryLabel: 'Choose Plan',
+        onPrimary: () => context.push(RouteNames.subscriptions),
+      );
+    } else if (context.mounted) {
+      showToast(context, error.message);
+    }
   } catch (error, stack) {
     FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack));

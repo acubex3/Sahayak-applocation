@@ -118,9 +118,7 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
     if (!mounted) return;
     final ok = await runBookingAction(
       context,
-      () => ref
-          .read(bookingStoreProvider.notifier)
-          .submitCompletion(
+      () => ref.read(bookingStoreProvider.notifier).submitCompletion(
             widget.bookingId,
             CompletionDetails(
               workDescription: _work.text.trim(),
@@ -151,7 +149,7 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
             child: Column(
               children: [
                 PageHeader(title: 'Complete work', fallback: '/p/jobs'),
-                EmptyState(icon: Icons.search_off, title: 'Job not found'),
+                EmptyState(icon: Icons.search_off, title: 'Booking not found'),
               ],
             ),
           ),
@@ -208,7 +206,8 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
                   onChanged: (_) => setState(() {}),
                   validator: (v) {
                     final value = int.tryParse(v ?? '');
-                    if (value == null || value < 0 ||
+                    if (value == null ||
+                        value < 0 ||
                         (!b.priceAgreementEnabled && value == 0)) {
                       return 'Enter the service amount';
                     }
@@ -350,14 +349,14 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
   }
 
   Widget _row(String label, int amount, {bool bold = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(label, style: bold ? AppText.title : AppText.body),
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: bold ? AppText.title : AppText.body),
+            ),
+            Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
+          ],
         ),
-        Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
-      ],
-    ),
-  );
+      );
 }

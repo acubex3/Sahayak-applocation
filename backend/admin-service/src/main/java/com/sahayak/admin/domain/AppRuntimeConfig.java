@@ -66,7 +66,7 @@ public class AppRuntimeConfig {
     private String latestAndroidVersion = "";
     private String minSupportedAndroidVersion = "";
     private String supportEmail = "help.sahayakservice@gmail.com";
-    private String supportPhone = "";
+    private String supportPhone = "8147159681";
     private String activeCities = "";
 
     public static AppRuntimeConfig defaults() {
@@ -86,6 +86,7 @@ public class AppRuntimeConfig {
         c.rewardedFrequency = 1;
         c.paymentTestMode = true;
         c.adTestMode = true;
+        c.supportPhone = "8147159681";
         return c;
     }
 

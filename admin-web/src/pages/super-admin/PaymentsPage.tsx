@@ -23,18 +23,28 @@ export function PaymentsPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedTxn, setSelectedTxn] = useState<PaymentTransaction | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [refundLoadError, setRefundLoadError] = useState('');
 
   const load = async () => {
-    try {
-      const [transactions, refundRequests] = await Promise.all([
-        financeRepository.listPayments(),
-        financeRepository.listRefunds(),
-      ]);
-      setPayments(transactions);
-      setRefunds(refundRequests);
+    const [transactionsResult, refundsResult] = await Promise.allSettled([
+      financeRepository.listPayments(),
+      financeRepository.listRefunds(),
+    ]);
+    if (transactionsResult.status === 'fulfilled') {
+      setPayments(transactionsResult.value);
       setLoadError('');
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Unable to load payment data');
+    } else {
+      setLoadError(transactionsResult.reason instanceof Error
+        ? transactionsResult.reason.message
+        : 'Unable to load payment data');
+    }
+    if (refundsResult.status === 'fulfilled') {
+      setRefunds(refundsResult.value);
+      setRefundLoadError('');
+    } else {
+      setRefundLoadError(refundsResult.reason instanceof Error
+        ? refundsResult.reason.message
+        : 'Unable to load refund data');
     }
   };
 
@@ -49,6 +59,7 @@ export function PaymentsPage() {
         !q ||
         p.id.toLowerCase().includes(q) ||
         p.razorpayOrderId.toLowerCase().includes(q) ||
+        (p.razorpayPaymentId || '').toLowerCase().includes(q) ||
         p.customerName.toLowerCase().includes(q) ||
         (p.bookingId || '').toLowerCase().includes(q);
       const mStatus = statusFilter === 'All' || p.status === statusFilter;
@@ -86,7 +97,7 @@ export function PaymentsPage() {
         <div>
           <h1 className="text-xl font-bold text-gray-900">Payments, Razorpay &amp; Refunds</h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Backend-verified Razorpay transactions and refund records
+            Latest 500 backend-verified payment orders and refund records
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-medium self-start">
@@ -96,6 +107,7 @@ export function PaymentsPage() {
       </div>
 
       {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+      {refundLoadError && <p role="alert" className="text-sm text-amber-700">{refundLoadError}</p>}
       {!loadError && <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <KpiCard label="Transactions" value={payments.length} />
         <KpiCard label="Successful Payments" value={payments.filter((payment) => payment.status === 'Success').length} />
@@ -240,10 +252,10 @@ export function PaymentsPage() {
                     <td className="py-3.5 px-4 text-right">
                       {r.status === 'Pending Approval' || r.status === 'Disputed' ? (
                         <div className="inline-flex gap-2">
-                          <Button size="sm" disabled={Boolean(loadError)} onClick={() => handleSimulateRefund(r, 'Approved')}>
+                          <Button size="sm" disabled={Boolean(refundLoadError)} onClick={() => handleSimulateRefund(r, 'Approved')}>
                             Approve
                           </Button>
-                          <Button size="sm" disabled={Boolean(loadError)} variant="danger-outline" onClick={() => handleSimulateRefund(r, 'Rejected')}>
+                          <Button size="sm" disabled={Boolean(refundLoadError)} variant="danger-outline" onClick={() => handleSimulateRefund(r, 'Rejected')}>
                             Reject
                           </Button>
                         </div>

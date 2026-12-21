@@ -114,6 +114,13 @@ class RequestCard extends StatelessWidget {
           Text(b.service, style: AppText.title.copyWith(fontSize: 14)),
           const SizedBox(height: 3),
           Text('${b.customerName} · ${b.address}', style: AppText.caption),
+          if (b.addressMasked) ...[
+            const SizedBox(height: 3),
+            const Text(
+              'Full address will be visible after you accept',
+              style: AppText.caption,
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             b.requirements,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../app/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
@@ -42,7 +43,17 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(supportTicketsProvider.notifier).refresh());
+    Future.microtask(_refreshTickets);
+  }
+
+  Future<void> _refreshTickets() async {
+    try {
+      await ref.read(supportTicketsProvider.notifier).refresh();
+    } on Exception catch (error) {
+      if (mounted) {
+        showToast(context, 'Could not refresh support requests: $error');
+      }
+    }
   }
 
   @override
@@ -54,6 +65,26 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
 
   Future<void> _emailSupport() =>
       _email(AppConstants.supportEmail, 'SAHAYAK Support Request');
+
+  Future<void> _callSupport() async {
+    final phone = AppConfig.runtimeSupportPhone.trim();
+    if (phone.isEmpty) {
+      showToast(context, 'Support phone number is not available.');
+      return;
+    }
+    final dialable = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    try {
+      final launched = await launchUrl(
+        Uri(scheme: 'tel', path: dialable),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        showToast(context, 'Could not open the phone app. Call $phone');
+      }
+    } on Exception catch (_) {
+      if (mounted) showToast(context, 'Could not call support. Call $phone');
+    }
+  }
 
   Future<void> _email(String address, String subject) async {
     final uri = Uri(
@@ -93,11 +124,10 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
         message:
             'Reference ${ticket.reference}. Our support team will respond shortly.',
       );
-    } catch (_) {
+    } on Exception catch (error) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      showToast(context,
-          'Could not send your request. Check your connection and try again.');
+      showToast(context, 'Could not send your request: $error');
     }
   }
 
@@ -111,6 +141,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
 
     return Scaffold(
       body: ScrollPage(
+        onRefresh: _refreshTickets,
         children: [
           const PageHeader(
             title: 'Help & Support',
@@ -119,6 +150,12 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
           const SectionHeader('Contact Us'),
           MenuCard(
             children: [
+              MenuRow(
+                icon: Icons.phone_outlined,
+                title: 'Call Support',
+                subtitle: AppConfig.runtimeSupportPhone,
+                onTap: _callSupport,
+              ),
               MenuRow(
                 icon: Icons.mail_outline,
                 title: 'Email Support',
@@ -190,8 +227,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
             ),
           ),
           const SectionHeader('Your Support Requests'),
-          for (final t
-              in tickets.where((t) => t.status != SupportTicketStatus.resolved))
+          for (final t in tickets)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: SoftCard(
@@ -204,13 +240,17 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                           child: Text(t.subject, style: AppText.title),
                         ),
                         Tag(
-                          t.status.name.toUpperCase(),
-                          bg: t.status == SupportTicketStatus.resolved
-                              ? AppColors.successBg
-                              : AppColors.infoBg,
-                          fg: t.status == SupportTicketStatus.resolved
-                              ? AppColors.success
-                              : AppColors.info,
+                          _statusLabel(t.status),
+                          bg: switch (t.status) {
+                            SupportTicketStatus.resolved => AppColors.successBg,
+                            SupportTicketStatus.closed => AppColors.border,
+                            _ => AppColors.infoBg,
+                          },
+                          fg: switch (t.status) {
+                            SupportTicketStatus.resolved => AppColors.success,
+                            SupportTicketStatus.closed => AppColors.muted,
+                            _ => AppColors.info,
+                          },
                         ),
                       ],
                     ),
@@ -227,4 +267,11 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
       ),
     );
   }
+
+  String _statusLabel(SupportTicketStatus status) => switch (status) {
+        SupportTicketStatus.open => 'OPEN',
+        SupportTicketStatus.inProgress => 'IN PROGRESS',
+        SupportTicketStatus.resolved => 'RESOLVED',
+        SupportTicketStatus.closed => 'CLOSED',
+      };
 }

@@ -3,21 +3,28 @@ package com.sahayak.auth.web;
 import com.sahayak.auth.domain.UserRole;
 import com.sahayak.auth.domain.User;
 import com.sahayak.auth.repository.UserRepository;
+import com.sahayak.auth.service.AccountErasureService;
+import com.sahayak.auth.service.AuthService;
+import com.sahayak.auth.web.dto.AuthDtos.AdminAccountCredentialsRequest;
 import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
+import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.UUID;
-import java.time.Instant;
 
 /**
  * Called only by admin-service for dashboard counts. Not routed by the gateway; guarded by the X-Internal-Token header.
@@ -48,11 +55,15 @@ public class InternalUserController {
     }
 
     private final UserRepository users;
+    private final AuthService auth;
+    private final AccountErasureService erasure;
     private final String internalToken;
 
-    public InternalUserController(UserRepository users,
+    public InternalUserController(UserRepository users, AuthService auth, AccountErasureService erasure,
                                   @Value("${sahayak.internal.token}") String internalToken) {
         this.users = users;
+        this.auth = auth;
+        this.erasure = erasure;
         this.internalToken = internalToken;
     }
 
@@ -68,7 +79,7 @@ public class InternalUserController {
     public ApiResponse<List<UUID>> idsByRole(@RequestHeader(value = HEADER, required = false) String token,
                                              @RequestParam UserRole role) {
         requireInternalToken(token);
-        return ApiResponse.ok(users.findIdsByRole(role));
+        return ApiResponse.ok(users.findActiveIdsByRole(role));
     }
 
     @GetMapping("/customers")
@@ -88,6 +99,25 @@ public class InternalUserController {
                 .filter(account -> account.getRole() == UserRole.CUSTOMER && !account.isErased())
                 .orElseThrow(() -> ApiException.notFound("Customer not found"));
         return ApiResponse.ok(CustomerAccount.from(user));
+    }
+
+    @PutMapping("/customers/{id}/credentials")
+    public ResponseEntity<Void> updateCustomerCredentials(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id,
+            @Valid @RequestBody AdminAccountCredentialsRequest request) {
+        requireInternalToken(token);
+        auth.updateCredentialsFromAdmin(id, UserRole.CUSTOMER, request.mobile(), request.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/customers/{id}")
+    public ResponseEntity<Void> eraseCustomer(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id) {
+        requireInternalToken(token);
+        erasure.eraseImmediately(id, UserRole.CUSTOMER);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/live-jobs-profile")

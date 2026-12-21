@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -111,6 +112,36 @@ public class AuthService {
         user.changePasswordHash(passwordEncoder.encode(newPassword));
     }
 
+    @Transactional
+    public void updateCredentialsFromAdmin(UUID userId, UserRole role, String rawMobile, String rawPassword) {
+        User user = users.findById(userId)
+                .filter(account -> !account.isErased() && account.getRole() == role)
+                .orElseThrow(() -> ApiException.notFound("Account not found"));
+
+        String mobile = rawMobile == null || rawMobile.isBlank()
+                ? null
+                : Validation.requireIndianMobile(rawMobile);
+        String password = rawPassword == null || rawPassword.isBlank() ? null : rawPassword;
+        if (mobile == null && password == null) {
+            throw ApiException.badRequest("Enter a new mobile number or password");
+        }
+        if (mobile != null && !mobile.equals(user.getMobile())
+                && users.existsByMobileAndIdNot(mobile, userId)) {
+            throw ApiException.conflict("This mobile number is already linked to another account");
+        }
+        if (password != null) {
+            Validation.requirePassword(password);
+            requireResetPassword(password);
+        }
+
+        if (mobile != null && !mobile.equals(user.getMobile())) {
+            user.changeMobileFromAdmin(mobile);
+        }
+        if (password != null) {
+            user.changePasswordHash(passwordEncoder.encode(password));
+        }
+    }
+
     private void requireVerifiedMobile(String phoneToken, String mobile) {
         if (!mobile.equals(firebasePhoneVerifier.verifiedMobile(phoneToken))) {
             throw ApiException.badRequest("The verified number does not match the mobile number entered");
@@ -162,6 +193,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthResponse refresh(String refreshToken) {
         User user = users.findById(jwtService.parseRefreshToken(refreshToken))
+                .filter(candidate -> !candidate.isErased())
                 .orElseThrow(() -> ApiException.unauthorized("Session is no longer valid"));
         requireApprovedPartner(user, user.isGoogleLinked());
         return issueTokens(user);

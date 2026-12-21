@@ -16,6 +16,7 @@ class MyPostedJobsScreen extends ConsumerStatefulWidget {
 
 class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
   int _selectedFilter = 0;
+  final Set<String> _cancelingIds = {};
 
   static const _filters = [
     'All',
@@ -81,7 +82,7 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'My Posted Jobs',
+                      'My Posted Work',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -93,7 +94,7 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                     onPressed: () => context.push('/live-jobs/post'),
                     icon: const Icon(Icons.add, size: 15),
                     label: const Text(
-                      'Post Work Job',
+                      'Post Work',
                       style:
                           TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
@@ -113,7 +114,7 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
               // Info Banner
               const LiveJobsInfoBanner(
                 message:
-                    'Post jobs, find workers and manage your requirements without any posting or hiring fees.',
+                    'Post work, find workers and manage your requirements without any posting or hiring fees.',
               ),
               const SizedBox(height: 14),
 
@@ -129,7 +130,7 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: LiveJobsMetricTile(
-                      label: 'Active Jobs',
+                      label: 'Active Work',
                       value: '${summary.activeJobs}',
                     ),
                   ),
@@ -170,7 +171,7 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                     child: Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text(
-                        'No posted jobs match this filter.',
+                        'No posted work matches this filter.',
                         style: TextStyle(color: LiveJobsColors.textSecondary),
                       ),
                     ),
@@ -229,6 +230,8 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                             ),
                           ),
                           const SizedBox(height: 5),
+                          LiveJobsStatusPill.softGreen(job.category),
+                          const SizedBox(height: 8),
                           Text(
                             '${job.acceptedCount} of ${job.totalVacancies} workers accepted • ${job.remainingVacancies} vacancies left • ${job.durationDays} Days • ₹${job.dailyRateInr}/day',
                             style: const TextStyle(
@@ -249,9 +252,12 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                               ),
                               const SizedBox(width: 10),
                               LiveJobsOutlinedButton(
-                                label: 'Cancel',
-                                onPressed: job.status ==
-                                            LiveJobStatus.completed ||
+                                isLoading: _cancelingIds.contains(job.id),
+                                label: _cancelingIds.contains(job.id)
+                                    ? 'Cancelling...'
+                                    : 'Cancel',
+                                onPressed: _cancelingIds.contains(job.id) ||
+                                        job.status == LiveJobStatus.completed ||
                                         job.status == LiveJobStatus.cancelled ||
                                         job.status == LiveJobStatus.inProgress
                                     ? null
@@ -261,7 +267,10 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                                           context,
                                           job.title,
                                         );
-                                        if (confirmed == true) {
+                                        if (confirmed == true &&
+                                            !_cancelingIds.contains(job.id)) {
+                                          setState(
+                                              () => _cancelingIds.add(job.id));
                                           try {
                                             await ref
                                                 .read(liveJobsActionsProvider)
@@ -271,7 +280,7 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                                                 .showSnackBar(
                                               const SnackBar(
                                                 content: Text(
-                                                    'Job cancelled. Accepted workers have been notified.'),
+                                                    'Work cancelled. Accepted workers have been notified.'),
                                               ),
                                             );
                                           } on Exception catch (error) {
@@ -280,8 +289,13 @@ class _MyPostedJobsScreenState extends ConsumerState<MyPostedJobsScreen> {
                                                 .showSnackBar(
                                               SnackBar(
                                                   content: Text(
-                                                      'Could not cancel job: $error')),
+                                                      'Could not cancel work: $error')),
                                             );
+                                          } finally {
+                                            if (mounted) {
+                                              setState(() =>
+                                                  _cancelingIds.remove(job.id));
+                                            }
                                           }
                                         }
                                       },

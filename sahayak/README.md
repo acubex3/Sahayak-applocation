@@ -100,6 +100,9 @@ admin/backend ad configuration remains available for API compatibility.
 
 ## 4. Building a Release APK / App Bundle
 ```bash
+# Production ARM64 APK (the release default is production unless overridden)
+flutter build apk --release --target-platform android-arm64 --dart-define=APP_ENV=prod --dart-define=API_BASE_URL=https://54-253-204-153.sslip.io/api/v1
+
 # Split APKs per CPU architecture (~20–25 MB each)
 flutter build apk --release --split-per-abi
 

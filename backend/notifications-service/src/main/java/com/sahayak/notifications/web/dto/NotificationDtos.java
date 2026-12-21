@@ -46,7 +46,7 @@ public final class NotificationDtos {
             @NotBlank @Size(max = 1000) String body) {
     }
 
-    public record BroadcastDto(int created) {
+    public record BroadcastDto(int created, boolean pushConfigured, int pushDevices, int pushSent, int pushFailed) {
     }
 
     public record RegisterDeviceRequest(

@@ -30,7 +30,7 @@ class WorkerProfileScreen extends ConsumerWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Profile details are available from the job’s accepted workers list.',
+              'Profile details are available from this work’s accepted workers list.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -76,12 +76,14 @@ class WorkerProfileScreen extends ConsumerWidget {
                             );
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Safety report submitted.')),
+                          const SnackBar(
+                              content: Text('Safety report submitted.')),
                         );
                       } on Exception catch (error) {
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Could not submit report: $error')),
+                          SnackBar(
+                              content: Text('Could not submit report: $error')),
                         );
                       }
                     },
@@ -152,8 +154,9 @@ class WorkerProfileScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: LiveJobsMetricTile(
-                            label: 'Jobs Done',
-                            value: worker.jobsCompleted?.toString() ?? 'Not listed',
+                            label: 'Work Done',
+                            value: worker.jobsCompleted?.toString() ??
+                                'Not listed',
                             valueFirst: true,
                           ),
                         ),
@@ -169,7 +172,8 @@ class WorkerProfileScreen extends ConsumerWidget {
                   children: [
                     const Text(
                       'About & Skills',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
                     Text(

@@ -9,7 +9,7 @@ import '../services/phone_verification.dart';
 import '../theme/app_colors.dart';
 import '../validators/validators.dart';
 import 'common.dart';
-import 'otp_dialog.dart' show otpLength;
+import 'otp_dialog.dart' show OtpDeliveryHint, otpLength;
 
 /// Phone number field with the OTP entry shown right below it.
 /// [onChanged] reports the Firebase token once verified, and null when the number is edited.
@@ -201,7 +201,8 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
           suffix: verified
               ? const Padding(
                   padding: EdgeInsets.only(right: 12),
-                  child: Icon(Icons.verified, color: AppColors.success, size: 22),
+                  child:
+                      Icon(Icons.verified, color: AppColors.success, size: 22),
                 )
               : TextButton(
                   onPressed: busy || _step == _Step.otpSent && _seconds > 0
@@ -253,7 +254,8 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
                   decoration: InputDecoration(
                     counterText: '',
                     hintText: 'Enter $otpLength-digit OTP',
-                    hintStyle: const TextStyle(fontSize: 12.5, letterSpacing: 0),
+                    hintStyle:
+                        const TextStyle(fontSize: 12.5, letterSpacing: 0),
                     prefixIcon: const Icon(Icons.sms_outlined, size: 18),
                     filled: true,
                     fillColor: Colors.white,
@@ -282,6 +284,7 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
               AppButton(
                 label: _step == _Step.confirming ? 'Checking...' : 'Confirm',
                 onPressed: busy ? null : _confirm,
+                isLoading: _step == _Step.confirming,
                 expand: false,
                 height: 46,
               ),
@@ -293,6 +296,10 @@ class _PhoneVerifyFieldState extends State<PhoneVerifyField> {
               'OTP sent by SMS. It can take up to a minute.',
               style: TextStyle(fontSize: 11, color: AppColors.muted),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 0, 0),
+            child: OtpDeliveryHint(resendAvailable: _seconds == 0),
           ),
         ],
         if (_error != null)

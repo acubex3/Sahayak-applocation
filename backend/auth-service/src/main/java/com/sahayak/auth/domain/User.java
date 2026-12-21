@@ -169,6 +169,11 @@ public class User {
         this.mobileVerified = true;
     }
 
+    public void changeMobileFromAdmin(String newMobile) {
+        this.mobile = newMobile;
+        this.mobileVerified = false;
+    }
+
     public void markMobileVerified() {
         this.mobileVerified = true;
     }

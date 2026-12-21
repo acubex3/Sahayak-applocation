@@ -191,29 +191,42 @@ class OrDivider extends StatelessWidget {
 /// Google button only (Apple and Facebook were removed from the UI). Real sign-in needs backend + provider
 /// setup, so for now they show a "coming soon" message.
 class SocialButtons extends StatelessWidget {
-  const SocialButtons({super.key, this.onGoogle});
+  const SocialButtons({super.key, this.onGoogle, this.isLoading = false});
 
   final VoidCallback? onGoogle;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     Widget btn(Widget icon, String label) => Semantics(
-      button: true,
-      label: 'Continue with $label',
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Material(
-          color: Colors.white,
-          shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onGoogle ?? () => showComingSoon(context, '$label sign-in'),
-            child: Center(child: icon),
+          button: true,
+          label: 'Continue with $label',
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Material(
+              color: Colors.white,
+              shape:
+                  const CircleBorder(side: BorderSide(color: AppColors.border)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: isLoading
+                    ? null
+                    : onGoogle ??
+                        () => showComingSoon(context, '$label sign-in'),
+                child: Center(
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : icon,
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        );
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,

@@ -2,11 +2,15 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/config/app_config.dart';
-import '../../core/widgets/common.dart';
+import '../../app/routes/route_names.dart';
 import '../../core/network/api_endpoints.dart';
+import '../../core/errors/app_exceptions.dart';
 import '../../core/services/razorpay_service.dart';
+import '../../core/widgets/app_dialogs.dart';
+import '../../core/widgets/common.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -23,30 +27,80 @@ Future<PaymentRecord?> showRazorpayCheckout(
   double commissionRate = 0.10,
   String? referenceLabel,
 }) async {
+  Future<void> showPaymentAlert(String title, String message) async {
+    if (!context.mounted) return;
+    await showAppAlertDialog(
+      context,
+      title: title,
+      message: message,
+      primaryLabel: 'View payment history',
+      onPrimary: () => context.go(RouteNames.payments),
+    );
+  }
+
   if (!AppConfig.paymentRuntimeConfigLoaded) {
-    showToast(context,
-        'Online payments are unavailable until secure payment verification is configured.');
+    await showPaymentAlert(
+      'Payment gateway not configured',
+      'Online payments are unavailable until secure payment verification is configured.',
+    );
     return null;
   }
   if (!AppConfig.paymentsEnabled ||
       AppConfig.paymentMode == 'FREE' ||
       AppConfig.paymentMode == 'PAY_AFTER_SERVICE') {
     showToast(
-        context, 'Online payment is not required in the current payment mode.');
+      context,
+      'Online payment is not required in the current payment mode.',
+    );
     return null;
   }
   if (AppConfig.paymentMode != 'ONLINE' ||
       AppConfig.paymentGateway != 'RAZORPAY' ||
       AppConfig.runtimeRazorpayKeyId.isEmpty) {
-    showToast(context,
-        'Online payments are unavailable until secure payment verification is configured.');
+    await showPaymentAlert(
+      'Payment gateway not configured',
+      'Online payments are unavailable until secure payment verification is configured.',
+    );
     return null;
   }
   final purposeCode = switch (purpose) {
     PaymentPurpose.booking => 'BOOKING',
     PaymentPurpose.commissionSettlement => 'COMMISSION_SETTLEMENT',
     PaymentPurpose.subscription => 'SUBSCRIPTION',
+    PaymentPurpose.liveWorkPostSubscription => 'LIVE_WORK_POST_SUBSCRIPTION',
+    PaymentPurpose.liveWorkAcceptSubscription => 'LIVE_WORK_ACCEPT_SUBSCRIPTION',
   };
+  var paymentSubmitted = false;
+  String? localOrderId;
+  PaymentRecord? fallbackRecord;
+
+  Future<PaymentRecord?> resolveAfterSubmission() async {
+    final latest = await _refreshPaymentStatus(ref, localOrderId);
+    final record = latest ?? fallbackRecord;
+    if (record?.status == PaymentStatus.paid) {
+      ref.read(paymentHistoryProvider.notifier).recordVerified(record!);
+      return record;
+    }
+    if (record?.status == PaymentStatus.failed) {
+      await showPaymentAlert(
+        'Payment failed',
+        'Payment could not be completed. No subscription was activated.',
+      );
+      return record;
+    }
+    final isSubscription = purpose == PaymentPurpose.subscription ||
+        purpose == PaymentPurpose.liveWorkPostSubscription ||
+        purpose == PaymentPurpose.liveWorkAcceptSubscription;
+    await showPaymentAlert(
+      isSubscription
+          ? 'Payment received, activating your plan'
+          : 'Payment received, confirming it',
+      isSubscription
+          ? 'Your payment was received. We are confirming it with Razorpay and refreshing your subscription status.'
+          : 'Your payment was received. We are confirming it with Razorpay. Check payment history before trying again.',
+    );
+    return record;
+  }
 
   try {
     final api = ref.read(apiClientProvider);
@@ -62,9 +116,16 @@ Future<PaymentRecord?> showRazorpayCheckout(
       idempotencyKey: idempotencyKey,
     );
     final order = orderResponse['data'] as Map<String, dynamic>;
-    final localOrderId = order['id'] as String;
+    localOrderId = order['id'] as String;
     final gatewayOrderId = order['orderId'] as String;
     final orderAmount = (order['amountInr'] as num).toInt();
+    final publicKeyId = order['publicKeyId'] as String?;
+    if (publicKeyId == null ||
+        publicKeyId.isEmpty ||
+        publicKeyId != AppConfig.runtimeRazorpayKeyId) {
+      throw StateError('The payment order key does not match the configured gateway.');
+    }
+    fallbackRecord = PaymentRecord.fromJson(order);
     if (orderAmount <= 0 || gatewayOrderId.isEmpty) {
       throw StateError('The payment order is invalid.');
     }
@@ -77,37 +138,120 @@ Future<PaymentRecord?> showRazorpayCheckout(
       userName: userName,
       userEmail: userEmail,
       userPhone: userPhone,
+      onExternalWallet: (walletName) {
+        if (context.mounted) {
+          showToast(
+            context,
+            '$walletName selected. Complete the payment in your wallet.',
+          );
+        }
+      },
     );
-    if (result.status != PaymentStatus.paid ||
-        result.paymentId == null ||
-        result.signature == null) {
-      if (context.mounted && result.status == PaymentStatus.failed) {
-        showToast(context, result.errorMessage ?? 'Payment was not completed.');
+    if (result.status != PaymentStatus.paid) {
+      if (context.mounted && result.status == PaymentStatus.cancelled) {
+        showToast(context, 'Payment cancelled. No payment was recorded.');
+      } else if (result.status == PaymentStatus.failed) {
+        await showPaymentAlert(
+          'Payment failed',
+          'Payment could not be completed. No subscription was activated.',
+        );
       }
       return null;
+    }
+    paymentSubmitted = true;
+    final paymentId = result.paymentId;
+    final signature = result.signature;
+    if (paymentId == null ||
+        paymentId.isEmpty ||
+        signature == null ||
+        signature.isEmpty) {
+      throw StateError('Payment confirmation details are incomplete.');
     }
 
     final verification = await api.post(
       ApiEndpoints.paymentVerify,
       body: {
         'orderId': localOrderId,
-        'paymentId': result.paymentId,
-        'signature': result.signature,
+        'paymentId': paymentId,
+        'signature': signature,
       },
     );
     final record = PaymentRecord.fromJson(
       verification['data'] as Map<String, dynamic>,
     );
+    if (record.status == PaymentStatus.failed) {
+      await showPaymentAlert(
+        'Payment failed',
+        'Payment verification failed. No subscription was activated.',
+      );
+      return null;
+    }
     if (record.status != PaymentStatus.paid || record.paymentId == null) {
-      throw StateError('Payment verification was not confirmed.');
+      return resolveAfterSubmission();
     }
     ref.read(paymentHistoryProvider.notifier).recordVerified(record);
     return record;
-  } catch (_) {
-    if (context.mounted) {
-      showToast(
-          context, 'Payment could not be verified. No payment was recorded.');
+  } on AppException catch (error) {
+    if (context.mounted && paymentSubmitted) {
+      return resolveAfterSubmission();
+    } else if (context.mounted) {
+      final statusCode = error.statusCode;
+      if (statusCode != null && statusCode >= 500) {
+        await showPaymentAlert(
+          'Unable to start payment',
+          'The payment service failed before Razorpay checkout opened (HTTP $statusCode). No payment was charged. Please try again later.',
+        );
+      } else {
+        await showPaymentAlert('Unable to start payment', error.message);
+      }
+    }
+    return null;
+  } on StateError {
+    if (context.mounted && paymentSubmitted) {
+      return resolveAfterSubmission();
+    } else if (context.mounted) {
+      await showPaymentAlert(
+        'Payment failed',
+        'Payment could not be completed. Please try again.',
+      );
     }
     return null;
   }
+}
+
+Future<PaymentRecord?> _refreshPaymentStatus(
+  WidgetRef ref,
+  String? localOrderId,
+) async {
+  if (localOrderId == null) return null;
+  PaymentRecord? latest;
+  for (var attempt = 0; attempt < 5; attempt++) {
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .get(ApiEndpoints.paymentHistory);
+      final rows = response['data'];
+      if (rows is List) {
+        for (final item in rows) {
+          if (item is Map<String, dynamic> && item['id'] == localOrderId) {
+            latest = PaymentRecord.fromJson(item);
+            if (latest.status == PaymentStatus.paid ||
+                latest.status == PaymentStatus.failed ||
+                latest.status == PaymentStatus.refundPending ||
+                latest.status == PaymentStatus.refunded ||
+                latest.status == PaymentStatus.refundFailed) {
+              return latest;
+            }
+            break;
+          }
+        }
+      }
+    } on AppException {
+      // Payment history may be briefly unavailable while the provider webhook is pending.
+    }
+    if (attempt < 4) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+  }
+  return latest;
 }

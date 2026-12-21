@@ -7,9 +7,11 @@ import '../../core/errors/app_exceptions.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/city_label.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
 import '../../data/free_quota.dart';
@@ -19,6 +21,32 @@ import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
 import '../home/live_jobs_banner.dart';
 import 'partner_widgets.dart';
+
+void _showSahayakFullAddress(BuildContext context, String address) {
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Full Address'),
+      content: SingleChildScrollView(
+        child: Text(address.isEmpty ? 'No saved address yet.' : address),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Done'),
+        ),
+      ],
+    ),
+  );
+}
+
+String _ratingLabel(AsyncValue<Sahayak>? summary) {
+  if (summary == null || summary.isLoading) return '...';
+  if (summary.hasError) return 'Unavailable';
+  final sahayak = summary.valueOrNull;
+  if (sahayak == null || sahayak.reviewCount == 0) return 'New';
+  return '${sahayak.rating.toStringAsFixed(1)} ★';
+}
 
 class PartnerListingBanner extends ConsumerWidget {
   const PartnerListingBanner({super.key});
@@ -87,6 +115,9 @@ class PartnerHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
+    final profile = ref.watch(sahayakProfileProvider).valueOrNull;
+    final ratingSummary =
+        session.id.isEmpty ? null : ref.watch(sahayakProvider(session.id));
     final all = ref.watch(partnerBookingsProvider);
     final loadState = ref.watch(bookingLoadStateProvider);
     final store = ref.read(bookingStoreProvider.notifier);
@@ -148,10 +179,7 @@ class PartnerHomeScreen extends ConsumerWidget {
                     size: 46,
                     ring: true,
                     bg: Colors.white,
-                    photoPath: ref
-                        .watch(sahayakProfileProvider)
-                        .valueOrNull
-                        ?.photoPath,
+                    photoPath: profile?.photoPath,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -166,15 +194,41 @@ class PartnerHomeScreen extends ConsumerWidget {
                             color: Colors.white,
                           ),
                         ),
-                        Text(
-                          ref
-                                  .watch(sahayakProfileProvider)
-                                  .valueOrNull
-                                  ?.locationLabel ??
-                              '',
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            color: Color(0xFFDDEFD8),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _showSahayakFullAddress(
+                              context,
+                              profile?.serviceAddress ?? '',
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.location_on_outlined,
+                                    size: 12,
+                                    color: Color(0xFFDDEFD8),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Flexible(
+                                    child: Text(
+                                      areaCityLabel(
+                                        profile?.locationLabel,
+                                        profile?.serviceAddress,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        color: Color(0xFFDDEFD8),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -191,8 +245,8 @@ class PartnerHomeScreen extends ConsumerWidget {
                       'Today',
                       mono: true),
                   _stat(bookingsUnavailable ? '--' : '$totalCompleted',
-                      'Jobs Done'),
-                  _stat('4.9 ★', 'Rating'),
+                      'Bookings Done'),
+                  _stat(_ratingLabel(ratingSummary), 'Rating'),
                 ],
               ),
             ],
@@ -200,6 +254,7 @@ class PartnerHomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 10),
         FreeClientsCard(quota: FreeQuota.of(all)),
+        const AdBanner(position: 'SAHAYAK_HOME'),
         const SizedBox(height: 16),
         const LiveJobsBanner(),
         SectionHeader(

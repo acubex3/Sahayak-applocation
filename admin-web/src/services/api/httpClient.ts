@@ -19,7 +19,6 @@ class HttpClient {
   private getAuthHeaders(): HeadersInit {
     const token = localStorage.getItem('sahayak_admin_token');
     return {
-      'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
   }
@@ -31,6 +30,7 @@ class HttpClient {
       response = await fetch(url, {
         ...options,
         headers: {
+          ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
           ...this.getAuthHeaders(),
           ...(options.headers || {}),
         },
@@ -97,6 +97,12 @@ class HttpClient {
       method: 'POST',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+  }
+
+  postFile<T>(path: string, file: File): Promise<T> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.request<T>(path, { method: 'POST', body });
   }
 
   put<T>(path: string, body?: unknown): Promise<T> {

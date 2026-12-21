@@ -19,7 +19,7 @@ class IncomingBookingAlertService {
     try {
       await _player.setReleaseMode(ReleaseMode.loop);
       await _player.setVolume(0.65);
-      await _player.play(AssetSource('audio/incoming_booking.wav'));
+      await _player.play(AssetSource('audio/incoming_booking.mp3'));
       await Vibration.vibrate(pattern: [0, 500, 300, 500], repeat: 0);
     } catch (error, stackTrace) {
       debugPrint('Incoming booking alert could not start: $error\n$stackTrace');

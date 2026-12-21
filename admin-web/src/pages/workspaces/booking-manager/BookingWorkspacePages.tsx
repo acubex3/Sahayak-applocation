@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -113,7 +113,7 @@ export function BookingWorkspacePage({ view }: { view: BookingMgrView }) {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <KpiCard label="Total Bookings" value={bookings.length} />
           <KpiCard
-            label="Active Jobs"
+            label="Active Bookings"
             value={bookings.filter((b) => ['Accepted', 'On the Way', 'In Progress'].includes(b.status)).length}
             valueClassName="text-[#0B4619]"
           />
@@ -146,7 +146,8 @@ export function BookingWorkspacePage({ view }: { view: BookingMgrView }) {
             </thead>
             <tbody className="divide-y divide-[#EEF0EC] text-xs">
               {filtered.map((b) => (
-                <tr key={b.id} className="hover:bg-[#F8FAF7]">
+                <Fragment key={b.id}>
+                <tr className="hover:bg-[#F8FAF7]">
                   <td className="py-3.5 px-4 font-semibold text-gray-900">{b.id}</td>
                   <td className="py-3.5 px-3">{b.customerName}</td>
                   <td className="py-3.5 px-3 text-gray-700">{b.sahayakName || 'Unassigned'}</td>
@@ -158,9 +159,9 @@ export function BookingWorkspacePage({ view }: { view: BookingMgrView }) {
                   <td className="py-3.5 px-3"><StatusBadge status={b.status} /></td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="inline-flex gap-1.5">
-                      {view === 'cancellations' && b.status !== 'Cancelled' && (
+                      {view === 'cancellations' && b.cancellationRequested && b.status !== 'Cancelled' && (
                         <Button size="sm" variant="danger-outline" onClick={() => handleApproveCancel(b)}>
-                          Approve Cancel
+                          Admin Cancel
                         </Button>
                       )}
                       {view === 'rescheduling' && (
@@ -181,6 +182,15 @@ export function BookingWorkspacePage({ view }: { view: BookingMgrView }) {
                     </div>
                   </td>
                 </tr>
+                {view === 'cancellations' && b.cancellationRequested && (
+                  <tr className="bg-amber-50">
+                    <td colSpan={7} className="px-4 py-2 text-xs text-gray-700">
+                      <strong>Cancellation requested:</strong> {b.cancellationReason || 'No reason provided'}
+                      {b.cancellationResponseNote && <> — {b.cancellationResponseNote}</>}
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

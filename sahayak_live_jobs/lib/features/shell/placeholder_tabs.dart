@@ -29,12 +29,12 @@ class HomePlaceholderTab extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Standalone launcher tab. Tap below to jump to Live Jobs.',
+                'Standalone launcher tab. Tap below to open Live Work.',
                 style: TextStyle(color: LiveJobsColors.textSecondary),
               ),
               const SizedBox(height: 14),
               LiveJobsPrimaryButton(
-                label: 'Open Live Jobs',
+                label: 'Open Live Work',
                 onPressed: () => context.go('/live-jobs'),
               ),
             ],
@@ -85,7 +85,7 @@ class SettingsPlaceholderTab extends StatelessWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.assignment_outlined),
-                  title: const Text('My Posted Jobs (Client)'),
+                  title: const Text('My Posted Work (Client)'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/live-jobs/my-posted'),
                 ),
@@ -97,7 +97,7 @@ class SettingsPlaceholderTab extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: const Text('Live Jobs Earnings'),
+                  title: const Text('Live Work Earnings'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/live-jobs/earnings'),
                 ),

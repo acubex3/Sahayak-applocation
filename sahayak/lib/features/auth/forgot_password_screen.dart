@@ -157,6 +157,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         AppButton(
           label: _busy ? 'Sending...' : 'Send OTP',
           onPressed: _busy ? null : _verifyMobile,
+          isLoading: _busy,
           height: 46,
         ),
       ];
@@ -260,6 +261,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       AppButton(
         label: _busy ? 'Saving...' : 'Update Password',
         onPressed: _busy ? null : _savePassword,
+        isLoading: _busy,
         height: 46,
       ),
     ];

@@ -86,15 +86,18 @@ public class BookingService {
     private final Clock clock;
     private final BookingLocationRepository locations;
     private final PartnerAccessService access;
+    private final UserAccessService userAccess;
     private final SubscriptionExpiryFollowUpScheduler expiryFollowUps;
     private final PaymentConfigClient paymentConfig;
+    private final PaymentService payments;
     private final SecureRandom random = new SecureRandom();
 
     public BookingService(BookingRepository bookings, PartnerLinkRepository partnerLinks,
                           CatalogueClient catalogue, OutboxService outbox,
                           BookingProperties properties, Clock clock, BookingLocationRepository locations,
-                          PartnerAccessService access, SubscriptionExpiryFollowUpScheduler expiryFollowUps,
-                          PaymentConfigClient paymentConfig) {
+                          PartnerAccessService access, UserAccessService userAccess,
+                          SubscriptionExpiryFollowUpScheduler expiryFollowUps,
+                          PaymentConfigClient paymentConfig, PaymentService payments) {
         this.bookings = bookings;
         this.partnerLinks = partnerLinks;
         this.catalogue = catalogue;
@@ -103,8 +106,10 @@ public class BookingService {
         this.clock = clock;
         this.locations = locations;
         this.access = access;
+        this.userAccess = userAccess;
         this.expiryFollowUps = expiryFollowUps;
         this.paymentConfig = paymentConfig;
+        this.payments = payments;
     }
 
     public BookingDto create(AuthUser user, CreateBookingRequest req) {
@@ -152,7 +157,7 @@ public class BookingService {
         bookings.save(booking);
         notifyPartner(booking, JOB_ALERT, "New booking request",
                 booking.getReference() + " for " + booking.getService() + " is waiting for your response");
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     private BookingPaymentStatus bookingPaymentStatus() {
@@ -187,12 +192,23 @@ public class BookingService {
                     ? Page.empty(pageable)
                     : bookings.findBySahayakIdOrderByScheduledAtDesc(sahayakId.get(), pageable);
         }
-        return PageDto.from(result.map(BookingDto::from), page, limit);
+        return PageDto.from(result.map(booking -> toDto(booking, user)), page, limit);
     }
 
     @Transactional(readOnly = true)
     public BookingDto get(AuthUser user, UUID id) {
-        return BookingDto.from(visible(user, id));
+        Booking booking = bookingOrThrow(id);
+        if (user.isPartner()) {
+            boolean assigned = linkedSahayakId(user)
+                    .filter(booking.getSahayakId()::equals)
+                    .isPresent();
+            if (!assigned) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Booking is not assigned to this Sahayak");
+            }
+        } else if (!user.isCustomer() || !booking.isOwnedBy(user.id())) {
+            throw ApiException.notFound("Booking not found");
+        }
+        return toDto(booking, user);
     }
 
     public byte[] invoice(AuthUser user, UUID id) {
@@ -215,7 +231,7 @@ public class BookingService {
             notifyCustomer(booking, UPDATE, "New price offer", booking.getReference() + " has a new price offer");
         }
         bookings.flush();
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public BookingDto agreePrice(AuthUser user, UUID id, UUID offerId) {
@@ -230,7 +246,7 @@ public class BookingService {
             notifyCustomer(booking, UPDATE, "Price agreed", booking.getReference() + " price offer was accepted");
         }
         bookings.flush();
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public BookingDto accept(AuthUser user, UUID id, Long expectedVersion) {
@@ -242,13 +258,16 @@ public class BookingService {
         Instant now = clock.instant();
         booking.checkPriceForAcceptance(expectedVersion);
         if (booking.isPriceAgreementEnabled()) access.requireAccess(user.id());
+        if (userAccess.consumeClientBookingFreeAccess(booking.getCustomerId())) {
+            booking.markClientFreeBookingAccessUsed();
+        }
         booking.moveTo(ACCEPTED, "Accepted by sahayak", now);
         booking.markAccepted(now);
         booking.attachSahayakPhone(sahayakPhone);
         notifyCustomer(booking, BOOKING, "Booking accepted",
                 booking.getReference() + " was accepted by " + booking.getSahayakName());
         bookings.flush();
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public BookingDto decline(AuthUser user, UUID id, String reason) {
@@ -257,18 +276,48 @@ public class BookingService {
         booking.declineWith(clean(reason));
         notifyCustomer(booking, BOOKING, "Booking declined",
                 booking.getReference() + " was declined by " + booking.getSahayakName());
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public BookingDto cancel(AuthUser user, UUID id) {
+        return cancel(user, id, null);
+    }
+
+    public BookingDto cancel(AuthUser user, UUID id, String reason) {
         Booking booking = customerBooking(user, id);
-        if (booking.getStatus() != PENDING) {
-            throw ApiException.conflict("This booking has been accepted and can no longer be cancelled");
+        if (booking.getStatus() == PENDING) {
+            payments.refundBookingPayment(id);
+            booking.moveTo(CANCELLED, "Cancelled by customer before Sahayak acceptance", clock.instant());
+            notifyPartner(booking, JOB_ALERT, "Booking cancelled",
+                    booking.getReference() + " was cancelled by the customer");
+        } else if (booking.canRequestCustomerCancellation()) {
+            booking.requestCancellation(clean(reason), clock.instant());
+            notifyPartner(booking, JOB_ALERT, "Cancellation requested",
+                    booking.getReference() + " cancellation request: " + clean(reason));
+        } else {
+            throw ApiException.conflict("Cancellation can only be requested before the service starts");
         }
-        booking.moveTo(CANCELLED, "Cancelled by customer", clock.instant());
-        notifyPartner(booking, JOB_ALERT, "Booking cancelled",
-                booking.getReference() + " was cancelled by the customer");
-        return BookingDto.from(booking);
+        return toDto(booking, user);
+    }
+
+    public BookingDto respondToCancellation(AuthUser user, UUID id, boolean approved, String note) {
+        Booking booking = partnerBooking(user, id);
+        Instant now = clock.instant();
+        if (approved) {
+            payments.refundBookingPayment(id);
+        }
+        booking.respondToCancellation(approved, clean(note), now);
+        if (approved) {
+            booking.moveTo(CANCELLED, "Cancellation approved by Sahayak", now);
+            notifyCustomer(booking, BOOKING, "Cancellation approved",
+                    booking.getReference() + " was cancelled by the Sahayak");
+            notifyPartner(booking, JOB_ALERT, "Booking cancelled",
+                    booking.getReference() + " was cancelled after your approval");
+        } else {
+            notifyCustomer(booking, UPDATE, "Cancellation declined",
+                    booking.getReference() + " remains active and the agreed service charge still applies");
+        }
+        return toDto(booking, user);
     }
 
     public BookingDto reschedule(AuthUser user, UUID id, Instant newTime) {
@@ -315,6 +364,7 @@ public class BookingService {
 
     public BookingDto adminCancel(UUID id, String note) {
         Booking booking = bookingOrThrow(id);
+        payments.refundBookingPayment(id);
         booking.forceCancel(note, clock.instant());
         notifyCustomer(booking, BOOKING, "Booking cancelled",
                 booking.getReference() + " was cancelled by support");
@@ -327,13 +377,18 @@ public class BookingService {
         return bookings.findById(id).orElseThrow(() -> ApiException.notFound("Booking not found"));
     }
 
+    private BookingDto toDto(Booking booking, AuthUser user) {
+        boolean maskAddress = user.isPartner() && !booking.addressVisibleToSahayak();
+        return BookingDto.from(booking, maskAddress);
+    }
+
     public BookingDto travel(AuthUser user, UUID id, int etaMinutes) {
         Booking booking = partnerBooking(user, id);
         booking.moveTo(ON_THE_WAY, "On the way", clock.instant());
         booking.recordEta(etaMinutes);
         notifyCustomer(booking, UPDATE, "Sahayak is on the way",
                 "Estimated arrival in " + etaMinutes + " minutes");
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public BookingDto arrive(AuthUser user, UUID id) {
@@ -343,7 +398,7 @@ public class BookingService {
         issueOtp(booking, START, now);
         notifyCustomer(booking, UPDATE, "Sahayak has arrived",
                 "Share your start OTP to begin the work");
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     @Transactional(readOnly = true)
@@ -364,7 +419,7 @@ public class BookingService {
         bookings.flush();
         catalogue.publishReview(booking.getSahayakId(), booking.getId().toString(),
                 booking.getCustomerName(), stars, booking.getReviewText());
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     private void requireRated(Booking booking) {
@@ -402,7 +457,7 @@ public class BookingService {
         booking.markStarted(now);
         notifyCustomer(booking, UPDATE, "Work has started",
                 booking.getReference() + " is in progress");
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public BookingDto submitCompletion(AuthUser user, UUID id, CompletionRequest req) {
@@ -427,7 +482,7 @@ public class BookingService {
         issueOtp(booking, COMPLETION, now);
         notifyCustomer(booking, UPDATE, "Work is complete",
                 "Share your completion OTP to close the job, total " + booking.completionTotal());
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -442,7 +497,7 @@ public class BookingService {
         notifyCustomer(booking, UPDATE, "Booking completed",
                 booking.getReference() + " is complete. Thank you for using Sahayak");
         expiryFollowUps.schedule(booking, now);
-        return BookingDto.from(booking);
+        return toDto(booking, user);
     }
 
     public LocationDto shareLocation(AuthUser user, UUID id, LocationUpdateRequest req) {

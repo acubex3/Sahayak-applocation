@@ -23,8 +23,11 @@ import java.util.UUID;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PaymentOrder {
-    public enum Purpose { BOOKING, COMMISSION_SETTLEMENT, SUBSCRIPTION }
-    public enum Status { CREATED, PAID }
+    public enum Purpose {
+        BOOKING, COMMISSION_SETTLEMENT, SUBSCRIPTION,
+        LIVE_WORK_POST_SUBSCRIPTION, LIVE_WORK_ACCEPT_SUBSCRIPTION
+    }
+    public enum Status { CREATED, PAID, REFUND_PENDING, REFUNDED, REFUND_FAILED, FAILED }
 
     @Id
     private UUID id;
@@ -64,6 +67,15 @@ public class PaymentOrder {
     @Column(name = "paid_at")
     private Instant paidAt;
 
+    @Column(name = "failure_reason", length = 500)
+    private String failureReason;
+
+    @Column(name = "gateway_refund_id", length = 128)
+    private String gatewayRefundId;
+
+    @Column(name = "refund_status", length = 32)
+    private String refundStatus;
+
     public PaymentOrder(UUID id, UUID userId, String idempotencyKey, Purpose purpose,
                         String referenceId, int amountInr, String gateway, Instant createdAt) {
         this.id = id;
@@ -84,6 +96,24 @@ public class PaymentOrder {
     public void markPaid(String gatewayPaymentId, Instant paidAt) {
         this.gatewayPaymentId = gatewayPaymentId;
         this.paidAt = paidAt;
+        this.failureReason = null;
         this.status = Status.PAID;
+    }
+
+    public void markFailed(String reason) {
+        this.failureReason = reason == null ? "Payment verification failed"
+                : reason.substring(0, Math.min(reason.length(), 500));
+        this.status = Status.FAILED;
+    }
+
+    public void markRefund(String refundId, String providerStatus) {
+        this.gatewayRefundId = refundId;
+        this.refundStatus = providerStatus;
+        this.failureReason = null;
+        this.status = switch (providerStatus.toLowerCase(java.util.Locale.ROOT)) {
+            case "processed" -> Status.REFUNDED;
+            case "failed" -> Status.REFUND_FAILED;
+            default -> Status.REFUND_PENDING;
+        };
     }
 }

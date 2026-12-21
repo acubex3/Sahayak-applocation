@@ -3,6 +3,9 @@ package com.sahayak.auth.web;
 import com.sahayak.auth.domain.User;
 import com.sahayak.auth.domain.UserRole;
 import com.sahayak.auth.repository.UserRepository;
+import com.sahayak.auth.service.AccountErasureService;
+import com.sahayak.auth.service.AuthService;
+import com.sahayak.auth.web.dto.AuthDtos.AdminAccountCredentialsRequest;
 import com.sahayak.common.error.ApiException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +31,12 @@ class InternalUserControllerTest {
     @Mock
     private User customer;
 
+    @Mock
+    private AuthService auth;
+
+    @Mock
+    private AccountErasureService erasure;
+
     @Test
     void customerDirectoryRequiresInternalTokenAndReturnsVerifiedStatus() {
         UUID id = UUID.randomUUID();
@@ -42,7 +51,7 @@ class InternalUserControllerTest {
         when(users.findByRoleAndErasedAtIsNullOrderByCreatedAtDesc(UserRole.CUSTOMER))
                 .thenReturn(List.of(customer));
 
-        var result = new InternalUserController(users, "internal-secret").customers("internal-secret");
+        var result = controller().customers("internal-secret");
 
         assertEquals(1, result.data().size());
         assertEquals(id, result.data().get(0).id());
@@ -52,7 +61,7 @@ class InternalUserControllerTest {
 
     @Test
     void customerDirectoryRejectsInvalidInternalToken() {
-        var controller = new InternalUserController(users, "internal-secret");
+        var controller = controller();
 
         ApiException error = assertThrows(ApiException.class, () -> controller.customers("invalid"));
 
@@ -65,7 +74,7 @@ class InternalUserControllerTest {
         when(users.findById(id)).thenReturn(Optional.of(customer));
         when(customer.getRole()).thenReturn(UserRole.CUSTOMER);
         when(customer.isErased()).thenReturn(true);
-        var controller = new InternalUserController(users, "internal-secret");
+        var controller = controller();
 
         ApiException error = assertThrows(ApiException.class, () -> controller.customer("internal-secret", id));
 
@@ -77,10 +86,44 @@ class InternalUserControllerTest {
         UUID id = UUID.randomUUID();
         when(users.findById(id)).thenReturn(Optional.of(customer));
         when(customer.getRole()).thenReturn(UserRole.SAHAYAK);
-        var controller = new InternalUserController(users, "internal-secret");
+        var controller = controller();
 
         ApiException error = assertThrows(ApiException.class, () -> controller.customer("internal-secret", id));
 
         assertEquals(404, error.getStatus().value());
+    }
+
+    @Test
+    void notificationRecipientLookupUsesOnlyActiveAccounts() {
+        List<UUID> activeIds = List.of(UUID.randomUUID());
+        when(users.findActiveIdsByRole(UserRole.CUSTOMER)).thenReturn(activeIds);
+
+        var result = controller().idsByRole("internal-secret", UserRole.CUSTOMER);
+
+        assertEquals(activeIds, result.data());
+        verify(users).findActiveIdsByRole(UserRole.CUSTOMER);
+    }
+
+    @Test
+    void customerCredentialChangesAreRestrictedToTheCustomerRole() {
+        UUID id = UUID.randomUUID();
+
+        controller().updateCustomerCredentials("internal-secret", id,
+                new AdminAccountCredentialsRequest("9876543210", "NewPassword1"));
+
+        verify(auth).updateCredentialsFromAdmin(id, UserRole.CUSTOMER, "9876543210", "NewPassword1");
+    }
+
+    @Test
+    void customerErasureUsesTheCustomerRole() {
+        UUID id = UUID.randomUUID();
+
+        controller().eraseCustomer("internal-secret", id);
+
+        verify(erasure).eraseImmediately(id, UserRole.CUSTOMER);
+    }
+
+    private InternalUserController controller() {
+        return new InternalUserController(users, auth, erasure, "internal-secret");
     }
 }

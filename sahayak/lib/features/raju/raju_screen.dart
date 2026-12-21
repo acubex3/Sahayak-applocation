@@ -10,12 +10,15 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/errors/app_exceptions.dart';
 import '../../core/network/api_endpoints.dart';
+import '../../core/services/media_service.dart';
+import '../../core/services/permission_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import 'raju_mascot.dart';
 
 class RajuMessage {
   const RajuMessage({
@@ -44,12 +47,14 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
   final _scrollController = ScrollController();
   late final AnimationController _idleController;
   late final AnimationController _blinkController;
+  late final AnimationController _danceController;
   Timer? _inactivityTimer;
   Timer? _gestureTimer;
   bool _avatarWaving = true;
   bool _avatarSmiling = false;
   bool _avatarSpeaking = false;
   bool _avatarSleeping = false;
+  bool _avatarDancing = false;
   bool _listening = false;
   final _messages = <RajuMessage>[
     const RajuMessage(
@@ -78,6 +83,10 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       vsync: this,
       duration: const Duration(milliseconds: 3200),
     )..repeat();
+    _danceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
     _gestureTimer = Timer(const Duration(milliseconds: 1000), () {
       if (mounted) setState(() => _avatarWaving = false);
     });
@@ -90,6 +99,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     _gestureTimer?.cancel();
     _idleController.dispose();
     _blinkController.dispose();
+    _danceController.dispose();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -117,10 +127,12 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     bool speaking = false,
   }) {
     _gestureTimer?.cancel();
+    _danceController.stop();
     setState(() {
       _avatarWaving = wave;
       _avatarSmiling = smile;
       _avatarSpeaking = speaking;
+      _avatarDancing = false;
     });
     if (wave || smile || speaking) {
       _gestureTimer = Timer(const Duration(milliseconds: 1100), () {
@@ -135,21 +147,56 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     }
   }
 
-  Future<void> _pick({required ImageSource source, required bool video}) async {
-    final picker = ImagePicker();
-    final file = video
-        ? await picker.pickVideo(source: source)
-        : await picker.pickImage(
-            source: source,
-            maxWidth: 1600,
-            maxHeight: 1600,
-            imageQuality: 80,
-          );
-    if (file != null && mounted) {
+  void _danceRaju() {
+    if (_avatarDancing) return;
+    _gestureTimer?.cancel();
+    setState(() {
+      _avatarSleeping = false;
+      _avatarWaving = false;
+      _avatarSmiling = false;
+      _avatarSpeaking = false;
+      _avatarDancing = true;
+    });
+    _resetInactivityTimer();
+    _danceController.forward(from: 0).whenComplete(() {
+      if (!mounted) return;
       setState(() {
-        _attachment = file;
-        _attachmentIsVideo = video;
+        _avatarDancing = false;
+        _avatarSmiling = true;
       });
+      _gestureTimer = Timer(const Duration(milliseconds: 1100), () {
+        if (mounted) setState(() => _avatarSmiling = false);
+      });
+    });
+  }
+
+  Future<void> _pick({required ImageSource source, required bool video}) async {
+    if (video && source == ImageSource.camera) {
+      final allowed = await PermissionService.ensure(
+        context,
+        AppPermission.camera,
+      );
+      if (!allowed) {
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    try {
+      final file = video
+          ? await ImagePicker().pickVideo(source: source)
+          : await MediaService.pickImage(context, source);
+      if (file != null && mounted) {
+        setState(() {
+          _attachment = file;
+          _attachmentIsVideo = video;
+        });
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        showToast(context, 'Could not open the media picker: $error');
+      }
     }
   }
 
@@ -159,16 +206,18 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
   }
 
   Future<void> _send() async {
+    if (_thinking) return;
     final text = _controller.text.trim();
     if (text.isEmpty && _attachment == null) return;
     _wakeRaju();
     final userText = text.isEmpty
         ? _attachmentIsVideo
-            ? 'I attached a video.'
-            : 'I attached a photo.'
+              ? 'I attached a video.'
+              : 'I attached a photo.'
         : text;
-    final imageAttachment =
-        _attachment != null && !_attachmentIsVideo ? _attachment : null;
+    final imageAttachment = _attachment != null && !_attachmentIsVideo
+        ? _attachment
+        : null;
     _accountActionRoute = null;
     _accountActionLabel = null;
     setState(() {
@@ -190,16 +239,19 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final analysisText = householdTopic != null
         ? _promptForHouseholdTopic(householdTopic)
         : contextualFollowUp && _lastHouseholdTopic != null
-            ? _promptForHouseholdTopic(_lastHouseholdTopic!)
-            : userText;
+        ? _promptForHouseholdTopic(_lastHouseholdTopic!)
+        : userText;
     final localResult = _analyse(analysisText);
     final isSafetyCritical = _isSafetyCritical(userText);
-    final shouldAskAi = !contextualFollowUp &&
+    final shouldAskAi =
+        !contextualFollowUp &&
         !isSafetyCritical &&
-        (imageAttachment != null ||
+        (_isGreetingOrSmallTalk(userText) ||
+            imageAttachment != null ||
             householdTopic != null ||
-            localResult.answer
-                .startsWith('Please describe which part is affected'));
+            localResult.answer.startsWith(
+              'Please describe which part is affected',
+            ));
     ({String answer, String? categoryId}) result;
     String? aiFailureAnswer;
     try {
@@ -227,13 +279,13 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             categoryId: localResult.categoryId,
           );
         } on AppException catch (error) {
-          final failureAnswer =
-              _aiUnavailableAnswer(userText, localResult.answer, error);
-          aiFailureAnswer = failureAnswer;
-          result = (
-            answer: failureAnswer,
-            categoryId: localResult.categoryId,
-          );
+          final failureAnswer = _isGreetingOrSmallTalk(userText)
+              ? localResult.answer
+              : _aiUnavailableAnswer(userText, localResult.answer, error);
+          if (!_isGreetingOrSmallTalk(userText)) {
+            aiFailureAnswer = failureAnswer;
+          }
+          result = (answer: failureAnswer, categoryId: localResult.categoryId);
         }
       } else {
         result = localResult;
@@ -261,38 +313,56 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             : 'I could not read that account information right now. Please try again later.',
         categoryId: null,
       );
+    } on Exception catch (error) {
+      debugPrint('Raju could not complete the request: $error');
+      result = (
+        answer: _prefersHindi(userText)
+            ? 'Maaf kijiye, jawab abhi taiyar nahi ho paya. Kripya phir se koshish karein.'
+            : 'Sorry, I could not prepare an answer just now. Please try again.',
+        categoryId: null,
+      );
     }
     if (!mounted) return;
-    final followUpBooking = _categoryId != null &&
-        RegExp(r'\b(book|booking|tomorrow|morning|evening)\b',
-                caseSensitive: false)
-            .hasMatch(userText);
+    final followUpBooking =
+        _categoryId != null &&
+        RegExp(
+          r'\b(book|booking|tomorrow|morning|evening)\b',
+          caseSensitive: false,
+        ).hasMatch(userText);
     final categoryId =
         result.categoryId ?? (followUpBooking ? _categoryId : null);
-    final actionRoute = navigation?.route ??
+    final actionRoute =
+        navigation?.route ??
         _accountActionRoute ??
         (categoryId == null ? null : _categoryBrowseRoute(categoryId));
     final actionLabel = navigation == null
         ? _accountActionLabel
         : _navigationActionLabel(userText, navigation);
-    final browseLabel =
-        (actionRoute == null ? null : _localizedBrowseLabel(userText));
+    final browseLabel = (actionRoute == null
+        ? null
+        : _localizedBrowseLabel(userText));
+    final responseText = aiFailureAnswer == null
+        ? _answerInPreferredLanguage(
+            userText,
+            result.answer,
+            categoryId: categoryId,
+            navigation: navigation,
+          )
+        : _aiFailureInPreferredLanguage(
+            userText,
+            aiFailureAnswer,
+            categoryId: categoryId,
+          );
+    final safeResponseText = responseText.trim().isEmpty
+        ? _prefersHindi(userText)
+              ? 'Maaf kijiye, jawab abhi taiyar nahi ho paya. Kripya phir se koshish karein.'
+              : 'Sorry, I could not prepare an answer just now. Please try again.'
+        : responseText;
     setState(() {
       _categoryId = result.categoryId ?? _categoryId;
       _messages.add(
         RajuMessage(
-          text: aiFailureAnswer == null
-              ? _answerInPreferredLanguage(
-                  userText,
-                  result.answer,
-                  categoryId: categoryId,
-                  navigation: navigation,
-                )
-              : _aiFailureInPreferredLanguage(
-                  userText,
-                  aiFailureAnswer,
-                  categoryId: categoryId,
-                ),
+          text: safeResponseText,
           isUser: false,
           actionLabel: actionLabel ?? browseLabel,
           actionRoute: actionRoute,
@@ -306,12 +376,14 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       }
     });
     final lowerText = userText.toLowerCase();
-    final isFarewell = lowerText == 'bye' ||
+    final isFarewell =
+        lowerText == 'bye' ||
         lowerText.contains('goodbye') ||
         lowerText.contains('see you') ||
         lowerText.contains('take care') ||
         userText.contains('अलविदा');
-    final isThanks = lowerText.contains('thank') ||
+    final isThanks =
+        lowerText.contains('thank') ||
         lowerText.contains('thanks') ||
         lowerText.contains('shukriya') ||
         userText.contains('धन्यवाद');
@@ -339,7 +411,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         bytes = await image.readAsBytes();
       } on FileSystemException {
         throw const ValidationException(
-            'Could not read the selected photo. Please choose it again.');
+          'Could not read the selected photo. Please choose it again.',
+        );
       }
       if (bytes.isEmpty || bytes.length > 5000000) {
         throw const ValidationException('Choose a photo smaller than 5 MB.');
@@ -351,16 +424,19 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       body['imageBase64'] = base64Encode(bytes);
       body['imageMimeType'] = mimeType;
     }
-    final response = await ref.read(apiClientProvider).postWithTimeout(
+    final response = await ref
+        .read(apiClientProvider)
+        .postWithTimeout(
           ApiEndpoints.rajuChat,
           body: body,
-          timeout: const Duration(seconds: 60),
+          timeout: const Duration(seconds: 25),
         );
     final data = response['data'];
     final answer = data is Map<String, dynamic> ? data['answer'] : null;
     if (answer is! String || answer.trim().isEmpty) {
       throw const ServerException(
-          'Raju could not prepare a response. Please try again.');
+        'Raju could not prepare a response. Please try again.',
+      );
     }
     final trimmedAnswer = answer.trim();
     if (message.length <= 1000 && trimmedAnswer.length <= 1000) {
@@ -404,6 +480,19 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('someone got shocked') ||
         text.contains('गैस लीक') ||
         text.contains('बिजली का झटका');
+  }
+
+  bool _isGreetingOrSmallTalk(String text) {
+    final lower = text.toLowerCase().trim().replaceAll(RegExp(r'[!.?,]+$'), '');
+    return RegExp(
+          r'^(hi|hello|hey|namaste|namaskar|good morning|good afternoon|good evening|good night|how are you|kaise ho|thanks?|thank you|shukriya|dhanyavaad|bye|goodbye|see you|take care|who are you|what can you do|tell me about yourself|nice to meet you)$',
+        ).hasMatch(lower) ||
+        text.contains('नमस्ते') ||
+        text.contains('नमस्कार') ||
+        text.contains('कैसे हो') ||
+        text.contains('कैसी हो') ||
+        text.contains('धन्यवाद') ||
+        text.contains('अलविदा');
   }
 
   String _aiUnavailableAnswer(
@@ -450,28 +539,32 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final session = ref.read(sessionProvider);
     final hindi = _prefersHindi(text);
 
-    final bookingReference = RegExp(r'\bSHY-\d{4}-\d+\b', caseSensitive: false)
-        .firstMatch(text)
-        ?.group(0)
-        ?.toUpperCase();
-    final cancelBookingRequested = lower.contains('cancel booking') ||
+    final bookingReference = RegExp(
+      r'\bSHY-\d{4}-\d+\b',
+      caseSensitive: false,
+    ).firstMatch(text)?.group(0)?.toUpperCase();
+    final cancelBookingRequested =
+        lower.contains('cancel booking') ||
         lower.contains('cancel my booking') ||
         lower.contains('booking cancel') ||
         text.contains('बुकिंग रद्द') ||
         text.contains('बुकिंग कैंसिल');
-    final rescheduleBookingRequested = lower.contains('reschedule booking') ||
+    final rescheduleBookingRequested =
+        lower.contains('reschedule booking') ||
         lower.contains('reschedule my booking') ||
         lower.contains('change my booking time') ||
         lower.contains('booking reschedule') ||
         text.contains('बुकिंग का समय बदल') ||
         text.contains('बुकिंग रीशेड्यूल');
-    final bookAgainRequested = lower.contains('book again') ||
+    final bookAgainRequested =
+        lower.contains('book again') ||
         lower.contains('rebook') ||
         lower.contains('book it again') ||
         lower.contains('dobara book') ||
         text.contains('फिर से बुक') ||
         text.contains('दोबारा बुक');
-    final bookingQuestion = bookingReference != null ||
+    final bookingQuestion =
+        bookingReference != null ||
         cancelBookingRequested ||
         rescheduleBookingRequested ||
         bookAgainRequested ||
@@ -527,9 +620,11 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             : 'I could not find a booking with that reference. Please check it and try again.';
       }
       if (cancelBookingRequested || rescheduleBookingRequested) {
-        final openBookings =
-            bookings.where((booking) => !booking.status.isClosed).toList();
-        final target = requested ??
+        final openBookings = bookings
+            .where((booking) => !booking.status.isClosed)
+            .toList();
+        final target =
+            requested ??
             (openBookings.length == 1 ? openBookings.single : null);
         if (target == null) {
           if (openBookings.length > 1) {
@@ -545,10 +640,12 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
               ? 'Aapke account mein badalne ke liye koi active booking nahi mili.'
               : 'I could not find an active booking to change.';
         }
-        final canCancel = cancelBookingRequested &&
+        final canCancel =
+            cancelBookingRequested &&
             session.role != UserRole.partner &&
             target.status.customerCanCancel;
-        final canReschedule = rescheduleBookingRequested &&
+        final canReschedule =
+            rescheduleBookingRequested &&
             session.role != UserRole.partner &&
             target.status.canReschedule;
         if (!canCancel && !canReschedule) {
@@ -557,21 +654,23 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
               : 'That action is not available for this booking in its current status.';
         }
         _setBookingAction(target, session);
-        _accountActionLabel =
-            canCancel ? 'Review cancellation' : 'Review reschedule';
+        _accountActionLabel = canCancel
+            ? 'Review cancellation'
+            : 'Review reschedule';
         return canCancel
             ? (hindi
-                ? 'Maine booking kholne ka button diya hai. Cancel karne se pehle app mein details review karke confirm karein; maine abhi koi badlav nahi kiya.'
-                : 'I found the booking. Open it to review the cancellation in the app; the app will ask before submitting. I have not changed anything.')
+                  ? 'Maine booking kholne ka button diya hai. Cancel karne se pehle app mein details review karke confirm karein; maine abhi koi badlav nahi kiya.'
+                  : 'I found the booking. Open it to review the cancellation in the app; the app will ask before submitting. I have not changed anything.')
             : (hindi
-                ? 'Maine booking kholne ka button diya hai. Naya samay chunne se pehle details review karein; maine abhi koi badlav nahi kiya.'
-                : 'I found the booking. Open it to review available times; the booking changes only after you choose a new slot. I have not changed anything.');
+                  ? 'Maine booking kholne ka button diya hai. Naya samay chunne se pehle details review karein; maine abhi koi badlav nahi kiya.'
+                  : 'I found the booking. Open it to review available times; the booking changes only after you choose a new slot. I have not changed anything.');
       }
       if (bookAgainRequested) {
         final completedBookings = bookings
             .where((booking) => booking.status == BookingStatus.completed)
             .toList();
-        final target = requested ??
+        final target =
+            requested ??
             (completedBookings.isEmpty ? null : completedBookings.first);
         if (target == null || target.status != BookingStatus.completed) {
           return hindi
@@ -584,7 +683,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Completed booking kholen, phir "Book Another Sahayak" chunein. Aap booking ko review karke app ke normal flow se aage badh sakte hain.'
             : 'Open the completed booking and choose "Book Another Sahayak" to continue through the usual booking flow.';
       }
-      final liveLocationQuestion = lower.contains('where is my sahayak') ||
+      final liveLocationQuestion =
+          lower.contains('where is my sahayak') ||
           lower.contains('sahayak location') ||
           lower.contains('worker location') ||
           lower.contains('live location') ||
@@ -592,7 +692,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
           text.contains('सहायक कहाँ है');
       final etaQuestion =
           lower.contains('eta') || lower.contains('arrival time');
-      final serviceAddressQuestion = lower.contains('service address') ||
+      final serviceAddressQuestion =
+          lower.contains('service address') ||
           lower.contains('booking address') ||
           lower.contains('where is my service') ||
           text.contains('सेवा का पता');
@@ -601,13 +702,12 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       if (requested != null) {
         selected = requested;
       } else if (trackingQuestion) {
-        selected = _firstOrNull(
+        selected =
+            _firstOrNull(
               bookings.where((b) => b.status == BookingStatus.onTheWay),
             ) ??
             _firstOrNull(
-              bookings.where(
-                (b) => b.status.isActive || b.status.isAccepted,
-              ),
+              bookings.where((b) => b.status.isActive || b.status.isAccepted),
             );
       }
       if (trackingQuestion && selected == null) {
@@ -621,11 +721,11 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         _setBookingAction(selected, session);
         return selected.address.trim().isEmpty
             ? (hindi
-                ? 'Is booking ke liye service address available nahi hai.'
-                : 'No service address is available for this booking.')
+                  ? 'Is booking ke liye service address available nahi hai.'
+                  : 'No service address is available for this booking.')
             : (hindi
-                ? 'Booking ${selected.reference} ka service address: ${selected.address}.'
-                : 'The service address for booking ${selected.reference} is ${selected.address}.');
+                  ? 'Booking ${selected.reference} ka service address: ${selected.address}.'
+                  : 'The service address for booking ${selected.reference} is ${selected.address}.');
       }
 
       if (trackingQuestion) {
@@ -636,15 +736,16 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
               : 'Booking ${selected.reference} is not in the travel stage, so live location is unavailable.';
         }
         try {
-          final response = await ref.read(apiClientProvider).get(
-                ApiEndpoints.bookingLocation(selected.id),
-              );
+          final response = await ref
+              .read(apiClientProvider)
+              .get(ApiEndpoints.bookingLocation(selected.id));
           final data = response['data'] as Map<String, dynamic>;
           final lat = (data['lat'] as num?)?.toDouble();
           final lng = (data['lng'] as num?)?.toDouble();
           final eta = (data['etaMinutes'] as num?)?.toInt();
-          final updated =
-              DateTime.tryParse(data['updatedAt'] as String? ?? '')?.toLocal();
+          final updated = DateTime.tryParse(
+            data['updatedAt'] as String? ?? '',
+          )?.toLocal();
           if (liveLocationQuestion && (lat == null || lng == null)) {
             return hindi
                 ? 'Booking ${selected.reference} ke liye live location share nahi hui hai.'
@@ -660,10 +761,10 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
           final etaText = !etaQuestion && !liveLocationQuestion
               ? ''
               : reportedEta == null
-                  ? ''
-                  : hindi
-                      ? ' Reported ETA lagbhag $reportedEta minute hai.'
-                      : ' Reported ETA: about $reportedEta minutes.';
+              ? ''
+              : hindi
+              ? ' Reported ETA lagbhag $reportedEta minute hai.'
+              : ' Reported ETA: about $reportedEta minutes.';
           final updatedText = updated == null
               ? ''
               : ' Last update: ${_formatBookingDateTime(updated)}.';
@@ -691,24 +792,25 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       final completedQuestion = lower.contains('completed');
       final cancelledQuestion =
           lower.contains('cancelled') || lower.contains('canceled');
-      final historyQuestion = lower.contains('history') ||
+      final historyQuestion =
+          lower.contains('history') ||
           lower.contains('all my bookings') ||
           lower.contains('my bookings');
       final selectedBookings = completedQuestion
           ? bookings.where((b) => b.status == BookingStatus.completed).toList()
           : cancelledQuestion
-              ? bookings
-                  .where((b) => b.status == BookingStatus.cancelled)
-                  .toList()
-              : historyQuestion || bookingReference != null
-                  ? requested == null
-                      ? bookings
-                      : [requested]
-                  : bookings
-                      .where((b) =>
-                          !b.status.isClosed &&
-                          b.scheduledAt.isAfter(DateTime.now()))
-                      .toList();
+          ? bookings.where((b) => b.status == BookingStatus.cancelled).toList()
+          : historyQuestion || bookingReference != null
+          ? requested == null
+                ? bookings
+                : [requested]
+          : bookings
+                .where(
+                  (b) =>
+                      !b.status.isClosed &&
+                      b.scheduledAt.isAfter(DateTime.now()),
+                )
+                .toList();
       if (selectedBookings.isNotEmpty) {
         final latest = selectedBookings.first;
         _setBookingAction(latest, session);
@@ -720,10 +822,10 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         final label = completedQuestion
             ? 'completed bookings'
             : cancelledQuestion
-                ? 'cancelled bookings'
-                : historyQuestion
-                    ? 'bookings'
-                    : 'upcoming bookings';
+            ? 'cancelled bookings'
+            : historyQuestion
+            ? 'bookings'
+            : 'upcoming bookings';
         if (selectedBookings.isEmpty) return 'Aapki $label ki sankhya 0 hai.';
         final latest = selectedBookings.first;
         return 'Aapki $label ki sankhya ${selectedBookings.length} hai. Sabse recent: ${_bookingSummary(latest, true)}';
@@ -731,16 +833,17 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       final label = completedQuestion
           ? 'completed bookings'
           : cancelledQuestion
-              ? 'cancelled bookings'
-              : historyQuestion
-                  ? 'bookings'
-                  : 'upcoming bookings';
+          ? 'cancelled bookings'
+          : historyQuestion
+          ? 'bookings'
+          : 'upcoming bookings';
       if (selectedBookings.isEmpty) return 'Your account has no $label.';
       final latest = selectedBookings.first;
       return 'Your account has ${selectedBookings.length} $label. The latest is ${_bookingSummary(latest, false)}';
     }
 
-    final profileQuestion = lower.contains('my name') ||
+    final profileQuestion =
+        lower.contains('my name') ||
         lower.contains('mera naam') ||
         lower.contains('meri profile') ||
         lower.contains('mere profile') ||
@@ -827,18 +930,25 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Subscription access Sahayak accounts ke liye hai.'
             : 'Subscription access is available for Sahayak accounts.';
       }
-      final response =
-          await ref.read(apiClientProvider).get(ApiEndpoints.partnerAccess);
+      final response = await ref
+          .read(apiClientProvider)
+          .get(ApiEndpoints.partnerAccess);
       final items = response['data'] as List<dynamic>;
       final now = DateTime.now();
-      final active = items
-          .map((item) => item as Map<String, dynamic>)
-          .where((item) =>
-              item['revokedAt'] == null &&
-              DateTime.parse(item['expiresAt'] as String).isAfter(now))
-          .toList()
-        ..sort((a, b) => DateTime.parse(a['expiresAt'] as String)
-            .compareTo(DateTime.parse(b['expiresAt'] as String)));
+      final active =
+          items
+              .map((item) => item as Map<String, dynamic>)
+              .where(
+                (item) =>
+                    item['revokedAt'] == null &&
+                    DateTime.parse(item['expiresAt'] as String).isAfter(now),
+              )
+              .toList()
+            ..sort(
+              (a, b) => DateTime.parse(
+                a['expiresAt'] as String,
+              ).compareTo(DateTime.parse(b['expiresAt'] as String)),
+            );
       if (active.isEmpty) {
         return hindi
             ? 'Backend mein aapke liye koi active complimentary access record nahi mila.'
@@ -860,11 +970,9 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Aapke paas $remaining free booking acceptances baaki hain.'
             : 'You have $remaining free booking acceptances remaining.';
       }
-      final expiresAt = DateTime.parse(active.first['expiresAt'] as String)
-          .toLocal()
-          .toString()
-          .split(' ')
-          .first;
+      final expiresAt = DateTime.parse(
+        active.first['expiresAt'] as String,
+      ).toLocal().toString().split(' ').first;
       return hindi
           ? 'Backend ke mutabik aapke paas ${active.length} active access grant hain. Sabse pehla $expiresAt ko expire hoga.'
           : 'The backend shows ${active.length} active access grants. The first expires on $expiresAt.';
@@ -881,20 +989,22 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Invoice dekhne ke liye completed booking kholen aur Download invoice dabayein.'
             : 'Open a completed booking and choose Download invoice to view its invoice.';
       }
-      final response =
-          await ref.read(apiClientProvider).get(ApiEndpoints.paymentHistory);
+      final response = await ref
+          .read(apiClientProvider)
+          .get(ApiEndpoints.paymentHistory);
       final data = response['data'];
       final items = data is List
           ? data
           : data is Map<String, dynamic>
-              ? data['items'] as List? ?? const []
-              : const [];
+          ? data['items'] as List? ?? const []
+          : const [];
       return hindi
           ? 'Backend par aapke payment history mein ${items.length} records hain.'
           : 'The backend returned ${items.length} payment-history records for your account.';
     }
 
-    final supportTicketQuestion = lower.contains('support ticket') ||
+    final supportTicketQuestion =
+        lower.contains('support ticket') ||
         lower.contains('support request') ||
         lower.contains('my tickets') ||
         lower.contains('ticket status') ||
@@ -906,8 +1016,9 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Apne support requests dekhne ke liye pehle sign in karein.'
             : 'Please sign in to view your support requests.';
       }
-      final tickets =
-          await ref.read(supportTicketsProvider.notifier).loadFromBackend();
+      final tickets = await ref
+          .read(supportTicketsProvider.notifier)
+          .loadFromBackend();
       _accountActionRoute = '/support';
       _accountActionLabel = hindi ? 'Support kholen' : 'Open Support';
       if (tickets.isEmpty) {
@@ -915,10 +1026,10 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             ? 'Backend par aapke account ke liye koi support request nahi mili.'
             : 'The backend has no support requests for your account.';
       }
-      final reference = RegExp(r'\bSUP-\d{4}-\d+\b', caseSensitive: false)
-          .firstMatch(text)
-          ?.group(0)
-          ?.toUpperCase();
+      final reference = RegExp(
+        r'\bSUP-\d{4}-\d+\b',
+        caseSensitive: false,
+      ).firstMatch(text)?.group(0)?.toUpperCase();
       final ticket = reference == null
           ? tickets.first
           : _firstOrNull(tickets.where((item) => item.reference == reference));
@@ -933,13 +1044,15 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
           hindi ? 'par kaam chal raha hai' : 'is in progress',
         SupportTicketStatus.resolved =>
           hindi ? 'resolve ho chuka hai' : 'is resolved',
+        SupportTicketStatus.closed => hindi ? 'band ho chuka hai' : 'is closed',
       };
       return hindi
           ? 'Aapka support request ${ticket.reference} $status.'
           : 'Your support request ${ticket.reference} $status.';
     }
 
-    final unavailableAccountDataQuestion = (lower.contains('wallet') &&
+    final unavailableAccountDataQuestion =
+        (lower.contains('wallet') &&
             (lower.contains('my ') || lower.contains('balance'))) ||
         lower.contains('my coupon') ||
         lower.contains('my offer') ||
@@ -967,10 +1080,12 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final bookings = <Booking>[];
     var page = 1;
     while (true) {
-      final response = await ref.read(apiClientProvider).get(
-        ApiEndpoints.bookings,
-        queryParams: {'page': '$page', 'limit': '50'},
-      );
+      final response = await ref
+          .read(apiClientProvider)
+          .get(
+            ApiEndpoints.bookings,
+            queryParams: {'page': '$page', 'limit': '50'},
+          );
       final data = response['data'] as Map<String, dynamic>;
       for (final item in data['items'] as List) {
         bookings.add(Booking.fromJson(item as Map<String, dynamic>));
@@ -993,8 +1108,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     _accountActionRoute = session.role == UserRole.partner
         ? '/p/booking/${Uri.encodeComponent(booking.id)}'
         : '/booking/${Uri.encodeComponent(booking.id)}';
-    _accountActionLabel =
-        session.role == UserRole.partner ? 'Open Job' : 'Open Booking';
+    _accountActionLabel = 'Open Booking';
   }
 
   String _bookingSummary(
@@ -1005,8 +1119,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final schedule = _formatBookingDateTime(booking.scheduledAt);
     final address = includeAddress && booking.address.trim().isNotEmpty
         ? (hindi
-            ? ', address ${booking.address}'
-            : ', address ${booking.address}')
+              ? ', address ${booking.address}'
+              : ', address ${booking.address}')
         : '';
     return hindi
         ? '${booking.reference}, ${booking.service}, ${_statusInHindi(booking.status)}, scheduled $schedule$address.'
@@ -1038,14 +1152,17 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final lower = question.toLowerCase();
     final devanagari = _usesDevanagari(question);
     final wantsEmail = lower.contains('email') || question.contains('ईमेल');
-    final wantsMobile = lower.contains('phone') ||
+    final wantsMobile =
+        lower.contains('phone') ||
         lower.contains('mobile') ||
         question.contains('फोन') ||
         question.contains('मोबाइल');
-    final wantsAddress = lower.contains('address') ||
+    final wantsAddress =
+        lower.contains('address') ||
         lower.contains('pata') ||
         question.contains('पता');
-    final wantsName = lower.contains('name') ||
+    final wantsName =
+        lower.contains('name') ||
         lower.contains('naam') ||
         question.contains('नाम');
 
@@ -1053,49 +1170,49 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       if (email.isEmpty) {
         return hindi
             ? devanagari
-                ? 'आपकी प्रोफ़ाइल में ईमेल पता सेव नहीं है।'
-                : 'Aapke profile mein email address save nahi hai.'
+                  ? 'आपकी प्रोफ़ाइल में ईमेल पता सेव नहीं है।'
+                  : 'Aapke profile mein email address save nahi hai.'
             : 'There is no email address saved in your profile.';
       }
       return hindi
           ? devanagari
-              ? 'आपकी प्रोफ़ाइल का ईमेल पता $email है।'
-              : 'Aapke profile ka email address $email hai.'
+                ? 'आपकी प्रोफ़ाइल का ईमेल पता $email है।'
+                : 'Aapke profile ka email address $email hai.'
           : 'Your profile email address is $email.';
     }
     if (wantsMobile) {
       if (mobile.isEmpty) {
         return hindi
             ? devanagari
-                ? 'आपकी प्रोफ़ाइल में फ़ोन नंबर सेव नहीं है।'
-                : 'Aapke profile mein phone number save nahi hai.'
+                  ? 'आपकी प्रोफ़ाइल में फ़ोन नंबर सेव नहीं है।'
+                  : 'Aapke profile mein phone number save nahi hai.'
             : 'There is no phone number saved in your profile.';
       }
       return hindi
           ? devanagari
-              ? 'आपकी प्रोफ़ाइल का फ़ोन नंबर $mobile है।'
-              : 'Aapke profile ka phone number $mobile hai.'
+                ? 'आपकी प्रोफ़ाइल का फ़ोन नंबर $mobile है।'
+                : 'Aapke profile ka phone number $mobile hai.'
           : 'Your profile phone number is $mobile.';
     }
     if (wantsAddress) {
       if (address.isEmpty) {
         return hindi
             ? devanagari
-                ? 'आपकी प्रोफ़ाइल में पता सेव नहीं है।'
-                : 'Aapke profile mein address save nahi hai.'
+                  ? 'आपकी प्रोफ़ाइल में पता सेव नहीं है।'
+                  : 'Aapke profile mein address save nahi hai.'
             : 'There is no address saved in your profile.';
       }
       return hindi
           ? devanagari
-              ? 'आपकी प्रोफ़ाइल का पता $address है।'
-              : 'Aapke profile ka address $address hai.'
+                ? 'आपकी प्रोफ़ाइल का पता $address है।'
+                : 'Aapke profile ka address $address hai.'
           : 'Your profile address is $address.';
     }
     if (wantsName) {
       return hindi
           ? devanagari
-              ? 'आपकी प्रोफ़ाइल पर नाम $name है।'
-              : 'Aapke profile par naam $name hai.'
+                ? 'आपकी प्रोफ़ाइल पर नाम $name है।'
+                : 'Aapke profile par naam $name hai.'
           : 'Your profile name is $name.';
     }
     final fields = <String>[
@@ -1125,7 +1242,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
   ({String route, String label})? _navigationIntent(String text) {
     final lower = text.toLowerCase();
     final session = ref.read(sessionProvider);
-    final navigationRequested = RegExp(
+    final navigationRequested =
+        RegExp(
           r'\b(open|take me|navigate|where is|where are|where can i|go to|show me|view my)\b',
         ).hasMatch(lower) ||
         RegExp(r'\b(kholo|kholiye|dikhao|jao|le chalo)\b').hasMatch(lower) ||
@@ -1139,10 +1257,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('sign out') ||
         lower.contains('security') ||
         text.contains('सुरक्षा')) {
-      return (
-        route: '/security',
-        label: 'Open Security & Privacy',
-      );
+      return (route: '/security', label: 'Open Security & Privacy');
     }
     if (lower.contains('privacy') ||
         lower.contains('terms') ||
@@ -1154,8 +1269,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         route: session.isGuest
             ? '/g/profile'
             : session.role == UserRole.partner
-                ? '/p/profile'
-                : '/profile',
+            ? '/p/profile'
+            : '/profile',
         label: 'Open Profile',
       );
     }
@@ -1173,7 +1288,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         text.contains('बुकिंग')) {
       return (
         route: session.role == UserRole.partner ? '/p/jobs' : '/bookings',
-        label: session.role == UserRole.partner ? 'Open Jobs' : 'Open Bookings',
+        label: 'Open Bookings',
       );
     }
     if (lower.contains('favourite') || lower.contains('favorite')) {
@@ -1207,15 +1322,15 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     if (lower.contains('live job') ||
         lower.contains('live-job') ||
         text.contains('लाइव जॉब')) {
-      return (route: '/live-jobs', label: 'Open Live Jobs');
+      return (route: '/live-jobs', label: 'Open Live Work');
     }
     if (lower.contains('home') || text.contains('होम')) {
       return (
         route: session.role == UserRole.partner
             ? '/p/home'
             : session.isGuest
-                ? '/g/home'
-                : '/home',
+            ? '/g/home'
+            : '/home',
         label: 'Go to Home',
       );
     }
@@ -1227,8 +1342,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         route: session.isGuest
             ? '/g/search'
             : session.role == UserRole.partner
-                ? '/p/profile'
-                : '/search',
+            ? '/p/profile'
+            : '/search',
         label: session.role == UserRole.partner
             ? 'Open Profile'
             : 'Browse Categories',
@@ -1239,8 +1354,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         route: session.isGuest
             ? '/g/profile'
             : session.role == UserRole.partner
-                ? '/p/profile'
-                : '/profile',
+            ? '/p/profile'
+            : '/profile',
         label: 'Open Profile Settings',
       );
     }
@@ -1251,14 +1366,14 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       'I can take you there. Tap "${navigation.label}" below when you are ready.';
 
   String _serviceName(String categoryId) => switch (categoryId) {
-        'plumber' => 'plumbing service',
-        'electrician' => 'electrical service',
-        'ac-repair' => 'AC repair service',
-        'cleaner' => 'cleaning service',
-        'painter' => 'painting service',
-        'carpenter' => 'carpentry service',
-        _ => 'service',
-      };
+    'plumber' => 'plumbing service',
+    'electrician' => 'electrical service',
+    'ac-repair' => 'AC repair service',
+    'cleaner' => 'cleaning service',
+    'painter' => 'painting service',
+    'carpenter' => 'carpentry service',
+    _ => 'service',
+  };
 
   String _navigationActionLabel(
     String text,
@@ -1282,14 +1397,14 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       '/security' => 'Suraksha aur Privacy kholen',
       '/profile' || '/p/profile' || '/g/profile' => 'Profile kholen',
       '/bookings' => 'Bookings kholen',
-      '/p/jobs' => 'Jobs kholen',
+      '/p/jobs' => 'Bookings kholen',
       '/notifications' || '/partner/notifications' => 'Notifications kholen',
       '/support' => 'Support kholen',
       '/payments' => 'Payments kholen',
       '/favourites' => 'Favourites dekhein',
       '/p/earnings' => 'Earnings dekhein',
       '/subscriptions' => 'Subscription kholen',
-      '/live-jobs' => 'Live Jobs kholen',
+      '/live-jobs' => 'Live Work kholen',
       '/search' || '/g/search' => 'Services dekhein',
       _ => navigation.label,
     };
@@ -1298,8 +1413,9 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
   String? _categoryBrowseRoute(String categoryId) {
     final session = ref.read(sessionProvider);
     if (session.role == UserRole.partner) return null;
-    final prefix =
-        session.isGuest ? '/g/search/category/' : '/search/category/';
+    final prefix = session.isGuest
+        ? '/g/search/category/'
+        : '/search/category/';
     return '$prefix${Uri.encodeComponent(categoryId)}';
   }
 
@@ -1310,8 +1426,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     if (_usesDevanagari(text)) return true;
     final lower = text.toLowerCase();
     return RegExp(
-            r'\b(namaste|namaskar|kaise|kahan|kahaan|mera|meri|mere|mujhe|aap|aapka|hai|hain|hoon|hu|kya|kyun|chahiye|batao|dikhao|karu|karo|karein|ab|aur|shukriya|dhanyavaad|pata|naam)\b')
-        .hasMatch(lower);
+      r'\b(namaste|namaskar|kaise|kahan|kahaan|mera|meri|mere|mujhe|aap|aapka|hai|hain|hoon|hu|kya|kyun|chahiye|batao|dikhao|karu|karo|karein|ab|aur|shukriya|dhanyavaad|pata|naam)\b',
+    ).hasMatch(lower);
   }
 
   bool _usesDevanagari(String text) =>
@@ -1450,40 +1566,39 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
   }
 
   String _promptForHouseholdTopic(String topic) => switch (topic) {
-        'gas' => 'gas leak',
-        'electric-shock' => 'electric shock',
-        'plumber' => 'tap is leaking',
-        'electrician' => 'wire is damaged',
-        'ac-repair' => 'ac is not cooling',
-        'appliances' => 'washing machine is not working',
-        'babysitter' => 'I need childcare help',
-        'driver' => 'I need a driver for a trip',
-        'gardener' => 'I need help with garden maintenance',
-        'mechanic' => 'my vehicle has a problem',
-        'pest-control' => 'I have a pest problem',
-        'security' => 'I need security help',
-        'tailor' => 'I need clothing alterations',
-        'tutor' => 'I need a tutor',
-        'cleaner' => 'cleaning',
-        'painter' => 'paint wall',
-        'carpenter' => 'door is stuck',
-        _ => topic,
-      };
+    'gas' => 'gas leak',
+    'electric-shock' => 'electric shock',
+    'plumber' => 'tap is leaking',
+    'electrician' => 'wire is damaged',
+    'ac-repair' => 'ac is not cooling',
+    'appliances' => 'washing machine is not working',
+    'babysitter' => 'I need childcare help',
+    'driver' => 'I need a driver for a trip',
+    'gardener' => 'I need help with garden maintenance',
+    'mechanic' => 'my vehicle has a problem',
+    'pest-control' => 'I have a pest problem',
+    'security' => 'I need security help',
+    'tailor' => 'I need clothing alterations',
+    'tutor' => 'I need a tutor',
+    'cleaner' => 'cleaning',
+    'painter' => 'paint wall',
+    'carpenter' => 'door is stuck',
+    _ => topic,
+  };
 
   String _statusInHindi(BookingStatus status) => switch (status) {
-        BookingStatus.pending => 'pending',
-        BookingStatus.accepted => 'accepted',
-        BookingStatus.onTheWay => 'raaste mein',
-        BookingStatus.arrived => 'pahunch gaye hain',
-        BookingStatus.startOtpVerified ||
-        BookingStatus.inProgress =>
-          'kaam chal raha hai',
-        BookingStatus.completionSubmitted => 'completion ka intezaar hai',
-        BookingStatus.completionOtpVerified => 'kaam poora ho raha hai',
-        BookingStatus.completed => 'poori ho gayi',
-        BookingStatus.declined => 'declined',
-        BookingStatus.cancelled => 'cancelled',
-      };
+    BookingStatus.pending => 'pending',
+    BookingStatus.accepted => 'accepted',
+    BookingStatus.onTheWay => 'raaste mein',
+    BookingStatus.arrived => 'pahunch gaye hain',
+    BookingStatus.startOtpVerified ||
+    BookingStatus.inProgress => 'kaam chal raha hai',
+    BookingStatus.completionSubmitted => 'completion ka intezaar hai',
+    BookingStatus.completionOtpVerified => 'kaam poora ho raha hai',
+    BookingStatus.completed => 'poori ho gayi',
+    BookingStatus.declined => 'declined',
+    BookingStatus.cancelled => 'cancelled',
+  };
 
   String _answerInPreferredLanguage(
     String userText,
@@ -1651,6 +1766,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower == 'hello' ||
         lower == 'hey' ||
         lower == 'namaste' ||
+        lower == 'namaskar' ||
         lower == 'good morning' ||
         lower == 'good afternoon' ||
         lower == 'good evening' ||
@@ -1662,18 +1778,19 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         'good afternoon' => 'Good afternoon! How can I help you today?',
         'good evening' => 'Good evening! How can I help you today?',
         'good night' => 'Good night! Take care and rest well.',
-        _ => text.contains('नमस्कार')
-            ? 'नमस्कार! मैं राजू हूँ। आज मैं आपकी कैसे मदद कर सकता हूँ?'
-            : text.contains('नमस्ते')
-                ? 'नमस्ते! मैं राजू हूँ। आज मैं आपकी कैसे मदद कर सकता हूँ?'
-                : 'Hi! I am Raju. How can I help you today?',
+        _ =>
+          lower == 'namaste' || lower == 'namaskar'
+              ? 'Namaste! Main Raju hoon. Aaj main aapki kaise madad kar sakta hoon?'
+              : text.contains('नमस्कार')
+              ? 'नमस्कार! मैं राजू हूँ। आज मैं आपकी कैसे मदद कर सकता हूँ?'
+              : text.contains('नमस्ते')
+              ? 'नमस्ते! मैं राजू हूँ। आज मैं आपकी कैसे मदद कर सकता हूँ?'
+              : 'Hi! I am Raju. How can I help you today?',
       };
-      return (
-        answer: greeting,
-        categoryId: null,
-      );
+      return (answer: greeting, categoryId: null);
     }
     if (lower.contains('how are you') ||
+        lower.contains('kaise ho') ||
         text.contains('कैसे हो') ||
         text.contains('कैसी हो')) {
       return (
@@ -1687,10 +1804,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('thanks') ||
         lower.contains('shukriya') ||
         text.contains('धन्यवाद')) {
-      return (
-        answer: 'You are welcome! I am happy to help.',
-        categoryId: null,
-      );
+      return (answer: 'You are welcome! I am happy to help.', categoryId: null);
     }
     if (lower == 'bye' ||
         lower.contains('goodbye') ||
@@ -1838,7 +1952,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       final isPartner = ref.read(sessionProvider).role == UserRole.partner;
       return (
         answer: isPartner
-            ? 'Tap Jobs in the bottom menu to see and manage your booking requests.'
+            ? 'Tap Bookings in the bottom menu to see and manage your booking requests.'
             : 'Tap Bookings in the bottom menu to view and manage your bookings.',
         categoryId: null,
       );
@@ -1889,7 +2003,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         lower.contains('find job')) {
       return (
         answer:
-            'Open Live Jobs from the Home card. Find Jobs shows opportunities. Post Work Job lets any signed-in Customer or Sahayak publish work. Fill work, worker, payment, location, and preview details, then publish.',
+            'Open Live Work from the Home card. Find Work shows opportunities. Post Work lets any signed-in Customer or Sahayak publish work. Fill work, worker, payment, location, and preview details, then publish.',
         categoryId: null,
       );
     }
@@ -2106,14 +2220,16 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final nearby =
         ref.watch(sahayaksProvider(null)).valueOrNull ?? const <Sahayak>[];
     final suggestions = nearby
-        .where((sahayak) =>
-            _categoryId == null || sahayak.categoryId == _categoryId)
+        .where(
+          (sahayak) => _categoryId == null || sahayak.categoryId == _categoryId,
+        )
         .take(3)
         .toList();
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
+        toolbarHeight: 72,
         backgroundColor: AppColors.bg,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -2127,8 +2243,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                 session.isGuest
                     ? '/g/home'
                     : session.role == UserRole.partner
-                        ? '/p/home'
-                        : '/home',
+                    ? '/p/home'
+                    : '/home',
               );
             }
           },
@@ -2137,64 +2253,29 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         title: Row(
           children: [
             AnimatedBuilder(
-              animation: _idleController,
+              animation: Listenable.merge([
+                _idleController,
+                _blinkController,
+                _danceController,
+              ]),
               builder: (context, child) {
-                final phase = _idleController.value;
-                final bob = math.sin(phase * math.pi) * 2;
-                final tilt = _avatarWaving
-                    ? math.sin(phase * math.pi * 6) * 0.18
-                    : _avatarSpeaking
-                        ? math.sin(phase * math.pi * 4) * 0.05
-                        : math.sin(phase * math.pi * 2) * 0.018;
-                return Transform.translate(
-                  offset: Offset(0, -bob),
-                  child: Transform.rotate(
-                    angle: tilt,
-                    child: Transform.scale(
-                      scale: 0.98 + math.sin(phase * math.pi) * 0.02,
-                      child: child,
-                    ),
-                  ),
+                final phase = _blinkController.value;
+                final blink =
+                    (1 - ((phase - 0.5).abs() / 0.035).clamp(0.0, 1.0))
+                        .toDouble();
+                return RajuMascot(
+                  phase: _idleController.value,
+                  blink: blink,
+                  waving: _avatarWaving,
+                  listening: _listening || _thinking,
+                  speaking: _avatarSpeaking,
+                  smiling: _avatarSmiling,
+                  sleeping: _avatarSleeping,
+                  dancing: _avatarDancing,
+                  dancePhase: _danceController.value,
+                  onTap: _danceRaju,
                 );
               },
-              child: GestureDetector(
-                onTap: _wakeRaju,
-                child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppColors.primary,
-                  child: AnimatedBuilder(
-                    animation: _blinkController,
-                    builder: (context, child) {
-                      final phase = _blinkController.value;
-                      final blink =
-                          (1 - ((phase - 0.5).abs() / 0.035).clamp(0.0, 1.0))
-                              .toDouble();
-                      return Transform.scale(
-                        scaleY: 1 - blink * 0.88,
-                        child: child,
-                      );
-                    },
-                    child: Icon(
-                      _thinking
-                          ? Icons.psychology_alt_rounded
-                          : _avatarSleeping
-                              ? Icons.bedtime_outlined
-                              : _listening
-                                  ? Icons.hearing_rounded
-                                  : _avatarWaving
-                                      ? Icons.waving_hand_rounded
-                                      : _avatarSmiling
-                                          ? Icons
-                                              .sentiment_satisfied_alt_rounded
-                                          : _avatarSpeaking
-                                              ? Icons.record_voice_over_rounded
-                                              : Icons.smart_toy_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
             ),
             const SizedBox(width: 10),
             const Column(
@@ -2235,8 +2316,10 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                     child: Padding(
                       padding: EdgeInsets.only(right: 72, bottom: 10),
                       child: SoftCard(
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -2268,17 +2351,22 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                         constraints: const BoxConstraints(maxWidth: 340),
                         margin: const EdgeInsets.only(bottom: 4),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 12),
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
-                          color:
-                              message.isUser ? AppColors.primary : Colors.white,
+                          color: message.isUser
+                              ? AppColors.primary
+                              : Colors.white,
                           borderRadius: BorderRadius.only(
                             topLeft: const Radius.circular(18),
                             topRight: const Radius.circular(18),
-                            bottomLeft:
-                                Radius.circular(message.isUser ? 18 : 5),
-                            bottomRight:
-                                Radius.circular(message.isUser ? 5 : 18),
+                            bottomLeft: Radius.circular(
+                              message.isUser ? 18 : 5,
+                            ),
+                            bottomRight: Radius.circular(
+                              message.isUser ? 5 : 18,
+                            ),
                           ),
                           border: message.isUser
                               ? null
@@ -2287,8 +2375,9 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                         child: Text(
                           message.text,
                           style: TextStyle(
-                            color:
-                                message.isUser ? Colors.white : AppColors.text,
+                            color: message.isUser
+                                ? Colors.white
+                                : AppColors.text,
                             fontSize: 13,
                             height: 1.35,
                           ),
@@ -2319,7 +2408,7 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                 children: [
                   for (final prompt in const [
                     'How do I book a Sahayak?',
-                    'How do Live Jobs work?',
+                    'How does Live Work work?',
                     'Where is Logout?',
                     'How do I contact support?',
                     'How do I edit my profile?',
@@ -2433,7 +2522,9 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                           borderSide: BorderSide.none,
                         ),
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 11),
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
                       ),
                     ),
                   ),

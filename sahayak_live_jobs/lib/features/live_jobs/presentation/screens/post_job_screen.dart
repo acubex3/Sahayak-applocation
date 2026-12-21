@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
@@ -19,6 +20,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
   int _stepIndex = 0;
 
   final _titleController = TextEditingController();
+  final _customCategoryController = TextEditingController();
   final _descController = TextEditingController();
   final _rateController = TextEditingController();
   final _areaController = TextEditingController();
@@ -75,6 +77,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
   @override
   void dispose() {
     _titleController.dispose();
+    _customCategoryController.dispose();
     _descController.dispose();
     _rateController.dispose();
     _areaController.dispose();
@@ -86,7 +89,6 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final postingAccess = ref.watch(liveJobPostingAccessProvider);
     return Scaffold(
       backgroundColor: LiveJobsColors.scaffoldBg,
       body: SafeArea(
@@ -108,7 +110,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Post Work Job',
+                          'Post Work',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -125,61 +127,24 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                       ],
                     ),
                   ),
-                  postingAccess.when(
-                    data: (config) => LiveJobsStatusPill.green(
-                      config.promotionalAccessActive
-                          ? 'PROMOTIONAL ACCESS'
-                          : config.freeEnabled
-                              ? '100% FREE'
-                              : config.subscriptionRequired
-                                  ? 'SUBSCRIPTION REQUIRED'
-                                  : config.liveJobPrice != null &&
-                                          config.liveJobPrice! > 0
-                                      ? '₹${config.liveJobPrice} POSTING FEE'
-                                      : 'POSTING DISABLED',
-                    ),
-                    loading: () =>
-                        LiveJobsStatusPill.neutral('CHECKING ACCESS'),
-                    error: (_, __) =>
-                        LiveJobsStatusPill.neutral('ACCESS UNAVAILABLE'),
-                  ),
+                  LiveJobsStatusPill.neutral('POSTING ACCESS'),
                 ],
               ),
               const SizedBox(height: 14),
 
-              postingAccess.when(
-                data: (config) => LiveJobsInfoBanner(
-                  icon: config.freeEnabled || config.promotionalAccessActive
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.info_outline_rounded,
-                  highlightGreen:
-                      config.freeEnabled || config.promotionalAccessActive,
-                  message: config.promotionalAccessActive
-                      ? 'Promotional access is active for Live Job posting.'
-                      : config.freeEnabled
-                          ? 'Post jobs and find workers completely FREE. No posting or hiring fees.'
-                          : config.subscriptionRequired
-                              ? 'An active Sahayak subscription is required to publish a Live Job.'
-                              : config.liveJobPrice != null &&
-                                      config.liveJobPrice! > 0
-                                  ? 'A posting fee of ₹${config.liveJobPrice} applies. Secure posting payment is not available yet.'
-                                  : 'Live Job posting is currently unavailable.',
-                ),
-                loading: () => const LinearProgressIndicator(),
-                error: (_, __) => Column(
-                  children: [
-                    const LiveJobsInfoBanner(
-                      icon: Icons.error_outline_rounded,
-                      highlightGreen: false,
-                      message:
-                          'Could not load Live Job access settings. Please retry before publishing.',
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          ref.invalidate(liveJobPostingAccessProvider),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+              const LiveJobsInfoBanner(
+                icon: Icons.info_outline_rounded,
+                highlightGreen: false,
+                message:
+                    'Posting requires an active Live Work posting plan or Admin-granted free access.',
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      context.push('/live-jobs/subscriptions?scope=POST'),
+                  icon: const Icon(Icons.workspace_premium_outlined),
+                  label: const Text('View posting plans'),
                 ),
               ),
               const SizedBox(height: 14),
@@ -222,12 +187,12 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const Text('Work Job Title',
+        const Text('Work Title',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         TextField(
           controller: _titleController,
-          decoration: _inputDecoration('Enter work job title'),
+          decoration: _inputDecoration('Enter work title'),
         ),
         const SizedBox(height: 14),
         const Text('Work Category',
@@ -242,20 +207,17 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                 error: error,
                 onRetry: () => ref.invalidate(liveJobsCategoriesProvider),
               ),
-              data: (categories) => DropdownButtonFormField<String>(
-                initialValue: categories.any((item) => item.id == _categoryId)
-                    ? _categoryId
-                    : null,
-                decoration: _inputDecoration('Select category'),
-                items: categories
-                    .map((item) => DropdownMenuItem(
-                          value: item.id,
-                          child: Text(item.name),
-                        ))
-                    .toList(),
-                onChanged: (value) => setState(() => _categoryId = value),
-              ),
+              data: _buildCategoryChoices,
             ),
+        if (_categoryId == 'other') ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _customCategoryController,
+            maxLength: 50,
+            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            decoration: _inputDecoration('Enter Work Category (Optional)'),
+          ),
+        ],
         const SizedBox(height: 14),
         const Text('Work Description',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
@@ -273,8 +235,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
             onPressed: () {
               if (_titleController.text.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text('Please enter a work job title.')),
+                  const SnackBar(content: Text('Please enter a work title.')),
                 );
                 return;
               }
@@ -285,6 +246,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                 );
                 return;
               }
+              if (!_validateCustomCategory()) return;
               if (_descController.text.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please describe the work.')),
@@ -335,6 +297,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _experience,
           decoration: _inputDecoration('Experience'),
           items: const [
@@ -581,13 +544,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
   Widget _buildStep5Preview() {
     final rate = int.tryParse(_rateController.text.trim()) ?? 0;
     final categories = ref.watch(liveJobsCategoriesProvider).valueOrNull ?? [];
-    String categoryName = 'Category unavailable';
-    for (final category in categories) {
-      if (category.id == _categoryId) {
-        categoryName = category.name;
-        break;
-      }
-    }
+    final categoryName = _selectedCategoryLabel(categories);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -644,7 +601,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
         ),
         const SizedBox(height: 14),
         const Text(
-          'How long should this job stay live?',
+          'How long should this work stay available?',
           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
@@ -671,7 +628,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
         if (_expiresAt != null) ...[
           const SizedBox(height: 4),
           Text(
-            'This job will close on ${_formatDate(_expiresAt!)} at '
+            'This work will close on ${_formatDate(_expiresAt!)} at '
             '${TimeOfDay.fromDateTime(_expiresAt!).format(context)}.',
             style: const TextStyle(
               fontSize: 11.5,
@@ -683,8 +640,9 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
         SizedBox(
           width: double.infinity,
           child: LiveJobsPrimaryButton(
-            label: _isSubmitting ? 'Publishing…' : 'Publish Work Job Free',
+            label: _isSubmitting ? 'Publishing…' : 'Publish Live Work',
             onPressed: _isSubmitting ? null : _publishJob,
+            isLoading: _isSubmitting,
           ),
         ),
       ],
@@ -817,7 +775,8 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
     );
     if (!mounted || time == null) return;
-    final expiry = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final expiry =
+        DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (!expiry.isAfter(DateTime.now())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Choose a future date and time.')),
@@ -845,14 +804,15 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
         _cityController.text.trim().isEmpty) {
       messenger.showSnackBar(
         const SnackBar(
-            content: Text('Complete all required job details first.')),
+            content: Text('Complete all required work details first.')),
       );
       return;
     }
+    if (!_validateCustomCategory()) return;
 
     if (_expiresAt == null || !_expiresAt!.isAfter(DateTime.now())) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Choose a future job expiry time.')),
+        const SnackBar(content: Text('Choose a future work expiry time.')),
       );
       return;
     }
@@ -886,6 +846,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
             CreateLiveJobRequest(
               title: _titleController.text.trim(),
               categoryId: _categoryId!,
+              customCategory: _normalizedCustomCategory(),
               description: _descController.text.trim(),
               experiencePreferred: _experience,
               dailyRateInr: rate,
@@ -904,13 +865,13 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
           );
       if (!mounted) return;
       messenger.showSnackBar(
-        const SnackBar(content: Text('Your job has been published.')),
+        const SnackBar(content: Text('Your work has been posted.')),
       );
-      router.go('/live-jobs/my-posted');
+      router.pushReplacement('/live-jobs/post/success');
     } on Exception catch (error) {
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('Could not publish job: $error')),
+        SnackBar(content: Text('Could not publish work: $error')),
       );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -953,6 +914,222 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
         borderSide: const BorderSide(color: LiveJobsColors.primaryDarkGreen),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    );
+  }
+
+  Widget _buildCategoryChoices(List<LiveJobCategory> categories) {
+    final options = [
+      ...categories.where((category) => category.id != 'other'),
+      ...categories.where((category) => category.id == 'other'),
+    ];
+    if (options.isEmpty) {
+      return const Text('No work categories are available right now.');
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 8.0;
+        final columns = constraints.maxWidth >= 540 ? 3 : 2;
+        final cardWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: options.map((category) {
+            final selected = _categoryId == category.id;
+            final label = category.id == 'other' ? 'Other' : category.name;
+            return SizedBox(
+              width: cardWidth,
+              child: Semantics(
+                button: true,
+                selected: selected,
+                label: '$label work category',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setState(() => _categoryId = category.id),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? const Color(0xFFE8F3EA)
+                          : LiveJobsColors.cardWhite,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? LiveJobsColors.primaryDarkGreen
+                            : LiveJobsColors.borderLight,
+                        width: selected ? 1.5 : 1,
+                      ),
+                      boxShadow: selected
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x140B4619),
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ]
+                          : const [],
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _categoryIcon(category.id),
+                          size: 20,
+                          color: selected
+                              ? LiveJobsColors.primaryDarkGreen
+                              : LiveJobsColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w500,
+                              color: LiveJobsColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  IconData _categoryIcon(String id) => switch (id) {
+        'electrician' => Icons.electrical_services_rounded,
+        'plumber' => Icons.plumbing_rounded,
+        'carpenter' => Icons.handyman_rounded,
+        'painter' => Icons.format_paint_rounded,
+        'cleaning' || 'cleaning-maintenance' => Icons.cleaning_services_rounded,
+        'ac-repair' => Icons.ac_unit_rounded,
+        'appliance-repair' => Icons.kitchen_rounded,
+        'driver' => Icons.local_taxi_rounded,
+        'tutor' => Icons.menu_book_rounded,
+        'home-shifting' => Icons.local_shipping_rounded,
+        'gardening' || 'agriculture-farm' => Icons.yard_rounded,
+        'beautician' => Icons.face_retouching_natural_rounded,
+        'photographer' => Icons.photo_camera_rounded,
+        'event-helper' || 'event-management' => Icons.celebration_rounded,
+        'delivery' => Icons.delivery_dining_rounded,
+        'computer-repair' => Icons.computer_rounded,
+        'mobile-repair' => Icons.phone_android_rounded,
+        'warehouse-loading' ||
+        'construction-labour' =>
+          Icons.construction_rounded,
+        'other' => Icons.work_outline_rounded,
+        _ => Icons.handyman_rounded,
+      };
+
+  String _selectedCategoryLabel(List<LiveJobCategory> categories) {
+    final customCategory = _normalizedCustomCategory();
+    if (customCategory != null) return customCategory;
+    for (final category in categories) {
+      if (category.id == _categoryId) {
+        return category.id == 'other' ? 'Other' : category.name;
+      }
+    }
+    return 'Category unavailable';
+  }
+
+  String? _normalizedCustomCategory() {
+    if (_categoryId != 'other') return null;
+    final value = _customCategoryController.text.trim();
+    return value.isEmpty ? null : value;
+  }
+
+  bool _validateCustomCategory() {
+    final value = _normalizedCustomCategory();
+    if (value == null) return true;
+    if (value.length > 50) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Use 50 characters or fewer.')),
+      );
+      return false;
+    }
+    if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(value)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter at least one letter or number.'),
+        ),
+      );
+      return false;
+    }
+    return true;
+  }
+}
+
+class PostWorkSuccessScreen extends StatelessWidget {
+  const PostWorkSuccessScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: LiveJobsColors.scaffoldBg,
+      appBar: AppBar(
+        title: const Text('Work Posted'),
+        leading: IconButton(
+          tooltip: 'Back to Live Work',
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 72,
+                  color: LiveJobsColors.primaryDarkGreen,
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Your Live Work is posted',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: LiveJobsColors.textPrimary,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Nearby Sahayaks can now view and respond to your work request.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: LiveJobsColors.textSecondary,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: LiveJobsPrimaryButton(
+                    label: 'Back to Live Work',
+                    onPressed: () => context.pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -7,6 +7,65 @@ the requirements PDF before making further changes:
 
 ## Latest continuation findings
 
+- **Razorpay checkout blocker (2026-12-21):** The subscription error occurs
+  before Razorpay opens. Production config reports payments enabled,
+  `ONLINE/RAZORPAY`, Test Mode off, and the fixed live Key ID matches the
+  configured public ID. The Admin read-only Test connection failed with
+  “Razorpay rejected the saved credentials or key mode.” The live Key Secret
+  currently saved on the backend is not validated; no charge was attempted.
+- **Admin secret rotation UI is deployed:** The password-only replacement
+  Key Secret control is live at
+  `https://admin.sahayakservice.com/admin/settings`. The new JS bundle and
+  matching `index.html` were uploaded to `sahayak-admin-web-268489081807`;
+  CloudFront accepted invalidation
+  `ICGAKJMNBJYPKKKHO1RIAKERA9` for `/index.html` and the new asset. The domain
+  requested earlier, `admin.sahayak.com`, does not resolve in public DNS; the
+  current production hostname is `admin.sahayakservice.com`.
+- **Required owner action before provider test:** Enter the correct live
+  Razorpay Key Secret directly in the Admin password field and save it there;
+  never send it in chat. The running Admin image still has
+  `RAZORPAY_KEY_SECRET` set from `/opt/sahayak-admin-secrets.env` (confirmed
+  present without reading its value; file mode `600`, owner `root`). That
+  deployed image gives the environment secret precedence over the encrypted
+  Admin-saved value. After the owner saves the new secret, remove only that
+  environment entry, recreate only the Admin container using its existing
+  Compose configuration, then run Test connection. Do not claim payment
+  readiness until the provider test succeeds.
+- **Local payment code and mobile release:** The current source prefers an
+  encrypted Admin-saved secret, with the environment value as fallback;
+  focused admin backend tests passed. This backend code change is not deployed.
+  The Flutter checkout message now distinguishes a pre-checkout server error
+  from a failed charge, but Flutter test/build could not be verified because
+  the sandbox denied writes to
+  `C:\Users\abdul\AppData\Roaming\.flutter_tool_state`. The existing
+  `1.0.0+15` APK is unchanged; do not present it as a new payment-fix build.
+
+- **Admin web deployment (2026-12-21):** `npm.cmd run build` passed with
+  `VITE_API_BASE_URL=https://54-253-204-153.sslip.io/api/v1/admin`. The latest
+  build was uploaded to S3 bucket `sahayak-admin-web-268489081807` and is
+  served at `https://admin.sahayakservice.com/`. CloudFront distribution
+  `E1XFBPQK0GMQJJ` invalidation `I8F2TYYK58NYDIQMVI9Z98GOG5` completed. The
+  public root and `/login` served the new build; authenticated Admin workflows
+  and API operations were not tested.
+- **Latest Razorpay/Admin rollout (2026-12-20):** Admin service image
+  `sahayak-admin:razorpay-coded-keyid-20261220T233500Z` is deployed, the updated
+  Admin bundle is live through CloudFront, and public app config returned HTTP
+  200 after restart. The live Key ID is fixed in backend source as
+  `RazorpayKeyId.VALUE` and is no longer displayed or editable in Admin
+  Settings. The admin service reads `RAZORPAY_KEY_SECRET` and optional `RAZORPAY_WEBHOOK_SECRET`
+  from its runtime environment; existing encrypted DB values remain a
+  compatibility fallback. The SSM parameter
+  `/sahayak/prod/razorpay/key-secret` was created as SecureString and its
+  name/type were confirmed; its value was not displayed. AWS Organizations
+  denies EC2 `ssm:GetParameter`, so the backend does not consume that parameter.
+  Instead, the Key Secret was entered via hidden input into
+  `/opt/sahayak-admin-secrets.env` on EC2 (mode `600`, root-owned), which the
+  existing Compose setup loads. Only the Admin container was recreated; it is
+  running the deployed image, and its environment value was verified to match
+  the protected file without displaying it. Admin's Test connection is still
+  needed to validate this credential. No checkout or charge was attempted. The
+  current signed arm64 APK remains version `1.0.0+15` because this update did
+  not change Flutter code.
 - Implementation commit `67652a1` was pushed to `prod` at the user's explicit
   direction and deployed to the AWS EC2 Docker Compose stack. Auth, booking,
   catalogue, admin, Live Jobs, and gateway images were rebuilt from a fresh
@@ -47,24 +106,30 @@ the requirements PDF before making further changes:
   still reports that finance/refund APIs are not connected; this is a real
   backend gap, not a routing issue.
 - Raju is enabled and its API key is configured as a production secret (value
-  must not be read or copied). A live Gemini response is still unverified.
-  The published APK remains version 1.0.6, build 7. A reported APK
+  must not be read or copied). Booking is deployed as
+  `sahayak-booking:raju-model-fallback-20261220`, using `gemini-3.6-flash`
+  with `gemini-3.8-flash` fallback and bounded provider timeouts. Read-only
+  requests for both model IDs returned HTTP 200; an authenticated generated
+  reply still needs a signed-in app-session test. The published APK remains
+  version 1.0.6, build 7. A reported APK
   connectivity issue exposed that `APP_ENV` defaulted to development, so a
   plain release build could target `localhost`. Release builds now default to
-  production; debug builds remain on development. The latest local APK is
-  signed version 1.0.9+10, targeting arm64-v8a only; it is not published to
-  the Play Store. SHA-256:
-  `04029E46800EE8ACB1FCC73652022D5CE88BA1C928904FDA84B8BEB8B48F90FF`.
+  production; debug builds remain on development. The guest home screen no
+  longer shows “Why Choose SAHAYAK?” or “Benefits of Using SAHAYAK.” The
+  latest local APK is signed version 1.0.0+15, targeting arm64-v8a only; it
+  is not published to the Play Store. It includes the supplied incoming
+  booking alert music. SHA-256:
+  `B33278B8CB522707285E0E91D39B78EEF6E6096CBCB8B54AF49029E0158ED599`.
 - The production deployment does not complete every requirement. The remaining
   Admin Dashboard integrations and Raju Section 8 actions are listed in
   `FINAL_IMPLEMENTATION_REPORT.md`.
 - A public Route 53 zone was created and then deleted with the user's approval;
   Route 53 now shows zero hosted zones. The separate CloudFront distribution
   for the admin custom domain is deployed as described above.
-- Latest validation passed: 108 backend Maven tests; 54 Flutter app tests and
-  full Flutter analysis; 1 Live Jobs Flutter test and analysis; and the admin
-  TypeScript/Vite production build. Remaining work and release limitations are
-  documented in the implementation report.
+- Latest validation passed: 140 backend Maven tests, 73 Flutter app tests,
+  Flutter analysis, and the arm64 APK release build. Earlier Live Jobs Flutter
+  and Admin TypeScript/Vite validations remain recorded below. Remaining work
+  and release limitations are documented in the implementation report.
 - Responsive signup/legal, working-hours, booking-review, reschedule, and
   search-filter forms now use full-screen layouts. Admin notification
   broadcasts have persisted history with per-broadcast progress/failure state
@@ -91,7 +156,7 @@ the requirements PDF before making further changes:
 - Origin has the feature branch and `prod`; `dev` and `QA` remain unpublished.
   This release was directly promoted at the user's instruction. Use the normal
   promotion flow for future releases when those branches are restored.
-- The latest verified 1.0.9+10 arm64-v8a signed APK is at
+- The latest verified 1.0.0+15 arm64-v8a signed APK is at
   `sahayak\build\app\outputs\flutter-apk\app-release.apk`; its checksum and
   verification details are recorded below. It embeds the production API
   endpoint and fetches live backend data. Production health, app-config,
@@ -105,8 +170,12 @@ the requirements PDF before making further changes:
 - Earnings presentation, notification clear/delete behavior, profile logout,
   Google sign-in profile navigation, and the Section 13 delayed/idempotent
   completed-booking follow-up.
-- Runtime payment configuration in the admin API and dashboard. Payment
-  secrets are encrypted at rest; public config omits secrets. Legacy
+- Runtime payment configuration in the admin API and dashboard. The public
+  Key ID is fixed in backend code and no longer appears in Admin Settings;
+  current source prefers an encrypted Admin-saved Key Secret, with the
+  environment value as fallback. Public config omits secrets. The currently
+  running production Admin image predates that precedence change; see the
+  latest continuation findings before rotating the production secret. Legacy
   admin/backend ads settings remain only for app-config API compatibility.
 - The Android app no longer includes the Google Mobile Ads SDK, ad manifest
   metadata, initialization, or customer/guest/partner ad placements.
@@ -137,9 +206,14 @@ the requirements PDF before making further changes:
      including `V14__prevent_duplicate_pending_payments.sql`, have not been
      applied to a live database. Check for duplicate pending rows before
      applying V14.
-   - Configure Razorpay test credentials and verify end-to-end checkout,
-     retry, and webhook/verification behavior in the deployed environment.
-     Live Razorpay credentials and live checkout have not been tested.
+   - Owner must enter and save a valid live Key Secret directly in the
+     password-only Admin Settings field; never request it in chat. Then remove
+     only the stale `RAZORPAY_KEY_SECRET` entry from the root-owned
+     `/opt/sahayak-admin-secrets.env` and recreate only the Admin container
+     using its existing Compose configuration. Verify Admin's Test connection
+     succeeds before any live checkout. `RAZORPAY_WEBHOOK_SECRET` remains
+     optional for checkout and required to verify incoming webhooks. The SSM
+     parameter remains inaccessible and unused.
    - Cashfree, PhonePe, and Stripe are not implemented; keep them fail-closed
      and do not claim they work.
 2. **Mobile ads removed**
@@ -162,12 +236,15 @@ the requirements PDF before making further changes:
 4. **Raju**
    - Do not invent wallet, coupon, referral, address-book, or support-ticket
      data where no authenticated backend API exists.
-   - Google Gemini 3.6 Flash is selected. The code is disabled by default;
-     set `RAJU_AI_ENABLED=true`, `RAJU_AI_API_KEY` as a backend secret, and
-     optionally `RAJU_AI_MODEL_ID` in the booking-service environment. No
-     Gemini API key is configured in the current environment, so live
-     invocation has not been tested. Raju no longer requires Bedrock or an
-     AWS model-invocation role.
+   - Production Gemini is enabled and the backend API key is present in the
+     service environment; never inspect or copy its value. Primary model:
+     `gemini-3.6-flash`; fallback: `gemini-3.8-flash`
+     (`RAJU_AI_FALLBACK_MODEL_ID`). The booking service is deployed with
+     bounded 3-second connect / 7-second read timeouts and failover on provider
+     errors, model-not-found, empty answers, and connection failures. Read-only
+     model metadata requests returned HTTP 200 for both IDs. A generated
+     response through an authenticated Sahayak session remains unverified.
+     Raju no longer requires Bedrock or an AWS model-invocation role.
    - The chat screen now keeps up to four recent AI-only exchanges in memory
      and sends them as context with the next model request. The history is not
      persisted and excludes local account lookup responses. Only explicitly
@@ -177,9 +254,10 @@ the requirements PDF before making further changes:
      model-driven authenticated tools and confirmation-gated actions still
      need implementation and tests.
 5. **Final verification and release**
-   - Latest validation passed: 108 backend Maven tests, 54 Flutter app tests
-     and full analysis, 1 Live Jobs Flutter test and analysis, and the admin
-     TypeScript/Vite build. The release APK build also passed.
+   - Latest validation passed: 140 backend Maven tests (including 8
+     Raju-specific tests), 73 Flutter app tests, Flutter analysis, and the
+     release APK build. The APK v2 signature and bundled incoming-booking MP3
+     asset were verified.
    - A signed ad-free APK was built from app release commit `d8a4cbc` as
      version 1.0.7, build 8, targeting
      `https://54-253-204-153.sslip.io/api/v1`. It is at
@@ -190,9 +268,10 @@ the requirements PDF before making further changes:
      v2; `aapt` confirmed package `com.acubex.sahayak` and version 1.0.7/build
      8. This APK has not been published to the Play Store. Keep the signing
      key and passwords local; never copy them into this file or source control.
-   - Live Gemini invocation remains unverified even though the production
-     setting is enabled and its API key is configured. Wallet, coupon,
-     referral, and support-ticket data still lack supported authenticated APIs.
+   - Authenticated live Gemini generation remains unverified even though both
+     configured model IDs are accessible and the production key is configured.
+     Wallet, coupon, referral, and support-ticket data still lack supported
+     authenticated APIs.
 6. **AWS deployment**
    - The existing AWS target is the EC2 host in `ap-southeast-2`, with
      incremental backend commit `65eb610` on `prod`. Booking, Live Jobs, and
@@ -224,13 +303,13 @@ agent needs them for the requested setup.
 
 | Purpose | Required configuration | Where/how to provide it |
 |---|---|---|
-| Payment-secret encryption | `APP_CONFIG_ENCRYPTION_KEY` (Base64-encoded 32-byte key) | AWS secret manager/environment for admin service before saving payment secrets |
-| Razorpay test/live checkout | `keyId`, `keySecret`, `webhookSecret`, `testMode` | Super-admin Payment Configuration; server secrets are encrypted. Use test credentials for verification before live mode |
+| Payment-secret encryption | `APP_CONFIG_ENCRYPTION_KEY` (Base64-encoded 32-byte key) | AWS secret manager/environment for the admin service; retained for encrypted legacy DB values |
+| Razorpay test/live checkout | `RazorpayKeyId.VALUE`, encrypted Admin-saved Key Secret, optional `RAZORPAY_WEBHOOK_SECRET`, `testMode` | Key ID is fixed in admin-service source. Owner enters a replacement Key Secret directly in Admin Settings. Production must remove the stale `RAZORPAY_KEY_SECRET` environment override from root-owned `/opt/sahayak-admin-secrets.env` (mode 600) and recreate only Admin before testing; the service does not fetch SSM values directly |
 | Internal service calls | `INTERNAL_TOKEN`, `ADMIN_URL`, `BOOKING_URL` | Deployment secret/environment; use one shared internal token and correct private service URLs |
 | AWS deployment | Approved AWS role/SSM access for the target account and region | Use the existing authorized AWS identity; do not create or store static access keys in the repository |
 | Mobile ads | None in Flutter/Android app | Admin/backend legacy ads fields are retained for app-config API compatibility; no ad SDK or placements are included in the mobile client |
 | Firebase Phone Auth | Firebase Console Phone provider setting and SHA-1/SHA-256 for signing certificates | Phone is enabled and all four supplied fingerprints are listed. Resolve the Firebase “Conflict detected” warning on the release SHA-1; no private key is needed in this handoff |
-| Raju AI | `RAJU_AI_ENABLED`, `RAJU_AI_API_KEY`, optional `RAJU_AI_MODEL_ID` | Google Gemini 3.6 Flash selected. Store the API key only in the booking-service secret store/environment; never commit it or send it in chat |
+| Raju AI | `RAJU_AI_ENABLED`, `RAJU_AI_API_KEY`, `RAJU_AI_MODEL_ID`, `RAJU_AI_FALLBACK_MODEL_ID` | Production uses Gemini 3.6 Flash with Gemini 3.8 Flash fallback. Store the API key only in the booking-service secret store/environment; never commit or disclose it |
 | Android release signing | Existing ignored `sahayak\android\key.properties` and its referenced keystore | Already local to the build machine; never copy the file contents or keystore into the repository |
 
 User-supplied fingerprints (certificate roles not confirmed for the second
@@ -243,10 +322,12 @@ pair):
 
 ## Validation already observed
 
-- Full backend Maven reactor tests passed (108 tests).
+- Full backend Maven reactor tests passed (140 tests, including the updated
+  Raju failover tests).
 - The changed common/booking/Live Jobs backend modules passed 64 focused Maven
   tests before production deployment; the gateway module has no tests.
-- Flutter app analysis passed; 54 Flutter app tests and 1 Live Jobs test passed.
+- Flutter app analysis passed; 73 Flutter app tests passed. Earlier Live Jobs
+  package tests also passed.
 - Admin dashboard TypeScript/Vite build passed.
 - Production commit `65eb610` is deployed; Live Jobs V6, gateway health,
   app-config, Live Work categories, and admin CORS were verified.
@@ -256,9 +337,11 @@ pair):
 - The currently configured Firebase project/app/package match the supplied
   Android Firebase config. Phone provider is enabled; no Firebase settings
   were changed in the console.
-- The latest backend production deployment is `65eb610`; no other worktree
-  changes should be assumed deployed. The Flutter release APK 1.0.9+10 targets
-  the production API but remains unpublished and requires device verification.
+- Backend baseline `65eb610` remains on `prod`; the later current-worktree
+  admin image `sahayak-admin:razorpay-coded-keyid-20261220T233500Z` and Admin bundle
+  are deployed. Other worktree changes should not be assumed deployed. The
+  Flutter release APK 1.0.0+15 targets the production API but remains
+  unpublished and requires device verification.
 
 ## Prompt for the next agent
 
@@ -282,9 +365,10 @@ pair):
 > sign-in is enabled and the supplied fingerprints are listed, but the APK
 > SHA-1 has a conflict warning; diagnose it without deleting registrations.
 > No device/logcat evidence is available, so do not claim a confirmed OTP root
-> cause. Raju uses Google Gemini 3.6 Flash through the authenticated
-> booking-service API. It is disabled by default until `RAJU_AI_API_KEY` is
-> configured as a deployment secret. Only the current message, up to four
+> cause. Raju uses Google Gemini 3.6 Flash with Gemini 3.8 Flash fallback
+> through the authenticated booking-service API. The production integration
+> is enabled and its API key is configured as a deployment secret; never read
+> or disclose its value. Only the current message, up to four
 > recent AI-only exchanges, and explicitly attached JPEG/PNG images may be
 > sent; never send account lookup responses, identifiers, attachment filenames,
 > or videos. Continue implementing Section 8 authenticated data tools and
@@ -292,8 +376,8 @@ pair):
 > The repository documents Render, not AWS. The user identified the existing
 > AWS host and authorized deployment; the S3 admin bundle points to
 > `https://54-253-204-153.sslip.io`, whose HTTPS health route is `UP`. The
-> current APK used unresolved `api.sahayak.app`; the local production default
-> now targets the existing host. For the separate admin hostname
+> latest APK targets the existing production API, but still needs physical
+> device verification. For the separate admin hostname
 > `admin.sahayakservice.com`, the CloudFront distribution and ACM certificate
 > are deployed, the HTTPS API bundle is uploaded, CORS is verified, and the
 > Cloudflare DNS-only CNAME resolves publicly. The hostname opens to the Admin
@@ -307,6 +391,6 @@ pair):
 > wallet/coupon/referral data.
 >
 > Re-run the complete backend tests, both Flutter test suites/analyzers, and
-> admin-web build after any remaining changes. Verify the signed 1.0.9+10 APK
+> admin-web build after any remaining changes. Verify the signed 1.0.0+15 APK
 > on device; the backend commit `65eb610` and Live Jobs migration V6 are
 > already in production.

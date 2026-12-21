@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/internal/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/availability/**").permitAll()
                         .requestMatchers("/api/v1/partner/**").hasRole("SAHAYAK")
                         .requestMatchers("/api/v1/bookings/**").authenticated()

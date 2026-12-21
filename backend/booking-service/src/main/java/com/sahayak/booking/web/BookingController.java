@@ -8,6 +8,8 @@ import com.sahayak.booking.web.dto.BookingDtos.BookingDto;
 import com.sahayak.booking.web.dto.BookingDtos.AcceptBookingRequest;
 import com.sahayak.booking.web.dto.BookingDtos.AcceptPriceOfferRequest;
 import com.sahayak.booking.web.dto.BookingDtos.CompletionRequest;
+import com.sahayak.booking.web.dto.BookingDtos.CancellationDecisionRequest;
+import com.sahayak.booking.web.dto.BookingDtos.CancellationRequest;
 import com.sahayak.booking.web.dto.BookingDtos.CreateBookingRequest;
 import com.sahayak.booking.web.dto.BookingDtos.DeclineRequest;
 import com.sahayak.booking.web.dto.BookingDtos.OtpDto;
@@ -105,8 +107,17 @@ public class BookingController {
     }
 
     @PostMapping("/{id}/cancel")
-    public ApiResponse<BookingDto> cancel(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id) {
-        return ApiResponse.ok(service.cancel(user, id));
+    public ApiResponse<BookingDto> cancel(@AuthenticationPrincipal AuthUser user, @PathVariable UUID id,
+                                          @Valid @RequestBody(required = false) CancellationRequest request) {
+        return ApiResponse.ok(service.cancel(user, id, request == null ? null : request.reason()));
+    }
+
+    @PostMapping("/{id}/cancellation/decision")
+    public ApiResponse<BookingDto> cancellationDecision(@AuthenticationPrincipal AuthUser user,
+                                                         @PathVariable UUID id,
+                                                         @Valid @RequestBody CancellationDecisionRequest request) {
+        return ApiResponse.ok(service.respondToCancellation(user, id,
+                request.approved(), request.note()));
     }
 
     @PutMapping("/{id}/reschedule")

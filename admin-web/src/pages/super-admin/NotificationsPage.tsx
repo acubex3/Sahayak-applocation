@@ -11,6 +11,10 @@ interface NotificationBroadcast {
   title: string;
   body: string;
   recipients: number;
+  pushConfigured: boolean;
+  pushDevices: number;
+  pushSent: number;
+  pushFailed: number;
   status: 'SENDING' | 'SENT' | 'FAILED';
   createdBy: string;
   createdAt: string;
@@ -48,10 +52,21 @@ export function NotificationsPage() {
     setError('');
     setMessage('');
     try {
-      const result = await httpClient.post<{ recipients: number }>(API_ENDPOINTS.ADMIN.NOTIFICATIONS, {
+      const result = await httpClient.post<{
+        recipients: number;
+        pushConfigured: boolean;
+        pushDevices: number;
+        pushSent: number;
+        pushFailed: number;
+      }>(API_ENDPOINTS.ADMIN.NOTIFICATIONS, {
         audience, title: title.trim(), body: body.trim(),
       });
-      setMessage(`Notification created for ${result.recipients} recipients.`);
+      const pushStatus = !result.pushConfigured
+        ? 'Push delivery is not configured on the backend.'
+        : result.pushDevices === 0
+          ? 'No devices are registered for push; users can still see the in-app notification.'
+          : `${result.pushSent} of ${result.pushDevices} registered device alerts sent${result.pushFailed ? `; ${result.pushFailed} failed` : ''}.`;
+      setMessage(`In-app notification created for ${result.recipients} recipients. ${pushStatus}`);
       setTitle('');
       setBody('');
       await loadHistory();
@@ -93,6 +108,11 @@ export function NotificationsPage() {
             <p className="text-xs text-gray-600">{item.body}</p>
             <p className="text-[11px] text-gray-500">
               {item.audience} · {item.recipients} recipients · {item.createdBy} · {new Date(item.createdAt).toLocaleString()}
+            </p>
+            <p className="text-[11px] text-gray-500">
+              {item.pushConfigured
+                ? `Push: ${item.pushSent} sent of ${item.pushDevices} devices${item.pushFailed ? `, ${item.pushFailed} failed` : ''}`
+                : 'Push delivery was not configured'}
             </p>
           </Card>
         ))}

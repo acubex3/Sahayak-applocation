@@ -8,6 +8,7 @@ import {
   CreditCard,
   RotateCcw,
   Award,
+  SlidersHorizontal,
   AlertTriangle,
   Grid,
   Percent,
@@ -38,6 +39,8 @@ import {
   PhoneCall,
   Activity,
   MapPin,
+  Images,
+  Megaphone,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -57,6 +60,8 @@ export const WORKSPACE_NAV: Record<WorkspaceId, NavItem[]> = {
     { label: 'Payments', path: '/admin/payments', icon: CreditCard },
     { label: 'Refunds', path: '/admin/refunds', icon: RotateCcw },
     { label: 'Subscriptions', path: '/admin/subscriptions', icon: Award },
+    { label: 'Free Access', path: '/admin/access-policy', icon: SlidersHorizontal },
+    { label: 'Live Work Plans', path: '/admin/live-work-subscriptions', icon: CreditCard },
     { label: 'Invoice Template', path: '/admin/invoice-template', icon: CreditCard },
     { label: 'Technical Errors', path: '/admin/errors', icon: AlertTriangle },
     { label: 'Categories', path: '/admin/categories', icon: Grid },
@@ -65,6 +70,8 @@ export const WORKSPACE_NAV: Record<WorkspaceId, NavItem[]> = {
     { label: 'Reports', path: '/admin/reports', icon: BarChart3 },
     { label: 'Staff & Permissions', path: '/admin/staff', icon: ShieldCheck },
     { label: 'Content & Policies', path: '/admin/content', icon: FileText },
+    { label: 'Home Banners', path: '/admin/home-banners', icon: Images },
+    { label: 'Advertisement Management', path: '/admin/advertisements', icon: Megaphone },
     { label: 'Audit Logs', path: '/admin/audit-logs', icon: History },
     { label: 'Settings', path: '/admin/settings', icon: Settings },
   ],

@@ -60,7 +60,7 @@ class JobApplicantsScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Job Applicants',
+                          'Work Applicants',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -156,7 +156,7 @@ class JobApplicantsScreen extends ConsumerWidget {
                         padding: EdgeInsets.symmetric(vertical: 20),
                         child: Center(
                           child: Text(
-                            'No workers have accepted this job yet.',
+                            'No workers have accepted this work yet.',
                             style: TextStyle(
                               color: LiveJobsColors.textSecondary,
                             ),

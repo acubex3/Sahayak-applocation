@@ -83,6 +83,10 @@ final List<RouteBase> liveJobsRoutes = [
     builder: (context, state) => const PostJobScreen(),
   ),
   GoRoute(
+    path: '/live-jobs/post/success',
+    builder: (context, state) => const PostWorkSuccessScreen(),
+  ),
+  GoRoute(
     path: '/live-jobs/my-posted',
     builder: (context, state) => const MyPostedJobsScreen(),
   ),
@@ -152,7 +156,7 @@ class _SahayakMainShell extends StatelessWidget {
             icon: Icon(Icons.work_outline_rounded),
             selectedIcon: Icon(Icons.work_rounded,
                 color: LiveJobsColors.primaryDarkGreen),
-            label: 'Live Jobs',
+            label: 'Live Work',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

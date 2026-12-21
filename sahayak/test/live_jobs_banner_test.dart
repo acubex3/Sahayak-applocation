@@ -7,7 +7,7 @@ import 'package:sahayak_live_jobs/features/live_jobs/presentation/screens/live_j
 import 'package:sahayak_live_jobs/features/live_jobs/presentation/screens/post_job_screen.dart';
 
 void main() {
-  testWidgets('Find Jobs shows an explicit error without a backend',
+  testWidgets('Find Work shows an explicit error without a backend',
       (tester) async {
     final router = GoRouter(
       initialLocation: '/home',
@@ -26,13 +26,13 @@ void main() {
       ProviderScope(child: MaterialApp.router(routerConfig: router)),
     );
 
-    await tester.tap(find.text('Find Jobs'));
+    await tester.tap(find.text('Find Work'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Live Jobs data could not be loaded.'), findsOneWidget);
+    expect(find.text('Live Work data could not be loaded.'), findsOneWidget);
   });
 
-  testWidgets('Post Work Job opens the posting form', (tester) async {
+  testWidgets('Post Work opens the posting form', (tester) async {
     final router = GoRouter(
       initialLocation: '/home',
       routes: [
@@ -50,12 +50,15 @@ void main() {
       ProviderScope(child: MaterialApp.router(routerConfig: router)),
     );
 
-    await tester.tap(find.text('Post Work Job'));
+    await tester.tap(find.text('Post Work'));
     await tester.pumpAndSettle();
 
     expect(
-        find.text(
-            'Post jobs and find workers completely FREE. No posting or hiring fees.'),
-        findsOneWidget);
+      find.text(
+        'Posting requires an active Live Work posting plan or Admin-granted free access.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('View posting plans'), findsOneWidget);
   });
 }

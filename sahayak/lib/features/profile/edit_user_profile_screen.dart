@@ -117,7 +117,7 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
               const Text('Verify New Mobile Number', style: AppText.h2),
               const SizedBox(height: 6),
               Text(
-                'Enter the OTP sent to $newMobile to confirm your number change.',
+                'Enter the OTP sent to ${Validators.maskIndianMobile(newMobile)} to confirm your number change.',
                 style: AppText.body,
               ),
               const SizedBox(height: 12),

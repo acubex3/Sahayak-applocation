@@ -17,7 +17,6 @@ interface AdminAppConfig {
     enabled?: boolean;
     mode?: string;
     gateway?: string;
-    keyId?: string;
     keySecretConfigured?: boolean;
     webhookSecretConfigured?: boolean;
     testMode?: boolean;
@@ -63,12 +62,11 @@ export function SettingsPage() {
   const [paymentEnabled, setPaymentEnabled] = useState(true);
   const [paymentMode, setPaymentMode] = useState('PAY_AFTER_SERVICE');
   const [paymentGateway, setPaymentGateway] = useState('RAZORPAY');
-  const [keyId, setKeyId] = useState('');
-  const [keySecret, setKeySecret] = useState('');
-  const [webhookSecret, setWebhookSecret] = useState('');
+  const [keySecretInput, setKeySecretInput] = useState('');
   const [keySecretConfigured, setKeySecretConfigured] = useState(false);
   const [webhookSecretConfigured, setWebhookSecretConfigured] = useState(false);
   const [paymentTestMode, setPaymentTestMode] = useState(true);
+  const [testingPaymentConnection, setTestingPaymentConnection] = useState(false);
   const [adsEnabled, setAdsEnabled] = useState(false);
   const [adProvider, setAdProvider] = useState('NONE');
   const [bannerAdUnitId, setBannerAdUnitId] = useState('');
@@ -103,7 +101,6 @@ export function SettingsPage() {
       setPaymentEnabled(config.payment?.enabled ?? true);
       setPaymentMode(config.payment?.mode ?? 'PAY_AFTER_SERVICE');
       setPaymentGateway(config.payment?.gateway ?? 'RAZORPAY');
-      setKeyId(config.payment?.keyId ?? '');
       setKeySecretConfigured(config.payment?.keySecretConfigured ?? false);
       setWebhookSecretConfigured(config.payment?.webhookSecretConfigured ?? false);
       setPaymentTestMode(config.payment?.testMode ?? true);
@@ -142,6 +139,7 @@ export function SettingsPage() {
 
   const handleSave = async () => {
     if (!configLoaded) return;
+    const replacementKeySecret = keySecretInput.trim();
     try {
       await httpClient.put('/app-config', {
         general: {
@@ -155,9 +153,7 @@ export function SettingsPage() {
           enabled: paymentEnabled,
           mode: paymentMode,
           gateway: paymentGateway,
-          keyId,
-          keySecret,
-          webhookSecret,
+          ...(replacementKeySecret ? { keySecret: replacementKeySecret } : {}),
           testMode: paymentTestMode,
         },
         ads: {
@@ -196,15 +192,31 @@ export function SettingsPage() {
       });
       return;
     }
-    setKeySecret('');
-    setWebhookSecret('');
-    setKeySecretConfigured(keySecretConfigured || Boolean(keySecret.trim()));
-    setWebhookSecretConfigured(webhookSecretConfigured || Boolean(webhookSecret.trim()));
+    if (replacementKeySecret) {
+      setKeySecretInput('');
+      setKeySecretConfigured(true);
+    }
     toast({
       title: 'Configuration saved',
       description: 'Runtime app settings have been updated.',
       variant: 'success',
     });
+  };
+
+  const handleTestPaymentConnection = async () => {
+    setTestingPaymentConnection(true);
+    try {
+      const result = await httpClient.post<string>('/app-config/payment/test-connection');
+      toast({ title: result || 'Razorpay connection successful', variant: 'success' });
+    } catch (error) {
+      toast({
+        title: 'Razorpay connection failed',
+        description: error instanceof Error ? error.message : 'Please check the Key ID and backend AWS secrets.',
+        variant: 'error',
+      });
+    } finally {
+      setTestingPaymentConnection(false);
+    }
   };
 
   return (
@@ -266,15 +278,34 @@ export function SettingsPage() {
           <select className="w-full h-10 px-3 border rounded-xl text-sm" value={paymentGateway} onChange={(e) => setPaymentGateway(e.target.value)}>
             <option>RAZORPAY</option><option>CASHFREE</option><option>PHONEPE</option><option>STRIPE</option>
           </select>
-          <Input placeholder="Key ID" value={keyId} onChange={(e) => setKeyId(e.target.value)} />
-          <Input type="password" placeholder={keySecretConfigured ? 'Key Secret (leave blank to keep saved value)' : 'Key Secret'} value={keySecret} onChange={(e) => setKeySecret(e.target.value)} />
-          <p className="text-xs text-gray-500">{keySecretConfigured ? 'A key secret is configured.' : 'No key secret is configured.'}</p>
-          <Input type="password" placeholder={webhookSecretConfigured ? 'Webhook Secret (leave blank to keep saved value)' : 'Webhook Secret'} value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} />
-          <p className="text-xs text-gray-500">{webhookSecretConfigured ? 'A webhook secret is configured.' : 'No webhook secret is configured.'}</p>
+          <p className="text-xs text-gray-500">
+            The Razorpay Key ID is fixed in backend code. Enter a replacement Key Secret here to rotate it; it is encrypted in the backend and never sent to the mobile app. Leave blank to keep the current secret.
+          </p>
+          <p className="text-xs text-gray-500">
+            Backend Key Secret: {keySecretConfigured ? 'present (not validated)' : 'missing'} · Webhook Secret: {webhookSecretConfigured ? 'present (not validated)' : 'missing'}
+          </p>
+          <Input
+            type="password"
+            autoComplete="new-password"
+            placeholder="Replacement Razorpay Key Secret"
+            value={keySecretInput}
+            onChange={(event) => setKeySecretInput(event.target.value)}
+          />
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={paymentTestMode} onChange={(e) => setPaymentTestMode(e.target.checked)} /> Test Mode</label>
+          <div className="space-y-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!configLoaded || testingPaymentConnection || paymentGateway !== 'RAZORPAY'}
+              onClick={() => void handleTestPaymentConnection()}
+            >
+              {testingPaymentConnection ? 'Testing connection...' : 'Test connection'}
+            </Button>
+            <p className="text-xs text-gray-500">Tests the code-configured Key ID against the backend Key Secret. Save payment mode changes before testing.</p>
+          </div>
         </Card>
         <Card className="p-5 space-y-3">
-          <h3 className="text-sm font-semibold">Advertisement &amp; Live Job Configuration</h3>
+          <h3 className="text-sm font-semibold">Advertisement &amp; Live Work Configuration</h3>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adsEnabled} onChange={(e) => setAdsEnabled(e.target.checked)} /> Ads Enabled</label>
           <select className="w-full h-10 px-3 border rounded-xl text-sm" value={adProvider} onChange={(e) => setAdProvider(e.target.value)}>
             <option>NONE</option><option>ADMOB</option><option>CUSTOM</option>
@@ -292,8 +323,8 @@ export function SettingsPage() {
           <label className="block text-xs">Interstitial Frequency<input className="w-full h-10 px-3 border rounded-xl text-sm mt-1" type="number" min={1} max={100} value={interstitialFrequency} onChange={(e) => setInterstitialFrequency(Number(e.target.value))} /></label>
           <label className="block text-xs">Rewarded Frequency<input className="w-full h-10 px-3 border rounded-xl text-sm mt-1" type="number" min={1} max={100} value={rewardedFrequency} onChange={(e) => setRewardedFrequency(Number(e.target.value))} /></label>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={adTestMode} onChange={(e) => setAdTestMode(e.target.checked)} /> Ad Test Mode</label>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveFreeEnabled} onChange={(e) => setLiveFreeEnabled(e.target.checked)} /> Free Live Jobs</label>
-          <Input placeholder="Live Job Price" value={livePrice} onChange={(e) => setLivePrice(e.target.value)} />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveFreeEnabled} onChange={(e) => setLiveFreeEnabled(e.target.checked)} /> Free Live Work</label>
+          <Input placeholder="Live Work Price" value={livePrice} onChange={(e) => setLivePrice(e.target.value)} />
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveSubscriptionRequired} onChange={(e) => setLiveSubscriptionRequired(e.target.checked)} /> Subscription Required</label>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={liveOfferEnabled} onChange={(e) => setLiveOfferEnabled(e.target.checked)} /> Promotional Access</label>
           {liveOfferEnabled && (

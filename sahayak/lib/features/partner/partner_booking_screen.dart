@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/config/app_config.dart';
 import '../../core/services/calling_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
@@ -30,12 +32,9 @@ class PartnerBookingScreen extends ConsumerWidget {
     Booking b,
   ) async {
     final (lat, lng) = defaultBengaluruCoords(b.id);
-    ref.read(liveLocationProvider.notifier).updateLocation(
-      b.id,
-      lat: lat,
-      lng: lng,
-      etaMinutes: 15,
-    );
+    ref
+        .read(liveLocationProvider.notifier)
+        .updateLocation(b.id, lat: lat, lng: lng, etaMinutes: 15);
     runBookingAction(
       context,
       () => store.startTravel(b.id, 15),
@@ -53,7 +52,9 @@ class PartnerBookingScreen extends ConsumerWidget {
     try {
       ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}
-    if (!ok && context.mounted) showToast(context, 'Could not open Google Maps.');
+    if (!ok && context.mounted) {
+      showToast(context, 'Could not open Google Maps.');
+    }
   }
 
   @override
@@ -68,8 +69,8 @@ class PartnerBookingScreen extends ConsumerWidget {
             padding: EdgeInsets.all(16),
             child: Column(
               children: [
-                PageHeader(title: 'Job', fallback: '/p/jobs'),
-                EmptyState(icon: Icons.search_off, title: 'Job not found'),
+                PageHeader(title: 'Booking', fallback: '/p/jobs'),
+                EmptyState(icon: Icons.search_off, title: 'Booking not found'),
               ],
             ),
           ),
@@ -85,7 +86,7 @@ class PartnerBookingScreen extends ConsumerWidget {
       body: ScrollPage(
         children: [
           PageHeader(
-            title: 'Job details',
+            title: 'Booking details',
             subtitle: b.reference,
             fallback: '/p/jobs',
           ),
@@ -116,6 +117,72 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+
+          if (b.cancellationRequestStatus == 'REQUESTED') ...[
+            SoftCard(
+              color: AppColors.infoBg,
+              borderColor: null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Customer requested cancellation',
+                    style: AppText.title,
+                  ),
+                  if (b.cancellationReason != null &&
+                      b.cancellationReason!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text('Reason: ${b.cancellationReason}'),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Reject',
+                          variant: AppButtonVariant.outline,
+                          onPressed: () => runBookingAction(
+                            context,
+                            () => store.respondToCancellation(
+                              b.id,
+                              approved: false,
+                            ),
+                            success: 'Cancellation request declined.',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppButton(
+                          label: 'Approve',
+                          onPressed: () => runBookingAction(
+                            context,
+                            () => store.respondToCancellation(
+                              b.id,
+                              approved: true,
+                            ),
+                            success:
+                                'Booking cancelled; refund requested if already paid.',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  AppButton(
+                    label: 'Contact Support',
+                    variant: AppButtonVariant.tonal,
+                    onPressed: () => CallingService.callPhone(
+                      context,
+                      rawPhone: AppConfig.runtimeSupportPhone,
+                      recipientName: 'SAHAYAK Support',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (b.status == BookingStatus.pending) ...[
             Row(
@@ -153,7 +220,8 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          if (b.status == BookingStatus.accepted) ...[
+          if (b.cancellationRequestStatus != 'REQUESTED' &&
+              b.status == BookingStatus.accepted) ...[
             AppButton(
               label: 'Start travel',
               icon: Icons.directions_walk,
@@ -162,7 +230,8 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          if (b.status == BookingStatus.onTheWay) ...[
+          if (b.cancellationRequestStatus != 'REQUESTED' &&
+              b.status == BookingStatus.onTheWay) ...[
             const SoftCard(
               child: Text(
                 'You are on the way. Location sharing stops when you arrive.',
@@ -185,7 +254,8 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          if (b.status == BookingStatus.arrived) ...[
+          if (b.cancellationRequestStatus != 'REQUESTED' &&
+              b.status == BookingStatus.arrived) ...[
             OtpEntryCard(
               title: 'Enter Start OTP',
               buttonLabel: 'Verify & start service',
@@ -304,6 +374,7 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+          const AdBanner(position: 'BOOKING_DETAILS'),
           SoftCard(
             child: Column(
               children: [
@@ -322,7 +393,18 @@ class PartnerBookingScreen extends ConsumerWidget {
                   'Service location',
                   b.address,
                 ),
-                if (b.status.canCall)
+                if (b.addressMasked)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4, bottom: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Full address will be visible after you accept',
+                        style: AppText.caption,
+                      ),
+                    ),
+                  ),
+                if (b.status.canCall && !b.addressMasked)
                   Padding(
                     padding: const EdgeInsets.only(top: 6, bottom: 4),
                     child: AppButton(

@@ -52,6 +52,26 @@ public class AuthPartnerClient {
     public record Photo(byte[] bytes, String contentType) {
     }
 
+    public record Document(byte[] bytes, String contentType) {
+    }
+
+    public Document idProof(UUID partnerId) {
+        try {
+            var response = rest.get()
+                    .uri("/internal/v1/partners/{id}/id-proof", partnerId)
+                    .header(TOKEN_HEADER, internalToken)
+                    .retrieve()
+                    .toEntity(byte[].class);
+            var type = response.getHeaders().getContentType();
+            return new Document(response.getBody(),
+                    type == null ? "application/octet-stream" : type.toString());
+        } catch (RestClientResponseException e) {
+            throw mapError(e);
+        } catch (ResourceAccessException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Partner service is unavailable");
+        }
+    }
+
     public Photo photo(UUID partnerId) {
         try {
             var response = rest.get()
@@ -108,7 +128,33 @@ public class AuthPartnerClient {
                 .body(ITEM_TYPE));
     }
 
+    public PartnerDto updateCredentials(UUID partnerId, String mobile, String password) {
+        return call(() -> rest.put()
+                .uri("/internal/v1/partners/{id}/credentials", partnerId)
+                .header(TOKEN_HEADER, internalToken)
+                .body(new CredentialsBody(mobile, password))
+                .retrieve()
+                .body(ITEM_TYPE));
+    }
+
+    public void erase(UUID partnerId) {
+        try {
+            rest.delete()
+                    .uri("/internal/v1/partners/{id}", partnerId)
+                    .header(TOKEN_HEADER, internalToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException e) {
+            throw mapError(e);
+        } catch (ResourceAccessException e) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Partner service is unavailable");
+        }
+    }
+
     private record RejectBody(String reason) {
+    }
+
+    private record CredentialsBody(String mobile, String password) {
     }
 
     private <T> T call(Supplier<Envelope<T>> request) {
@@ -132,6 +178,10 @@ public class AuthPartnerClient {
         }
         if (code.value() == HttpStatus.BAD_REQUEST.value()) {
             return new ApiException(HttpStatus.BAD_REQUEST, messageOf(e, "Invalid request"));
+        }
+        if (code.value() == HttpStatus.CONFLICT.value()) {
+            return new ApiException(HttpStatus.CONFLICT,
+                    messageOf(e, "Account change conflicts with existing data"));
         }
         return new ApiException(HttpStatus.BAD_GATEWAY, "Partner service error");
     }

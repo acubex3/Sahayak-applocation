@@ -27,7 +27,11 @@ class BookingDetailScreen extends ConsumerWidget {
   const BookingDetailScreen({super.key, required this.bookingId});
   final String bookingId;
 
-  String _message(Booking b) => switch (b.status) {
+  String _message(Booking b) {
+    if (b.cancellationRequestStatus == 'REQUESTED') {
+      return 'Your cancellation request is waiting for ${b.sahayakName}. Service cannot progress until they respond.';
+    }
+    return switch (b.status) {
         BookingStatus.pending =>
           'Waiting for ${b.sahayakName} to accept your request.',
         BookingStatus.accepted =>
@@ -45,7 +49,8 @@ class BookingDetailScreen extends ConsumerWidget {
         BookingStatus.declined =>
           '${b.sahayakName} could not take this booking.',
         BookingStatus.cancelled => 'You cancelled this booking.',
-      };
+    };
+  }
 
   Future<void> _rescheduleBooking(
     BuildContext context,
@@ -187,6 +192,48 @@ class BookingDetailScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+
+          if (b.cancellationRequestStatus == 'REQUESTED') ...[
+            SoftCard(
+              color: AppColors.infoBg,
+              borderColor: null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Cancellation request sent',
+                    style: AppText.title,
+                  ),
+                  if (b.cancellationReason != null &&
+                      b.cancellationReason!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text('Reason: ${b.cancellationReason}'),
+                  ],
+                  const SizedBox(height: 8),
+                  AppButton(
+                    label: 'Contact Support',
+                    variant: AppButtonVariant.outline,
+                    onPressed: () => context.push('/support'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          if (b.cancellationRequestStatus == 'REJECTED') ...[
+            SoftCard(
+              color: AppColors.chip,
+              borderColor: null,
+              child: Text(
+                b.cancellationResponseNote?.isNotEmpty == true
+                    ? 'Cancellation declined: ${b.cancellationResponseNote}. The booking remains active and service charges still apply.'
+                    : 'Cancellation declined. The booking remains active and service charges still apply.',
+                style: AppText.body,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (paymentRequired) ...[
             SoftCard(
@@ -539,22 +586,38 @@ class BookingDetailScreen extends ConsumerWidget {
           if (b.status.customerCanCancel) ...[
             const SizedBox(height: 10),
             AppButton(
-              label: 'Cancel booking',
+              label: b.status == BookingStatus.pending
+                  ? 'Cancel booking'
+                  : 'Request cancellation',
               variant: AppButtonVariant.outline,
               onPressed: () async {
+                final immediate = b.status == BookingStatus.pending;
                 final ok = await showConfirmDialog(
                   context,
-                  title: 'Cancel this booking?',
-                  message:
-                      '${b.sahayakName} will be notified. The reserved slot will be released.',
-                  confirmLabel: 'Cancel booking',
+                  title: immediate
+                      ? 'Cancel this booking?'
+                      : 'Request cancellation?',
+                  message: immediate
+                      ? '${b.sahayakName} will be notified. The reserved slot will be released.'
+                      : '${b.sahayakName} must approve this request. The booking remains active until they respond.',
+                  confirmLabel:
+                      immediate ? 'Cancel booking' : 'Request cancellation',
                   destructive: true,
                 );
                 if (ok && context.mounted) {
                   runBookingAction(
                     context,
-                    () => store.cancel(b.id),
-                    success: 'Booking cancelled.',
+                    () async {
+                      final updated = await store.cancel(b.id);
+                      if (context.mounted) {
+                        showToast(
+                          context,
+                          updated.status == BookingStatus.cancelled
+                              ? 'Booking cancelled.'
+                              : 'Cancellation request sent. Contact support if the Sahayak does not respond.',
+                        );
+                      }
+                    },
                   );
                 }
               },

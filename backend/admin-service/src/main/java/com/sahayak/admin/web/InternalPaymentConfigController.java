@@ -3,6 +3,8 @@ package com.sahayak.admin.web;
 import com.sahayak.admin.domain.AppRuntimeConfig;
 import com.sahayak.admin.domain.AppRuntimeConfigRepository;
 import com.sahayak.admin.service.AppConfigSecretCipher;
+import com.sahayak.admin.service.RazorpayKeyId;
+import com.sahayak.admin.service.RazorpaySecrets;
 import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,18 +23,21 @@ public class InternalPaymentConfigController {
     private static final String TOKEN_HEADER = "X-Internal-Token";
 
     public record PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
-                                  String keySecret, boolean testMode) {
+                                  String keySecret, boolean testMode, String webhookSecret) {
     }
 
     private final AppRuntimeConfigRepository repository;
     private final AppConfigSecretCipher secretCipher;
+    private final RazorpaySecrets razorpaySecrets;
     private final String internalToken;
 
     public InternalPaymentConfigController(AppRuntimeConfigRepository repository,
                                            AppConfigSecretCipher secretCipher,
+                                           RazorpaySecrets razorpaySecrets,
                                            @Value("${sahayak.internal.token:}") String internalToken) {
         this.repository = repository;
         this.secretCipher = secretCipher;
+        this.razorpaySecrets = razorpaySecrets;
         this.internalToken = internalToken;
     }
 
@@ -44,13 +49,10 @@ public class InternalPaymentConfigController {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid internal token");
         }
         AppRuntimeConfig config = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
-        String secret = null;
-        if (config.isPaymentEnabled() && "ONLINE".equalsIgnoreCase(config.getPaymentMode())
-                && "RAZORPAY".equalsIgnoreCase(config.getPaymentGateway())
-                && config.getKeySecret() != null && !config.getKeySecret().isBlank()) {
-            secret = secretCipher.decrypt(config.getKeySecret());
-        }
+        String secret = razorpaySecrets.keySecret(config.getKeySecret(), secretCipher);
+        String webhookSecret = razorpaySecrets.webhookSecret(config.getWebhookSecret(), secretCipher);
         return ApiResponse.ok(new PaymentSettings(config.isPaymentEnabled(), config.getPaymentMode(),
-                config.getPaymentGateway(), config.getKeyId(), secret, config.isPaymentTestMode()));
+                config.getPaymentGateway(), RazorpayKeyId.VALUE, secret, config.isPaymentTestMode(),
+                webhookSecret));
     }
 }

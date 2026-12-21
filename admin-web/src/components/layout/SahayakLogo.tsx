@@ -1,11 +1,13 @@
-import { ShieldCheck } from 'lucide-react';
+import logoIcon from '../../assets/sahayak-logo-icon.png';
 
 export function SahayakLogo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="h-8 w-8 rounded-xl bg-[#0B4619] text-white flex items-center justify-center shrink-0 shadow-sm">
-        <ShieldCheck className="h-4 w-4" />
-      </div>
+      <img
+        src={logoIcon}
+        alt="SAHAYAK"
+        className="h-8 w-8 rounded-lg object-contain shrink-0"
+      />
       {!compact && (
         <div className="leading-tight">
           <p className="text-sm font-bold tracking-wide text-[#0B4619]">SAHAYAK</p>

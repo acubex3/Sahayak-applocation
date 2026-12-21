@@ -73,8 +73,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _locating = false;
       _lat = pos.latitude;
       _lng = pos.longitude;
-      _location.text =
-          addr ??
+      _location.text = addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     });
   }
@@ -184,7 +183,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               const SizedBox(height: 10),
               PhoneVerifyField(
                 controller: _phone,
-                beforeSend: ref.read(authRepositoryProvider).checkMobileAvailable,
+                beforeSend:
+                    ref.read(authRepositoryProvider).checkMobileAvailable,
                 onChanged: (token, _) => _phoneToken = token,
               ),
               const SizedBox(height: 10),
@@ -195,7 +195,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 textInputAction: TextInputAction.next,
                 validator: (v) =>
                     Validators.required(v, 'Location') ??
-                    (_lat == null ? 'Tap detect to capture your location' : null),
+                    (_lat == null
+                        ? 'Tap detect to capture your location'
+                        : null),
                 suffix: _locating
                     ? const Padding(
                         padding: EdgeInsets.all(14),
@@ -244,6 +246,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         AppButton(
           label: _busy ? 'Please wait...' : 'Create Account',
           onPressed: _busy ? null : _submit,
+          isLoading: _busy,
           height: 46,
         ),
         const SizedBox(height: 14),

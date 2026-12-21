@@ -1,0 +1,5 @@
+ALTER TABLE admin_notification_broadcast
+    ADD COLUMN push_configured BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN push_devices INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN push_sent INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN push_failed INTEGER NOT NULL DEFAULT 0;

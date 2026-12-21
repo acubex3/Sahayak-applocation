@@ -22,7 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,11 +45,17 @@ class NotificationServiceTest {
     void broadcastCreatesOneUnreadRowPerRecipient() {
         List<UUID> userIds = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         when(repository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(pushService.sendToUsers(anyCollection(), anyString(), anyString()))
+                .thenReturn(new PushService.DeliverySummary(true, 2, 1, 1));
 
         BroadcastDto result = new NotificationService(repository, deviceTokens, pushService).broadcast(
                 new BroadcastRequest(userIds, NotificationKind.UPDATE, "Maintenance", "Tonight 10pm"));
 
         assertEquals(3, result.created());
+        assertEquals(true, result.pushConfigured());
+        assertEquals(2, result.pushDevices());
+        assertEquals(1, result.pushSent());
+        assertEquals(1, result.pushFailed());
         ArgumentCaptor<List<Notification>> rows = ArgumentCaptor.forClass(List.class);
         verify(repository).saveAll(rows.capture());
         assertEquals(userIds, rows.getValue().stream().map(Notification::getUserId).toList());

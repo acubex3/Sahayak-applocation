@@ -572,6 +572,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           AppButton(
             label: _submitting ? 'Submitting...' : 'Review Booking',
             height: 48,
+            isLoading: _submitting,
             onPressed: _submitting ? null : () => _review(s),
           ),
         ],

@@ -22,13 +22,14 @@ public interface PartnerAccessGrantRepository extends JpaRepository<PartnerAcces
             INSERT INTO partner_access_grants
                 (id, partner_id, starts_at, expires_at, reason, created_by, created_at, usage_limit, usage_count)
             VALUES
-                (:id, :partner, :now, :expiresAt, 'FREE_TRIAL', 'SYSTEM', :now, 3, 0)
+                (:id, :partner, :now, :expiresAt, 'FREE_TRIAL', 'ADMIN_POLICY', :now, :limit, 0)
             ON CONFLICT (partner_id) WHERE reason = 'FREE_TRIAL' DO NOTHING
             """, nativeQuery = true)
     void ensureFreeTrial(@Param("id") UUID id,
                          @Param("partner") UUID partnerId,
                          @Param("now") Instant now,
-                         @Param("expiresAt") Instant expiresAt);
+                         @Param("expiresAt") Instant expiresAt,
+                         @Param("limit") int limit);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from PartnerAccessGrant g where g.partnerId = :partner and g.reason = 'FREE_TRIAL'")

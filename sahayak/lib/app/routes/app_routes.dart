@@ -36,6 +36,7 @@ import '../../features/partner/subscription_plans_screen.dart';
 import '../../features/partner/working_hours_screen.dart';
 import '../../features/partner/work_profile_screen.dart';
 import '../../features/payments/payment_history_screen.dart';
+import '../../features/payments/live_work_subscription_screen.dart';
 import '../../features/profile/edit_user_profile_screen.dart';
 import '../../features/profile/guest_profile_screen.dart';
 import '../../features/profile/legal_policies_screen.dart';
@@ -58,16 +59,16 @@ import 'route_names.dart';
 final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
 
 GoRoute _categoryRoute(String basePath, bool isGuest) => GoRoute(
-      path: 'category/:id',
-      builder: (context, state) => CategoryResultsScreen(
-        categoryId: state.pathParameters['id']!,
-        basePath: basePath,
-        isGuest: isGuest,
-        initialFilters: state.extra is ResultFilters
-            ? state.extra! as ResultFilters
-            : const ResultFilters(),
-      ),
-    );
+  path: 'category/:id',
+  builder: (context, state) => CategoryResultsScreen(
+    categoryId: state.pathParameters['id']!,
+    basePath: basePath,
+    isGuest: isGuest,
+    initialFilters: state.extra is ResultFilters
+        ? state.extra! as ResultFilters
+        : const ResultFilters(),
+  ),
+);
 
 bool _isPartnerOnly(String loc) =>
     loc.startsWith('/p/') ||
@@ -113,6 +114,9 @@ String? _guard(Session s, String loc) {
   if (loc == '/live-jobs/notifications' && role == UserRole.guest) {
     return RouteNames.login;
   }
+  if (loc == '/live-jobs/subscriptions' && role == UserRole.guest) {
+    return RouteNames.login;
+  }
   if (loc == RouteNames.security && role == UserRole.guest) {
     return RouteNames.login;
   }
@@ -145,7 +149,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
     routes: [
       GoRoute(
-          path: RouteNames.splash, builder: (_, __) => const SplashScreen()),
+        path: RouteNames.splash,
+        builder: (_, __) => const SplashScreen(),
+      ),
       GoRoute(
         path: RouteNames.onboarding,
         builder: (_, state) => OnboardingScreen(
@@ -155,7 +161,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.authRequired,
         builder: (_, state) => AuthRequiredScreen(
-          message: state.extra as String? ??
+          message:
+              state.extra as String? ??
               'Sign in or create an account to continue.',
         ),
       ),
@@ -252,10 +259,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.support,
         builder: (_, __) => const HelpSupportScreen(),
       ),
-      GoRoute(
-        path: RouteNames.raju,
-        builder: (_, __) => const RajuScreen(),
-      ),
+      GoRoute(path: RouteNames.raju, builder: (_, __) => const RajuScreen()),
       GoRoute(
         path: RouteNames.payments,
         builder: (_, __) => const PaymentHistoryScreen(),
@@ -287,6 +291,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/live-jobs',
         builder: (_, __) => const LiveJobsDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/live-jobs/subscriptions',
+        builder: (_, state) => LiveWorkSubscriptionScreen(
+          initialScope: state.uri.queryParameters['scope'] ?? 'POST',
+        ),
       ),
       ...liveJobsRoutes,
       GoRoute(

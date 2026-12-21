@@ -41,13 +41,20 @@ class AdminNotificationServiceTest {
         when(client.userIdsWithRole("CUSTOMER")).thenReturn(ids(700));
         when(client.userIdsWithRole("SAHAYAK")).thenReturn(ids(300));
         when(client.broadcast(anyList(), anyString(), anyString(), anyString()))
-                .thenAnswer(invocation -> new BroadcastResult(((List<?>) invocation.getArgument(0)).size()));
+                .thenAnswer(invocation -> {
+                    int count = ((List<?>) invocation.getArgument(0)).size();
+                    return new BroadcastResult(count, true, count, count, 0);
+                });
 
         var summary = new AdminNotificationService(client, broadcasts)
                 .send(NotificationAudience.ALL, "Hi", "Body", "admin@example.com");
 
         assertEquals(1000, summary.recipients());
         assertEquals(NotificationAudience.ALL, summary.audience());
+        assertEquals(true, summary.pushConfigured());
+        assertEquals(1000, summary.pushDevices());
+        assertEquals(1000, summary.pushSent());
+        assertEquals(0, summary.pushFailed());
         ArgumentCaptor<List<UUID>> chunks = ArgumentCaptor.forClass(List.class);
         verify(client, times(2)).broadcast(chunks.capture(), eq("update"), eq("Hi"), eq("Body"));
         assertEquals(500, chunks.getAllValues().get(0).size());
@@ -69,6 +76,7 @@ class AdminNotificationServiceTest {
                 .send(NotificationAudience.SAHAYAKS, "Hi", "Body", "admin@example.com");
 
         assertEquals(0, summary.recipients());
+        assertEquals(false, summary.pushConfigured());
         verify(client, never()).broadcast(any(), any(), any(), any());
     }
 

@@ -98,6 +98,8 @@ class ApiLiveJobsRepository implements LiveJobsRepository {
       body: {
         'title': request.title,
         'categoryId': request.categoryId,
+        if (request.customCategory != null)
+          'customCategory': request.customCategory,
         'description': request.description,
         'experiencePreferred': request.experiencePreferred,
         'dailyRateInr': request.dailyRateInr,
@@ -245,6 +247,7 @@ class ApiLiveJobsRepository implements LiveJobsRepository {
       title: _string(data, 'title'),
       categoryId: _string(data, 'categoryId'),
       category: _string(data, 'category'),
+      customCategory: _nullableString(data['customCategory']),
       description: _string(data, 'description'),
       fullDetails: _string(data, 'fullDetails'),
       experiencePreferred: _string(data, 'experiencePreferred'),
@@ -325,7 +328,7 @@ class UnconfiguredLiveJobsHttpClient implements LiveJobsHttpClient {
   @override
   Future<Map<String, dynamic>> get(String path,
       {Map<String, String>? queryParams}) {
-    throw StateError('The Live Jobs API client has not been configured.');
+    throw StateError('The Live Work API client has not been configured.');
   }
 
   @override
@@ -334,17 +337,17 @@ class UnconfiguredLiveJobsHttpClient implements LiveJobsHttpClient {
     Map<String, dynamic>? body,
     String? idempotencyKey,
   }) {
-    throw StateError('The Live Jobs API client has not been configured.');
+    throw StateError('The Live Work API client has not been configured.');
   }
 }
 
 dynamic _data(Map<String, dynamic> response) {
   if (response['success'] == false) {
     throw StateError(
-        _nullableString(response['message']) ?? 'Live Jobs request failed.');
+        _nullableString(response['message']) ?? 'Live Work request failed.');
   }
   if (!response.containsKey('data')) {
-    throw const FormatException('Live Jobs response is missing data.');
+    throw const FormatException('Live Work response is missing data.');
   }
   return response['data'];
 }
@@ -352,26 +355,26 @@ dynamic _data(Map<String, dynamic> response) {
 Map<String, dynamic> _asMap(dynamic value) {
   if (value is Map<String, dynamic>) return value;
   throw const FormatException(
-      'Live Jobs response has an invalid object shape.');
+      'Live Work response has an invalid object shape.');
 }
 
 List<dynamic> _asList(dynamic value) {
   if (value is List<dynamic>) return value;
-  throw const FormatException('Live Jobs response has an invalid list shape.');
+  throw const FormatException('Live Work response has an invalid list shape.');
 }
 
 String _string(Map<String, dynamic> data, String key, {String? fallback}) {
   final value = data[key];
   if (value is String) return value;
   if (fallback != null) return fallback;
-  throw FormatException('Live Jobs response is missing "$key".');
+  throw FormatException('Live Work response is missing "$key".');
 }
 
 String? _nullableString(dynamic value) => value is String ? value : null;
 
 int _integer(dynamic value) {
   if (value is num) return value.toInt();
-  throw const FormatException('Live Jobs response has an invalid number.');
+  throw const FormatException('Live Work response has an invalid number.');
 }
 
 int? _nullableInteger(dynamic value) => value is num ? value.toInt() : null;
@@ -381,7 +384,7 @@ double? _nullableDouble(dynamic value) =>
 
 DateTime _dateTime(dynamic value) {
   if (value is String) return DateTime.parse(value).toLocal();
-  throw const FormatException('Live Jobs response has an invalid date.');
+  throw const FormatException('Live Work response has an invalid date.');
 }
 
 LiveJobStatus _jobStatus(String value) => switch (value.toUpperCase()) {
@@ -392,7 +395,7 @@ LiveJobStatus _jobStatus(String value) => switch (value.toUpperCase()) {
       'COMPLETED' => LiveJobStatus.completed,
       'CANCELLED' => LiveJobStatus.cancelled,
       'EXPIRED' => LiveJobStatus.expired,
-      _ => throw FormatException('Unknown Live Job status: $value'),
+      _ => throw FormatException('Unknown Live Work status: $value'),
     };
 
 WorkerAssignmentStatus _assignmentStatus(String value) =>

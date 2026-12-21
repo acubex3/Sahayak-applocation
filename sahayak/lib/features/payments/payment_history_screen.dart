@@ -54,12 +54,24 @@ class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
             AppColors.info,
             'Refunded',
           ),
+        PaymentStatus.refundPending => (
+            AppColors.infoBg,
+            AppColors.info,
+            'Refund pending',
+          ),
+        PaymentStatus.refundFailed => (
+            AppColors.errorBg,
+            AppColors.error,
+            'Refund failed',
+          ),
       };
 
   String _purposeLabel(PaymentPurpose p) => switch (p) {
         PaymentPurpose.booking => 'Service Booking Payment',
         PaymentPurpose.subscription => 'Sahayak Subscription',
         PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
+        PaymentPurpose.liveWorkPostSubscription => 'Live Work Posting Subscription',
+        PaymentPurpose.liveWorkAcceptSubscription => 'Live Work Acceptance Subscription',
       };
 
   @override

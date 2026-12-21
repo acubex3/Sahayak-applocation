@@ -15,6 +15,7 @@ import 'package:sahayak/core/widgets/language_picker.dart';
 import 'package:sahayak/data/app_data_providers.dart';
 import 'package:sahayak/data/models.dart';
 import 'package:sahayak/data/providers.dart';
+import 'package:sahayak/features/raju/raju_mascot.dart';
 import 'package:sahayak/features/raju/raju_screen.dart';
 import 'package:sahayak/features/auth/auth_required_screen.dart';
 import 'package:sahayak/features/signup/signup_widgets.dart';
@@ -34,39 +35,38 @@ class _PartnerSessionNotifier extends SessionNotifier {
 class _UserProfileNotifier extends UserProfileNotifier {
   @override
   Future<UserProfileData> build() async => const UserProfileData(
-        id: 'customer-1',
-        fullName: 'Asha Sharma',
-        mobile: '9876543210',
-        email: 'asha@example.test',
-        address: '12 Park Road',
-        locationLabel: '12 Park Road',
-      );
+    id: 'customer-1',
+    fullName: 'Asha Sharma',
+    mobile: '9876543210',
+    email: 'asha@example.test',
+    address: '12 Park Road',
+    locationLabel: '12 Park Road',
+  );
 }
 
 Map<String, dynamic> _bookingJson({
   required String id,
   required String reference,
   String status = 'pending',
-}) =>
-    {
-      'id': id,
-      'reference': reference,
-      'customerId': 'customer-1',
-      'customerName': 'Asha',
-      'customerPhone': '',
-      'sahayakId': 'partner-1',
-      'sahayakName': 'Nisha',
-      'sahayakTitle': '',
-      'sahayakPhone': '',
-      'categoryName': 'Plumbing',
-      'service': 'Tap repair',
-      'requirements': '',
-      'address': '12 Park Road',
-      'scheduledAt': '2026-12-17T10:00:00Z',
-      'baseAmount': 500,
-      'status': status,
-      'createdAt': '2026-12-16T10:00:00Z',
-    };
+}) => {
+  'id': id,
+  'reference': reference,
+  'customerId': 'customer-1',
+  'customerName': 'Asha',
+  'customerPhone': '',
+  'sahayakId': 'partner-1',
+  'sahayakName': 'Nisha',
+  'sahayakTitle': '',
+  'sahayakPhone': '',
+  'categoryName': 'Plumbing',
+  'service': 'Tap repair',
+  'requirements': '',
+  'address': '12 Park Road',
+  'scheduledAt': '2026-12-17T10:00:00Z',
+  'baseAmount': 500,
+  'status': status,
+  'createdAt': '2026-12-16T10:00:00Z',
+};
 
 Future<void> _pumpRaju(WidgetTester tester) async {
   for (var frame = 0; frame < 5; frame++) {
@@ -75,8 +75,9 @@ Future<void> _pumpRaju(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('guest sign-in prompt opens as a responsive full-screen page',
-      (tester) async {
+  testWidgets('guest sign-in prompt opens as a responsive full-screen page', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -104,9 +105,8 @@ void main() {
         ),
         GoRoute(
           path: '/auth-required',
-          builder: (_, state) => AuthRequiredScreen(
-            message: state.extra as String,
-          ),
+          builder: (_, state) =>
+              AuthRequiredScreen(message: state.extra as String),
         ),
         GoRoute(
           path: '/login',
@@ -131,8 +131,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('opening an FAQ closes the previously opened FAQ',
-      (tester) async {
+  testWidgets('opening an FAQ closes the previously opened FAQ', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -188,12 +189,28 @@ void main() {
   });
 
   testWidgets('Raju answers greetings and logout help', (tester) async {
+    final httpClient = MockClient((request) async {
+      expect(request.url.path.endsWith(ApiEndpoints.rajuChat), isTrue);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {'answer': 'Good afternoon! How can I help you today?'},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          sahayaksProvider(null).overrideWith(
-            (ref) async => const <Sahayak>[],
-          ),
+          apiClientProvider.overrideWithValue(api),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
         ],
         child: const MaterialApp(home: RajuScreen()),
       ),
@@ -203,22 +220,26 @@ void main() {
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pump(const Duration(milliseconds: 500));
     expect(
-        find.text('Good afternoon! How can I help you today?'), findsOneWidget);
-    expect(find.byIcon(Icons.record_voice_over_rounded), findsOneWidget);
+      find.text('Good afternoon! How can I help you today?'),
+      findsOneWidget,
+    );
+    expect(tester.widget<RajuMascot>(find.byType(RajuMascot)).speaking, isTrue);
 
     await tester.enterText(find.byType(TextField), 'Where is Logout?');
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pump(const Duration(milliseconds: 500));
     expect(
       find.text(
-          'I can take you there. Tap "Open Security & Privacy" below when you are ready.'),
+        'I can take you there. Tap "Open Security & Privacy" below when you are ready.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Open Security & Privacy'), findsOneWidget);
   });
 
-  testWidgets('Sahayak registration back button returns to the previous step',
-      (tester) async {
+  testWidgets('Sahayak registration back button returns to the previous step', (
+    tester,
+  ) async {
     final router = GoRouter(
       initialLocation: '/previous',
       routes: [
@@ -275,26 +296,48 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Bye');
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byIcon(Icons.waving_hand_rounded), findsOneWidget);
+    expect(tester.widget<RajuMascot>(find.byType(RajuMascot)).waving, isTrue);
 
     await tester.pump(const Duration(seconds: 61));
-    expect(find.byIcon(Icons.bedtime_outlined), findsOneWidget);
+    expect(tester.widget<RajuMascot>(find.byType(RajuMascot)).sleeping, isTrue);
 
     await tester.enterText(find.byType(TextField), 'Hi');
     await tester.pump();
-    expect(find.byIcon(Icons.bedtime_outlined), findsNothing);
-    expect(find.byIcon(Icons.hearing_rounded), findsOneWidget);
+    final mascot = tester.widget<RajuMascot>(find.byType(RajuMascot));
+    expect(mascot.sleeping, isFalse);
+    expect(mascot.listening, isTrue);
   });
 
-  testWidgets('Raju action buttons navigate to their destination',
-      (tester) async {
+  testWidgets('Raju mascot tap starts a dance and ends in a smile', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.tap(find.byType(RajuMascot));
+    await tester.pump();
+    expect(tester.widget<RajuMascot>(find.byType(RajuMascot)).dancing, isTrue);
+
+    await tester.pump(const Duration(milliseconds: 1800));
+    await tester.pump();
+    final mascot = tester.widget<RajuMascot>(find.byType(RajuMascot));
+    expect(mascot.dancing, isFalse);
+    expect(mascot.smiling, isTrue);
+  });
+
+  testWidgets('Raju action buttons navigate to their destination', (
+    tester,
+  ) async {
     final router = GoRouter(
       initialLocation: '/raju',
       routes: [
-        GoRoute(
-          path: '/raju',
-          builder: (_, __) => const RajuScreen(),
-        ),
+        GoRoute(path: '/raju', builder: (_, __) => const RajuScreen()),
         GoRoute(
           path: '/security',
           builder: (_, __) =>
@@ -321,17 +364,16 @@ void main() {
     expect(find.text('Security destination'), findsOneWidget);
   });
 
-  testWidgets('Raju opens an owned booking for cancellation review only',
-      (tester) async {
+  testWidgets('Raju opens an owned booking for cancellation review only', (
+    tester,
+  ) async {
     final httpClient = MockClient((request) async {
       expect(request.url.path, '/api/v1${ApiEndpoints.bookings}');
       return http.Response(
         jsonEncode({
           'success': true,
           'data': {
-            'items': [
-              _bookingJson(id: 'booking-1', reference: 'SHY-2026-1'),
-            ],
+            'items': [_bookingJson(id: 'booking-1', reference: 'SHY-2026-1')],
             'hasMore': false,
           },
         }),
@@ -339,6 +381,7 @@ void main() {
         headers: {'content-type': 'application/json'},
       );
     });
+
     final api = ApiClient(
       tokenManager: AuthTokenManager(),
       httpClient: httpClient,
@@ -351,7 +394,8 @@ void main() {
         GoRoute(
           path: '/booking/:id',
           builder: (_, state) => Scaffold(
-              body: Text('Booking detail: ${state.pathParameters['id']}')),
+            body: Text('Booking detail: ${state.pathParameters['id']}'),
+          ),
         ),
       ],
     );
@@ -368,26 +412,64 @@ void main() {
       ),
     );
 
-    await tester.enterText(
-      find.byType(TextField),
-      'Cancel booking SHY-2026-1',
-    );
+    await tester.enterText(find.byType(TextField), 'Cancel booking SHY-2026-1');
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
     expect(find.text('Review cancellation'), findsOneWidget);
-    expect(
-      find.textContaining('I have not changed anything.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('I have not changed anything.'), findsOneWidget);
     await tester.tap(find.text('Review cancellation'));
     await _pumpRaju(tester);
     expect(find.text('Booking detail: booking-1'), findsOneWidget);
   });
 
-  testWidgets('Raju asks for a reference when several bookings can be changed',
-      (tester) async {
-    final httpClient = MockClient((request) async => http.Response(
+  testWidgets(
+    'Raju falls back to a Hinglish greeting when Gemini is unavailable',
+    (tester) async {
+      final httpClient = MockClient(
+        (_) async => http.Response(
+          jsonEncode({'success': false, 'message': 'Provider details hidden'}),
+          503,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      final api = ApiClient(
+        tokenManager: AuthTokenManager(),
+        httpClient: httpClient,
+      );
+      addTearDown(api.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(api),
+            sahayaksProvider(
+              null,
+            ).overrideWith((ref) async => const <Sahayak>[]),
+          ],
+          child: const MaterialApp(home: RajuScreen()),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'namaste');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await _pumpRaju(tester);
+
+      expect(
+        find.text(
+          'Namaste! Main Raju hoon. Aaj main aapki kaise madad kar sakta hoon?',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Provider details hidden'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Raju asks for a reference when several bookings can be changed',
+    (tester) async {
+      final httpClient = MockClient(
+        (request) async => http.Response(
           jsonEncode({
             'success': true,
             'data': {
@@ -400,34 +482,39 @@ void main() {
           }),
           200,
           headers: {'content-type': 'application/json'},
-        ));
-    final api = ApiClient(
-      tokenManager: AuthTokenManager(),
-      httpClient: httpClient,
-    );
-    addTearDown(api.close);
+        ),
+      );
+      final api = ApiClient(
+        tokenManager: AuthTokenManager(),
+        httpClient: httpClient,
+      );
+      addTearDown(api.close);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWithValue(api),
-          sessionProvider.overrideWith(_CustomerSessionNotifier.new),
-          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
-        ],
-        child: const MaterialApp(home: RajuScreen()),
-      ),
-    );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(api),
+            sessionProvider.overrideWith(_CustomerSessionNotifier.new),
+            sahayaksProvider(
+              null,
+            ).overrideWith((ref) async => const <Sahayak>[]),
+          ],
+          child: const MaterialApp(home: RajuScreen()),
+        ),
+      );
 
-    await tester.enterText(find.byType(TextField), 'Cancel booking');
-    await tester.tap(find.byIcon(Icons.send_rounded));
-    await _pumpRaju(tester);
+      await tester.enterText(find.byType(TextField), 'Cancel booking');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await _pumpRaju(tester);
 
-    expect(find.textContaining('several active bookings'), findsOneWidget);
-    expect(find.text('Review cancellation'), findsNothing);
-  });
+      expect(find.textContaining('several active bookings'), findsOneWidget);
+      expect(find.text('Review cancellation'), findsNothing);
+    },
+  );
 
-  testWidgets('Raju reads only the requested signed-in profile field',
-      (tester) async {
+  testWidgets('Raju reads only the requested signed-in profile field', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -443,13 +530,16 @@ void main() {
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
-    expect(find.text('Your profile email address is asha@example.test.'),
-        findsOneWidget);
+    expect(
+      find.text('Your profile email address is asha@example.test.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('9876543210'), findsNothing);
   });
 
-  testWidgets('Raju reads support ticket status from the signed-in account',
-      (tester) async {
+  testWidgets('Raju reads support ticket status from the signed-in account', (
+    tester,
+  ) async {
     final httpClient = MockClient((request) async {
       expect(request.url.path, '/api/v1${ApiEndpoints.supportTickets}');
       return http.Response(
@@ -489,7 +579,9 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'What is the status of my support ticket?');
+      find.byType(TextField),
+      'What is the status of my support ticket?',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
@@ -501,8 +593,9 @@ void main() {
     expect(find.text('Open Support'), findsOneWidget);
   });
 
-  testWidgets('Raju does not invent unsupported wallet or referral data',
-      (tester) async {
+  testWidgets('Raju does not invent unsupported wallet or referral data', (
+    tester,
+  ) async {
     var apiRequests = 0;
     final httpClient = MockClient((request) async {
       apiRequests++;
@@ -526,7 +619,9 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'What is my wallet balance?');
+      find.byType(TextField),
+      'What is my wallet balance?',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
@@ -535,8 +630,9 @@ void main() {
     expect(find.text('Open Support'), findsOneWidget);
   });
 
-  testWidgets('Raju reports remaining free booking acceptances from backend',
-      (tester) async {
+  testWidgets('Raju reports remaining free booking acceptances from backend', (
+    tester,
+  ) async {
     final httpClient = MockClient((request) async {
       expect(request.url.path, '/api/v1${ApiEndpoints.partnerAccess}');
       return http.Response(
@@ -575,17 +671,22 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'How many free trial acceptances remain?');
+      find.byType(TextField),
+      'How many free trial acceptances remain?',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
-    expect(find.text('You have 2 free booking acceptances remaining.'),
-        findsOneWidget);
+    expect(
+      find.text('You have 2 free booking acceptances remaining.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('private-grant-id'), findsNothing);
   });
 
-  testWidgets('Raju sends recent AI context but excludes account data',
-      (tester) async {
+  testWidgets('Raju sends recent AI context but excludes account data', (
+    tester,
+  ) async {
     final requests = <Map<String, dynamic>>[];
     final httpClient = MockClient((request) async {
       expect(request.url.path, '/api/v1${ApiEndpoints.rajuChat}');
@@ -621,19 +722,26 @@ void main() {
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
     await tester.enterText(
-        find.byType(TextField), 'How can I organize a small home project?');
+      find.byType(TextField),
+      'How can I organize a small home project?',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
     await tester.enterText(
-        find.byType(TextField), 'Could you make a checklist for this project?');
+      find.byType(TextField),
+      'Could you make a checklist for this project?',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
     expect(requests, hasLength(2));
+    expect(requests[0], {
+      'message': 'How can I organize a small home project?',
+    });
     expect(
-        requests[0], {'message': 'How can I organize a small home project?'});
-    expect(
-        requests[1]['message'], 'Could you make a checklist for this project?');
+      requests[1]['message'],
+      'Could you make a checklist for this project?',
+    );
     expect(requests[1]['history'], [
       {'role': 'user', 'content': 'How can I organize a small home project?'},
       {'role': 'assistant', 'content': 'Here is a helpful suggestion.'},
@@ -642,8 +750,9 @@ void main() {
     expect(jsonEncode(requests), isNot(contains('9876543210')));
   });
 
-  testWidgets('Raju sends household descriptions to AI with recent context',
-      (tester) async {
+  testWidgets('Raju sends household descriptions to AI with recent context', (
+    tester,
+  ) async {
     final requests = <Map<String, dynamic>>[];
     final httpClient = MockClient((request) async {
       expect(request.url.path, '/api/v1${ApiEndpoints.rajuChat}');
@@ -652,7 +761,7 @@ void main() {
         jsonEncode({
           'success': true,
           'data': {
-            'answer': 'Close the nearby valve and book a Sahayak plumber.'
+            'answer': 'Close the nearby valve and book a Sahayak plumber.',
           },
         }),
         200,
@@ -676,18 +785,24 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'My kitchen sink is leaking again.');
+      find.byType(TextField),
+      'My kitchen sink is leaking again.',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
-    await tester.enterText(find.byType(TextField),
-        'It is still leaking. How can I keep the floor dry?');
+    await tester.enterText(
+      find.byType(TextField),
+      'It is still leaking. How can I keep the floor dry?',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
     expect(requests, hasLength(2));
     expect(requests[0]['message'], 'My kitchen sink is leaking again.');
-    expect(requests[1]['message'],
-        'It is still leaking. How can I keep the floor dry?');
+    expect(
+      requests[1]['message'],
+      'It is still leaking. How can I keep the floor dry?',
+    );
     expect(requests[1]['history'], [
       {'role': 'user', 'content': 'My kitchen sink is leaking again.'},
       {
@@ -695,18 +810,23 @@ void main() {
         'content': 'Close the nearby valve and book a Sahayak plumber.',
       },
     ]);
-    expect(find.text('Close the nearby valve and book a Sahayak plumber.'),
-        findsNWidgets(2));
+    expect(
+      find.text('Close the nearby valve and book a Sahayak plumber.'),
+      findsNWidgets(2),
+    );
     expect(find.text('See nearby Sahayaks'), findsNWidgets(2));
   });
 
-  testWidgets('Raju shows safe local appliance guidance if AI is unavailable',
-      (tester) async {
-    final httpClient = MockClient((_) async => http.Response(
-          jsonEncode({'success': false, 'message': 'Service unavailable'}),
-          503,
-          headers: {'content-type': 'application/json'},
-        ));
+  testWidgets('Raju shows safe local appliance guidance if AI is unavailable', (
+    tester,
+  ) async {
+    final httpClient = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'success': false, 'message': 'Service unavailable'}),
+        503,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
     final api = ApiClient(
       tokenManager: AuthTokenManager(),
       httpClient: httpClient,
@@ -724,27 +844,36 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'My washing machine is not working.');
+      find.byType(TextField),
+      'My washing machine is not working.',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
 
-    expect(find.textContaining('Raju AI is unavailable right now'),
-        findsOneWidget);
-    expect(find.textContaining('switch the appliance off and unplug it'),
-        findsOneWidget);
+    expect(
+      find.textContaining('Raju AI is unavailable right now'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('switch the appliance off and unplug it'),
+      findsOneWidget,
+    );
     expect(find.text('See nearby Sahayaks'), findsOneWidget);
   });
 
-  testWidgets('Raju keeps brief household context and answers in Hindi',
-      (tester) async {
-    final httpClient = MockClient((request) async => http.Response(
-          jsonEncode({
-            'success': true,
-            'data': {'answer': 'I can help you with a safe next step.'},
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        ));
+  testWidgets('Raju keeps brief household context and answers in Hindi', (
+    tester,
+  ) async {
+    final httpClient = MockClient(
+      (request) async => http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {'answer': 'I can help you with a safe next step.'},
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
     final api = ApiClient(
       tokenManager: AuthTokenManager(),
       httpClient: httpClient,
@@ -762,7 +891,9 @@ void main() {
     );
 
     await tester.enterText(
-        find.byType(TextField), 'मेरे नल से पानी leak हो रहा है');
+      find.byType(TextField),
+      'मेरे नल से पानी leak हो रहा है',
+    );
     await tester.tap(find.byIcon(Icons.send_rounded));
     await _pumpRaju(tester);
     expect(find.textContaining('वाल्व बंद करें'), findsOneWidget);

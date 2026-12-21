@@ -7,7 +7,8 @@ class AppConfig {
 
   static const String _envName = String.fromEnvironment(
     'APP_ENV',
-    defaultValue: 'dev',
+    defaultValue:
+        bool.fromEnvironment('dart.vm.product') ? 'prod' : 'dev',
   );
 
   static AppEnvironment get environment => switch (_envName.toLowerCase()) {
@@ -48,6 +49,7 @@ class AppConfig {
   static bool paymentTestMode = true;
   static bool paymentsEnabled = true;
   static bool paymentRuntimeConfigLoaded = false;
+  static String runtimeSupportPhone = '8147159681';
 
   static void applyRuntimeConfig(Map<String, dynamic>? config) {
     if (config == null) return;
@@ -60,5 +62,8 @@ class AppConfig {
         (payment['gateway'] as String? ?? 'RAZORPAY').toUpperCase();
     paymentTestMode = payment['testMode'] as bool? ?? true;
     runtimeRazorpayKeyId = (payment['keyId'] as String? ?? '').trim();
+    final general = config['general'] as Map<String, dynamic>? ?? const {};
+    runtimeSupportPhone =
+        (general['supportPhone'] as String? ?? runtimeSupportPhone).trim();
   }
 }

@@ -310,10 +310,36 @@ class BookingStore extends Notifier<List<Booking>> {
     );
   }
 
-  Future<void> cancel(String id) async {
-    await _action(ApiEndpoints.bookingCancel(id));
-    _startOtps.remove(id);
-    ref.read(liveLocationProvider.notifier).stopSharing(id);
+  Future<Booking> cancel(String id, {String? reason}) async {
+    final cleanReason = (reason ?? '').trim();
+    final booking = await _action(
+      ApiEndpoints.bookingCancel(id),
+      body: cleanReason.isEmpty ? null : {'reason': cleanReason},
+    );
+    if (booking.status == BookingStatus.cancelled) {
+      _startOtps.remove(id);
+      ref.read(liveLocationProvider.notifier).stopSharing(id);
+    }
+    return booking;
+  }
+
+  Future<void> respondToCancellation(
+    String id, {
+    required bool approved,
+    String? note,
+  }) async {
+    final cleanNote = (note ?? '').trim();
+    await _action(
+      ApiEndpoints.bookingCancellationDecision(id),
+      body: {
+        'approved': approved,
+        if (cleanNote.isNotEmpty) 'note': cleanNote,
+      },
+    );
+    if (approved) {
+      _startOtps.remove(id);
+      ref.read(liveLocationProvider.notifier).stopSharing(id);
+    }
   }
 
   Future<void> reschedule(String id, DateTime newScheduledAt) async {

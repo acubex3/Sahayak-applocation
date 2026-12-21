@@ -133,7 +133,7 @@ export const INITIAL_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     price: 499,
     durationDays: 30,
     description: 'Priority search placement, unlimited job leads, priority support.',
-    features: ['Priority Search Placement', 'Unlimited Job Leads', 'Priority Support'],
+    features: ['Priority Search Placement', 'Unlimited Work Leads', 'Priority Support'],
     status: 'Active',
     isPopular: true,
   },

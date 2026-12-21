@@ -2,8 +2,10 @@ package com.sahayak.auth.service;
 
 import com.sahayak.auth.config.SahayakProperties;
 import com.sahayak.auth.domain.User;
+import com.sahayak.auth.domain.UserRole;
 import com.sahayak.auth.repository.OtpCodeRepository;
 import com.sahayak.auth.repository.UserRepository;
+import com.sahayak.common.error.ApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,6 +74,20 @@ public class AccountErasureService {
         if (user == null || user.isErased() || user.getDeletionRequestedAt() == null) {
             return;
         }
+        erasePersonalData(user);
+    }
+
+    @Transactional
+    public void eraseImmediately(UUID userId, UserRole expectedRole) {
+        User user = users.findById(userId)
+                .filter(account -> account.getRole() == expectedRole)
+                .orElseThrow(() -> ApiException.notFound("Account not found"));
+        if (user.isErased()) return;
+        erasePersonalData(user);
+    }
+
+    private void erasePersonalData(User user) {
+        UUID userId = user.getId();
         callErase(properties.downstream().bookingUrl() + "/internal/v1/users/" + userId + "/erase");
         callErase(properties.downstream().notificationsUrl()
                 + "/internal/v1/notifications/users/" + userId + "/erase");

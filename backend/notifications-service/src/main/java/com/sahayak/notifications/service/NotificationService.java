@@ -102,8 +102,10 @@ public class NotificationService {
                 .map(userId -> new Notification(userId, request.kind(), request.title(), request.body(), null, now))
                 .toList();
         int created = repository.saveAll(rows).size();
-        pushService.sendToUsers(request.userIds(), request.title(), request.body());
-        return new BroadcastDto(created);
+        PushService.DeliverySummary delivery =
+                pushService.sendToUsers(request.userIds(), request.title(), request.body());
+        return new BroadcastDto(created, delivery.configured(), delivery.devices(),
+                delivery.delivered(), delivery.failed());
     }
 
     private static NotificationDto toDto(Notification n) {

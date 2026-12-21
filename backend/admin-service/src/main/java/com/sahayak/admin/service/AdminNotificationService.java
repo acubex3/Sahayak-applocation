@@ -18,7 +18,8 @@ public class AdminNotificationService {
     static final int BROADCAST_CHUNK_SIZE = 500;
     private static final String KIND_UPDATE = "update";
 
-    public record BroadcastSummary(int recipients, NotificationAudience audience) {
+    public record BroadcastSummary(int recipients, NotificationAudience audience, boolean pushConfigured,
+                                   int pushDevices, int pushSent, int pushFailed) {
     }
 
     private final InternalNotificationClient client;
@@ -28,21 +29,34 @@ public class AdminNotificationService {
         AdminNotificationBroadcast broadcast = broadcasts.saveAndFlush(
                 new AdminNotificationBroadcast(audience, title, body, createdBy));
         int created = 0;
+        int pushDevices = 0;
+        int pushSent = 0;
+        int pushFailed = 0;
+        boolean pushConfigured = true;
+        boolean broadcastAttempted = false;
         try {
             List<UUID> recipients = new ArrayList<>();
             for (String role : audience.roles()) {
                 recipients.addAll(client.userIdsWithRole(role));
             }
             for (List<UUID> chunk : partition(recipients, BROADCAST_CHUNK_SIZE)) {
-                created += client.broadcast(chunk, KIND_UPDATE, title, body).created();
-                broadcast.updateProgress(created);
+                InternalNotificationClient.BroadcastResult result =
+                        client.broadcast(chunk, KIND_UPDATE, title, body);
+                broadcastAttempted = true;
+                created += result.created();
+                pushConfigured &= result.pushConfigured();
+                pushDevices += result.pushDevices();
+                pushSent += result.pushSent();
+                pushFailed += result.pushFailed();
+                broadcast.updateProgress(created, pushConfigured, pushDevices, pushSent, pushFailed);
                 broadcasts.save(broadcast);
             }
-            broadcast.markSent(created);
+            if (!broadcastAttempted) pushConfigured = false;
+            broadcast.markSent(created, pushConfigured, pushDevices, pushSent, pushFailed);
             broadcasts.save(broadcast);
-            return new BroadcastSummary(created, audience);
+            return new BroadcastSummary(created, audience, pushConfigured, pushDevices, pushSent, pushFailed);
         } catch (RuntimeException error) {
-            broadcast.markFailed(created);
+            broadcast.markFailed(created, pushConfigured, pushDevices, pushSent, pushFailed);
             broadcasts.save(broadcast);
             throw error;
         }

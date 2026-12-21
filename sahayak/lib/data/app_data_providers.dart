@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/network/api_client.dart';
 import '../core/network/api_endpoints.dart';
@@ -9,6 +13,165 @@ import '../core/services/app_prefs.dart';
 import '../core/services/media_service.dart';
 import 'models.dart';
 import 'providers.dart';
+
+typedef HomeBannerTargeting = ({
+  bool newUser,
+  String? city,
+  String? area,
+});
+
+class HomeBannersNotifier
+    extends FamilyAsyncNotifier<List<HomeBannerConfig>, HomeBannerTargeting> {
+  late HomeBannerTargeting _targeting;
+
+  @override
+  Future<List<HomeBannerConfig>> build(HomeBannerTargeting targeting) async {
+    _targeting = targeting;
+    final prefs = await SharedPreferences.getInstance();
+    final key = _homeBannerCacheKey(targeting);
+    final cached = _decodeCached(prefs.getString(key));
+    if (cached.isNotEmpty) {
+      unawaited(refresh());
+      return cached;
+    }
+    try {
+      return await _fetchAndCache(prefs, key);
+    } catch (error, stackTrace) {
+      debugPrint('Could not load Home Banners: $error\n$stackTrace');
+      return const [];
+    }
+  }
+
+  Future<void> refresh() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      state = AsyncData(await _fetchAndCache(
+        prefs,
+        _homeBannerCacheKey(_targeting),
+      ));
+    } catch (error, stackTrace) {
+      debugPrint(
+          'Could not refresh Home Banners; keeping cached banners: $error\n$stackTrace');
+    }
+  }
+
+  Future<List<HomeBannerConfig>> _fetchAndCache(
+    SharedPreferences prefs,
+    String cacheKey,
+  ) async {
+    final query = <String, String>{
+      if (_targeting.newUser) 'newUser': 'true',
+      if (_targeting.city != null && _targeting.city!.isNotEmpty)
+        'city': _targeting.city!,
+      if (_targeting.area != null && _targeting.area!.isNotEmpty)
+        'area': _targeting.area!,
+    };
+    final response = await ref.read(apiClientProvider).get(
+          ApiEndpoints.homeBanners,
+          queryParams: query,
+        );
+    final rows = (response['data'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => HomeBannerConfig.fromJson(
+              row.map((key, value) => MapEntry('$key', value)),
+            ))
+        .where((banner) =>
+            banner.id.isNotEmpty && banner.isScheduledAt(DateTime.now()))
+        .toList(growable: false);
+    await prefs.setString(
+      cacheKey,
+      jsonEncode(rows.map((banner) => banner.toJson()).toList()),
+    );
+    return rows;
+  }
+
+  String _homeBannerCacheKey(HomeBannerTargeting targeting) =>
+      'home_banners_cache_v1_${targeting.newUser}_${targeting.city ?? ''}_${targeting.area ?? ''}';
+
+  List<HomeBannerConfig> _decodeCached(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((row) => HomeBannerConfig.fromJson(
+                row.map((key, value) => MapEntry('$key', value)),
+              ))
+          .where((banner) =>
+              banner.id.isNotEmpty && banner.isScheduledAt(DateTime.now()))
+          .toList(growable: false);
+    } on FormatException catch (error) {
+      debugPrint('Cached Home Banners are invalid: $error');
+      return const [];
+    } on TypeError catch (error) {
+      debugPrint('Cached Home Banners have an unexpected shape: $error');
+      return const [];
+    }
+  }
+}
+
+final homeBannersProvider = AsyncNotifierProvider.family<HomeBannersNotifier,
+    List<HomeBannerConfig>, HomeBannerTargeting>(
+  HomeBannersNotifier.new,
+);
+
+final advertisementsProvider =
+    FutureProvider.family<List<AdvertisementConfig>, String>(
+        (ref, position) async {
+  final prefs = await SharedPreferences.getInstance();
+  final cacheKey = 'advertisements_${position}_cache_v1';
+  final cached = _decodeAdvertisements(prefs.getString(cacheKey));
+  try {
+    final response = await ref.read(apiClientProvider).get(
+      ApiEndpoints.advertisements,
+      queryParams: {'position': position},
+    );
+    final rows = (response['data'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => AdvertisementConfig.fromJson(
+              row.map((key, value) => MapEntry('$key', value)),
+            ))
+        .where((ad) =>
+            ad.id.isNotEmpty &&
+            ad.title.isNotEmpty &&
+            ad.isScheduledAt(DateTime.now()))
+        .toList(growable: false);
+    await prefs.setString(
+      cacheKey,
+      jsonEncode(rows.map((ad) => ad.toJson()).toList()),
+    );
+    return rows;
+  } catch (error, stackTrace) {
+    debugPrint(
+        'Could not load advertisements for $position: $error\n$stackTrace');
+    return cached;
+  }
+});
+
+List<AdvertisementConfig> _decodeAdvertisements(String? raw) {
+  if (raw == null || raw.isEmpty) return const [];
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map>()
+        .map((row) => AdvertisementConfig.fromJson(
+              row.map((key, value) => MapEntry('$key', value)),
+            ))
+        .where((ad) =>
+            ad.id.isNotEmpty &&
+            ad.title.isNotEmpty &&
+            ad.isScheduledAt(DateTime.now()))
+        .toList(growable: false);
+  } on FormatException catch (error) {
+    debugPrint('Cached advertisements are invalid: $error');
+    return const [];
+  } on TypeError catch (error) {
+    debugPrint('Cached advertisements have an unexpected shape: $error');
+    return const [];
+  }
+}
 
 // ------------------------------------------------ Subscription Plans (Req 1)
 
@@ -689,8 +852,9 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
     return const [];
   }
 
-  static SupportTicketStatus _status(String? s) => switch (s) {
-        'RESOLVED' || 'CLOSED' => SupportTicketStatus.resolved,
+  static SupportTicketStatus _status(String? s) => switch (s?.toUpperCase()) {
+        'CLOSED' => SupportTicketStatus.closed,
+        'RESOLVED' => SupportTicketStatus.resolved,
         'IN_PROGRESS' ||
         'WAITING_FOR_CUSTOMER' ||
         'ESCALATED' =>
@@ -720,11 +884,7 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
   }
 
   Future<void> refresh() async {
-    try {
-      state = await loadFromBackend();
-    } catch (_) {
-      // Keep whatever is already shown; the list reloads on the next visit.
-    }
+    state = await loadFromBackend();
   }
 
   /// Sends the request to the backend so it appears in the admin Tickets page.

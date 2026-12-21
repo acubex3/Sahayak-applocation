@@ -101,6 +101,22 @@ public class PartnerAdminService {
         return partner;
     }
 
+    @Transactional
+    public PartnerDto updateCredentials(AdminPrincipal admin, UUID partnerId, String mobile, String password) {
+        PartnerDto partner = partners.updateCredentials(partnerId, mobile, password);
+        List<String> fields = new java.util.ArrayList<>();
+        if (mobile != null && !mobile.isBlank()) fields.add("mobile");
+        if (password != null && !password.isBlank()) fields.add("password");
+        record(admin, "PARTNER_CREDENTIALS_UPDATED", partnerId, "Updated " + String.join(" and ", fields));
+        return partner;
+    }
+
+    @Transactional
+    public void erase(AdminPrincipal admin, UUID partnerId) {
+        partners.erase(partnerId);
+        record(admin, "PARTNER_ERASED", partnerId, "Personal account data erased");
+    }
+
     public ActivityPage activity(int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);

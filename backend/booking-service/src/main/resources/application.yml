@@ -42,4 +42,5 @@ sahayak:
   raju:
     enabled: ${RAJU_AI_ENABLED:true}
     api-key: ${RAJU_AI_API_KEY:}
-    model-id: ${RAJU_AI_MODEL_ID:gemini-3.6-flash}
+    model-id: ${RAJU_AI_MODEL_ID:gemini-3.1-flash-lite}
+    fallback-model-id: ${RAJU_AI_FALLBACK_MODEL_ID:gemini-3.5-flash-lite}

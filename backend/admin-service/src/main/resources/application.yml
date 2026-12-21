@@ -1,6 +1,10 @@
 spring:
   application:
     name: sahayak-admin-service
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/sahayak_auth?currentSchema=admin}
     username: ${DB_USERNAME:sahayak}

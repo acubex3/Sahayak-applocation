@@ -15,3 +15,9 @@ npm run dev
 3. Sign in with an administrator or staff account created by the backend.
 
 The dashboard, partner verification, bookings, support tickets, staff, audit log and notification broadcast use the admin API. Screens without backend support are marked unavailable; demo roles and simulated records are not shown. Custom role policies and notification history are not supported. Use HTTPS for deployed portals and APIs.
+
+For production, copy `production.env.example` to `.env.production` before building. It points the portal at the existing HTTPS API host. The CloudFront distribution, TLS certificate, DNS-only Cloudflare CNAME, and API CORS are configured for `https://admin.sahayakservice.com`.
+
+### Razorpay configuration
+
+Admin Settings does not expose the Razorpay Key ID; it is fixed in the admin-service source configuration and supplied through the existing runtime-config API. Super Admins can replace the Key Secret through the password-only field; it is encrypted by the backend and never returned to the web or mobile client. The current source prefers an encrypted Admin-saved secret, with `RAZORPAY_KEY_SECRET` as a fallback. `RAZORPAY_WEBHOOK_SECRET` is optional for checkout but required to verify incoming webhooks. The admin service does not fetch values directly from AWS Parameter Store. The currently running production image predates the new secret precedence; until it is redeployed, remove the old environment override and recreate the Admin service after saving a replacement secret in Admin Settings.

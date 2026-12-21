@@ -13,6 +13,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/validators/validators.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/app_dialogs.dart';
+import '../../core/widgets/otp_dialog.dart' show OtpDeliveryHint;
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'auth_widgets.dart';
@@ -84,7 +85,8 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
       await ref.read(authRepositoryProvider).sendMobileOtp(mobile);
       if (!mounted) return;
       setState(() => _otpSent = true);
-      showToast(context, 'OTP sent to $mobile');
+      showToast(
+          context, 'OTP sent to +91 ${Validators.maskIndianMobile(mobile)}');
     } on AppException catch (e) {
       if (mounted) showToast(context, e.message);
     } finally {
@@ -249,6 +251,10 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                 maxLength: 6,
                 validator: (v) => Validators.required(v, 'OTP'),
               ),
+              if (_otpSent) ...[
+                const SizedBox(height: 6),
+                const OtpDeliveryHint(resendAvailable: true),
+              ],
               const SizedBox(height: 10),
               AppTextField(
                 hint: 'Date of birth (18+ only)',
@@ -365,6 +371,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         AppButton(
           label: _submitting ? 'Saving...' : 'Continue',
           onPressed: _submitting ? null : _submit,
+          isLoading: _submitting,
         ),
         const SizedBox(height: 12),
         AppButton(

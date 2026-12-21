@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/async_states.dart';
+import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/auth_prompt.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
@@ -14,6 +15,7 @@ import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import 'result_filters.dart';
+import 'search_ad_placements.dart';
 
 class CategoryResultsScreen extends ConsumerStatefulWidget {
   const CategoryResultsScreen({
@@ -35,19 +37,9 @@ class CategoryResultsScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
-  late ResultFilters _filters = widget.initialFilters;
-
-  List<Sahayak> _apply(List<Sahayak> list) => list.where((s) {
-        if (s.id == _filters.excludedSahayakId) return false;
-        if (_filters.availableNow && !s.isAvailable) return false;
-        if (_filters.minRating != null && s.rating < _filters.minRating!) {
-          return false;
-        }
-        if (_filters.maxKm != null && s.distanceKm > _filters.maxKm!) {
-          return false;
-        }
-        return true;
-      }).toList();
+  List<Sahayak> _visibleSahayaks(List<Sahayak> list) => list
+      .where((s) => s.id != widget.initialFilters.excludedSahayakId)
+      .toList();
 
   void _book(Sahayak s) {
     if (ref.read(sessionProvider).isGuest) {
@@ -76,7 +68,7 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
     final value = ref.watch(sahayaksProvider(widget.categoryId));
     final count = value.valueOrNull == null
         ? null
-        : _apply(value.valueOrNull!).length;
+        : _visibleSahayaks(value.valueOrNull!).length;
     final favIds =
         ref.watch(favouritesProvider).valueOrNull ?? const <String>{};
 
@@ -98,77 +90,20 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
                 ),
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              FilterChipPill(
-                label: 'All',
-                selected: _filters.isEmpty,
-                onTap: () => setState(() => _filters = const ResultFilters()),
-              ),
-              const SizedBox(width: 8),
-              FilterChipPill(
-                label: 'Available Now',
-                icon: Icons.bolt,
-                selected: _filters.availableNow,
-                onTap: () => setState(
-                  () => _filters = _filters.copyWith(
-                    availableNow: !_filters.availableNow,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilterChipPill(
-                label: '4.8+ Rated',
-                icon: Icons.star_border,
-                selected: _filters.minRating == 4.8,
-                onTap: () => setState(
-                  () => _filters = _filters.copyWith(
-                    minRating: 4.8,
-                    clearMinRating: _filters.minRating == 4.8,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilterChipPill(
-                label: '4.5+ Rated',
-                icon: Icons.star_border,
-                selected: _filters.minRating == 4.5,
-                onTap: () => setState(
-                  () => _filters = _filters.copyWith(
-                    minRating: 4.5,
-                    clearMinRating: _filters.minRating == 4.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilterChipPill(
-                label: 'Within 2 km',
-                icon: Icons.navigation_outlined,
-                selected: _filters.maxKm == 2,
-                onTap: () => setState(
-                  () => _filters = _filters.copyWith(
-                    maxKm: 2,
-                    clearMaxKm: _filters.maxKm == 2,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
         AsyncBody<List<Sahayak>>(
           value: value,
           onRetry: () => ref.invalidate(sahayaksProvider(widget.categoryId)),
-          isEmpty: (d) => _apply(d).isEmpty,
+          isEmpty: (d) => _visibleSahayaks(d).isEmpty,
           emptyTitle: 'No Sahayaks found',
           emptyMessage:
               'No ${categoryName.toLowerCase()} helpers match right now. Try removing a filter.',
           builder: (all) {
-            final list = _apply(all);
-            final near = list.where((s) => s.hasDistance && s.distanceKm < 1).toList();
-            final others = list.where((s) => !s.hasDistance || s.distanceKm >= 1).toList();
+            final list = _visibleSahayaks(all);
+            final near =
+                list.where((s) => s.hasDistance && s.distanceKm < 1).toList();
+            final others =
+                list.where((s) => !s.hasDistance || s.distanceKm >= 1).toList();
+            final adInsertions = searchResultAdInsertions(list.length).toSet();
             Widget card(Sahayak s) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: SahayakCard(
@@ -185,6 +120,18 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
                     onAction: () => _book(s),
                   ),
                 );
+            List<Widget> cardsWithAds(List<Sahayak> group, int offset) {
+              final widgets = <Widget>[];
+              for (var index = 0; index < group.length; index++) {
+                final fullIndex = offset + index;
+                widgets.add(card(group[index]));
+                if (adInsertions.contains(fullIndex + 1)) {
+                  widgets.add(const AdBanner(position: 'SEARCH_RESULTS'));
+                }
+              }
+              return widgets;
+            }
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -197,7 +144,7 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
                       fg: AppColors.success,
                     ),
                   ),
-                  for (final s in near) card(s),
+                  ...cardsWithAds(near, 0),
                 ],
                 if (others.isNotEmpty) ...[
                   const SectionHeader(
@@ -207,7 +154,7 @@ class _CategoryResultsScreenState extends ConsumerState<CategoryResultsScreen> {
                       style: AppText.caption,
                     ),
                   ),
-                  for (final s in others) card(s),
+                  ...cardsWithAds(others, near.length),
                 ],
               ],
             );

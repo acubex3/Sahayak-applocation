@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../errors/app_exceptions.dart';
+import '../l10n/l10n.dart';
 import '../validators/validators.dart';
 import '../widgets/otp_dialog.dart';
 
@@ -13,6 +14,13 @@ import '../widgets/otp_dialog.dart';
 /// that the backend checks. Returns null if the user cancels the code dialog.
 class PhoneVerification {
   PhoneVerification._();
+
+  static String firebaseLanguageCodeFor(String appLanguageCode) =>
+      switch (appLanguageCode) {
+        'hi' || 'hi-Latn' => 'hi',
+        'kn' => 'kn',
+        _ => 'en',
+      };
 
   static Future<String?> verify(BuildContext context, String mobile) async {
     if (kIsWeb) {
@@ -53,7 +61,8 @@ class PhoneVerification {
           error = switch (e.code) {
             'invalid-verification-code' => 'Incorrect OTP. Please try again.',
             'session-expired' ||
-            'code-expired' => 'This OTP has expired. Tap Resend OTP.',
+            'code-expired' =>
+              'This OTP has expired. Tap Resend OTP.',
             _ => throw _friendly(e),
           };
         }
@@ -76,6 +85,9 @@ class PhoneVerification {
     String phone,
     _State state,
   ) async {
+    await auth.setLanguageCode(
+      firebaseLanguageCodeFor(L10n.instance.code),
+    );
     state.instantCredential = null;
     final done = Completer<void>();
     await auth.verifyPhoneNumber(
@@ -123,8 +135,7 @@ class PhoneVerification {
       'invalid-phone-number' => 'Enter a valid mobile number.',
       'too-many-requests' =>
         'Too many attempts. Please wait a while and try again.',
-      'quota-exceeded' =>
-        'SMS limit reached for now. Please try again later.',
+      'quota-exceeded' => 'SMS limit reached for now. Please try again later.',
       'network-request-failed' =>
         'Could not connect. Please check your internet and try again.',
       'web-network-request-failed' =>
@@ -161,7 +172,8 @@ typedef PhoneOtpSessionFactory = PhoneOtpVerificationSession Function(
 
 class PhoneOtpSession implements PhoneOtpVerificationSession {
   PhoneOtpSession(String mobile)
-    : _phone = '+91${Validators.normalizeIndianMobile(mobile) ?? mobile.trim()}';
+      : _phone =
+            '+91${Validators.normalizeIndianMobile(mobile) ?? mobile.trim()}';
 
   final String _phone;
   final _State _state = _State();
@@ -210,11 +222,11 @@ class PhoneOtpSession implements PhoneOtpVerificationSession {
     } on FirebaseAuthException catch (e) {
       throw switch (e.code) {
         'invalid-verification-code' => const AppException(
-          'Incorrect OTP. Please try again.',
-        ),
+            'Incorrect OTP. Please try again.',
+          ),
         'session-expired' || 'code-expired' => const AppException(
-          'This OTP has expired. Tap Resend OTP.',
-        ),
+            'This OTP has expired. Tap Resend OTP.',
+          ),
         _ => PhoneVerification._friendly(e),
       };
     } on AppException {

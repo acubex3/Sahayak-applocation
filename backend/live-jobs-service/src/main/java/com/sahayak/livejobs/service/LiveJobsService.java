@@ -115,7 +115,6 @@ public class LiveJobsService {
     public LiveJobDto create(AuthUser user, CreateJobRequest request) {
         requireAuthenticated(user);
         validateCoordinates(request.latitude(), request.longitude());
-        boolean promotionalAccess = accessGuard.requireCanPost(user.id());
         LocalDate today = LocalDate.now(clock);
         if (!request.startDate().isAfter(today)) {
             throw ApiException.badRequest("Start date must be in the future");
@@ -130,6 +129,7 @@ public class LiveJobsService {
         if (!"CUSTOMER".equals(profile.role()) && !"SAHAYAK".equals(profile.role())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only signed-in customers or Sahayaks can post work");
         }
+        boolean promotionalAccess = accessGuard.requireCanPost(user.id());
         String clientName = cleanName(profile.name());
         Instant now = clock.instant();
         String jobCode = "JOB-" + jobs.nextReferenceNumber();
@@ -238,6 +238,7 @@ public class LiveJobsService {
         requireLiveJobsProfile(profile);
         Double distance = distanceKm(job.getLatitude(), job.getLongitude(),
                 profile.latitude(), profile.longitude());
+        accessGuard.requireCanAccept(user.id());
         LiveJobAssignment assignment = LiveJobAssignment.accept(
                 jobId, user.id(), cleanName(profile.name()), profile.mobileVerified(), distance, now);
         job.acceptWorker(now);

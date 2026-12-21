@@ -5,5 +5,8 @@ public enum BookingPaymentStatus {
     PAYMENT_REQUIRED,
     PAY_AFTER_SERVICE,
     NOT_REQUIRED,
-    PAID
+    PAID,
+    REFUND_PENDING,
+    REFUNDED,
+    REFUND_FAILED
 }

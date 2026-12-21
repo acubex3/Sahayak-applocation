@@ -51,6 +51,8 @@ export interface Booking {
   interventions: BookingIntervention[];
   cancellationRequested?: boolean;
   cancellationReason?: string;
+  cancellationRequestStatus?: string;
+  cancellationResponseNote?: string;
   rescheduleRequested?: boolean;
   requestedSlot?: string;
 }

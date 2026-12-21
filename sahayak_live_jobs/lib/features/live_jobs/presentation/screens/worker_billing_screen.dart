@@ -137,7 +137,7 @@ class WorkerBillingScreen extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: LiveJobsMetricTile(
-                      label: 'Jobs Completed',
+                      label: 'Work Completed',
                       value: '${billing.jobsCompleted}',
                     ),
                   ),
@@ -196,59 +196,59 @@ class WorkerBillingScreen extends ConsumerWidget {
                 )
               else
                 ...billing.invoices.map(
-                (inv) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: LiveJobsCard(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  (inv) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: LiveJobsCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  inv.invoiceId,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: LiveJobsColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  inv.periodAndMeta,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: LiveJobsColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                inv.invoiceId,
+                                '₹${inv.amountInr}',
                                 style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 13.5,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                   color: LiveJobsColors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                inv.periodAndMeta,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: LiveJobsColors.textSecondary,
-                                ),
-                              ),
+                              const SizedBox(height: 4),
+                              inv.status == InvoiceStatus.due
+                                  ? LiveJobsStatusPill.due('Due')
+                                  : LiveJobsStatusPill.green('Paid'),
                             ],
                           ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '₹${inv.amountInr}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: LiveJobsColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            inv.status == InvoiceStatus.due
-                                ? LiveJobsStatusPill.due('Due')
-                                : LiveJobsStatusPill.green('Paid'),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

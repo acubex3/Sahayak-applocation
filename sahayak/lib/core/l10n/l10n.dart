@@ -16,6 +16,7 @@ class AppLanguage {
 const supportedLanguages = <AppLanguage>[
   AppLanguage('en', 'English', 'English'),
   AppLanguage('hi', 'Hindi', 'हिन्दी'),
+  AppLanguage('hi-Latn', 'Hinglish', 'Hinglish'),
   AppLanguage('kn', 'Kannada', 'ಕನ್ನಡ'),
 ];
 
@@ -51,7 +52,11 @@ class L10n {
     final ck = '$lang|$text';
     final hit = _cache[ck];
     if (hit != null) return hit;
-    final dict = lang == 'hi' ? hiStrings : knStrings;
+    final dict = switch (lang) {
+      'hi' => hiStrings,
+      'hi-Latn' => hinglishStrings,
+      _ => knStrings,
+    };
     final out = dict[text] ??
         dict[text.trim()] ??
         _fromTemplate(lang, dict, text) ??

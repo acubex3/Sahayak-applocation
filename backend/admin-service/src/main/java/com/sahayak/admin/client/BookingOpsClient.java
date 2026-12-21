@@ -60,7 +60,7 @@ public class BookingOpsClient {
                 .body(ENVELOPE_TYPE));
     }
 
-    public JsonNode put(String path, Map<String, String> body) {
+    public JsonNode put(String path, Map<String, ?> body) {
         return call(() -> rest.put()
                 .uri(BASE + path)
                 .header(TOKEN_HEADER, internalToken)

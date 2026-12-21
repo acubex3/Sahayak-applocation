@@ -54,6 +54,7 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.variant = AppButtonVariant.primary,
     this.icon,
+    this.isLoading = false,
     this.height = 44,
     this.expand = true,
     this.fontSize = 13,
@@ -63,6 +64,7 @@ class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final AppButtonVariant variant;
   final IconData? icon;
+  final bool isLoading;
   final double height;
   final bool expand;
   final double fontSize;
@@ -99,6 +101,17 @@ class AppButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            if (isLoading) ...[
+              SizedBox(
+                width: 15,
+                height: 15,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(fg),
+                ),
+              ),
+              const SizedBox(width: 7),
+            ],
             if (icon != null) ...[
               Icon(icon, size: 16, color: fg),
               const SizedBox(width: 6),

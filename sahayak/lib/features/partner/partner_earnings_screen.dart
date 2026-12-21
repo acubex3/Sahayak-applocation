@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/async_states.dart';
+import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
@@ -192,7 +193,8 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                       height: 40,
                       fontSize: 12,
                       onPressed: () async {
-                        final profile = ref.read(sahayakProfileProvider).valueOrNull;
+                        final profile =
+                            ref.read(sahayakProfileProvider).valueOrNull;
                         if (profile == null) {
                           showToast(context, 'Your profile is still loading.');
                           return;
@@ -207,11 +209,14 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                           userEmail: profile.email,
                           userPhone: profile.mobile,
                         );
-                        if (rec != null && rec.status == PaymentStatus.paid && context.mounted) {
+                        if (rec != null &&
+                            rec.status == PaymentStatus.paid &&
+                            context.mounted) {
                           await showSuccessDialog(
                             context,
                             title: 'Commission Settled',
-                            message: 'Paid ${rupees(rec.amountInr)}. Transaction ID: ${rec.paymentId ?? rec.orderId}.',
+                            message:
+                                'Paid ${rupees(rec.amountInr)}. Transaction ID: ${rec.paymentId ?? rec.orderId}.',
                           );
                         }
                       },
@@ -282,7 +287,8 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
             ),
           ),
         ),
-        SectionHeader('Jobs & Commission',
+        const AdBanner(position: 'EARNINGS'),
+        SectionHeader('Bookings & Commission',
             action: 'Payment History',
             onAction: () => context.push('/payments')),
         if (done.isEmpty)
@@ -350,9 +356,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                             : '${rupees(quota.fee(b, _feeRate))} fee',
                         style: AppText.caption.copyWith(
                           fontSize: 9.5,
-                          color: quota.isFree(b)
-                              ? null
-                              : AppColors.error,
+                          color: quota.isFree(b) ? null : AppColors.error,
                         ),
                       ),
                     ],

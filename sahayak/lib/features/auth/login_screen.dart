@@ -26,6 +26,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   int _role = 0; // 0 = user, 1 = Sahayak
+  bool _busy = false;
   StreamSubscription<String>? _webGoogleSub;
   Widget? _webGoogleButton;
 
@@ -36,9 +37,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final google = ref.read(googleSignInServiceProvider);
       _webGoogleButton = google.webButton();
       _webGoogleSub = google.webIdTokens().listen(
-            _completeGoogleSignIn,
-            onError: (_) {},
+        _completeGoogleSignIn,
+        onError: (Object error) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Google sign-in failed: $error')),
           );
+        },
+      );
     }
   }
 
@@ -51,8 +57,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
     final isSahayak = _role == 1;
+    setState(() => _busy = true);
     try {
       final session = await ref.read(authRepositoryProvider).login(
             email: _identifier.text.trim(),
@@ -67,38 +75,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.message)));
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not sign in: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _completeGoogleSignIn(String idToken) async {
-    final isSahayak = _role == 1;
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final session = await ref
-          .read(authRepositoryProvider)
-          .signInWithGoogle(idToken: idToken, isSahayak: isSahayak);
-      if (!mounted) return;
-      ref.read(sessionProvider.notifier).setSession(session);
-      context.go(isSahayak ? '/p/home' : '/home');
+      await _finishGoogleSignIn(idToken);
     } on AppException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.message)));
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _finishGoogleSignIn(String idToken) async {
+    final isSahayak = _role == 1;
+    final session = await ref
+        .read(authRepositoryProvider)
+        .signInWithGoogle(idToken: idToken, isSahayak: isSahayak);
+    if (!mounted) return;
+    ref.read(sessionProvider.notifier).setSession(session);
+    context.go(isSahayak ? '/p/home' : '/home');
+  }
+
   Future<void> _signInWithGoogle() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       final idToken =
           await ref.read(googleSignInServiceProvider).signInForIdToken();
       if (idToken == null) return;
-      await _completeGoogleSignIn(idToken);
-    } catch (_) {
+      await _finishGoogleSignIn(idToken);
+    } on AppException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Google sign-in was cancelled or failed.')),
+        SnackBar(content: Text(error.message)),
       );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -178,7 +214,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        AppButton(label: 'Login', onPressed: _submit, height: 46),
+        AppButton(
+          label: _busy ? 'Signing in...' : 'Login',
+          onPressed: _busy ? null : _submit,
+          isLoading: _busy,
+          height: 46,
+        ),
         const SizedBox(height: 14),
         SwitchAuthLine(
           prompt: "Don't have an account?",
@@ -193,7 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (kIsWeb && _webGoogleButton != null)
           Center(child: _webGoogleButton)
         else
-          SocialButtons(onGoogle: _signInWithGoogle),
+          SocialButtons(onGoogle: _signInWithGoogle, isLoading: _busy),
       ],
     );
   }

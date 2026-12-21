@@ -29,20 +29,28 @@ public class PartnerAccessService {
     }
 
     private static final String FREE_TRIAL_REASON = "FREE_TRIAL";
-    private static final int FREE_TRIAL_ACCEPTANCES = 3;
     private static final Duration FREE_TRIAL_DURATION = Duration.ofDays(36500);
 
     private final PartnerAccessGrantRepository grants;
+    private final AccessPolicyService policies;
     private final Clock clock;
 
-    public PartnerAccessService(PartnerAccessGrantRepository grants, Clock clock) {
+    public PartnerAccessService(PartnerAccessGrantRepository grants, AccessPolicyService policies, Clock clock) {
         this.grants = grants;
+        this.policies = policies;
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<GrantDto> list(UUID partnerId) {
-        return grants.findByPartnerIdOrderByCreatedAtDesc(partnerId).stream().map(GrantDto::from).toList();
+        AccessPolicyService.PolicyDto policy = policies.current();
+        if (policy.sahayakBookingFreeEnabled() && policy.sahayakBookingFreeLimit() > 0) {
+            ensureFreeTrial(partnerId, policy.sahayakBookingFreeLimit());
+        }
+        return grants.findByPartnerIdOrderByCreatedAtDesc(partnerId).stream()
+                .filter(grant -> !FREE_TRIAL_REASON.equals(grant.getReason())
+                        || policy.sahayakBookingFreeEnabled())
+                .map(GrantDto::from).toList();
     }
 
     @Transactional
@@ -66,14 +74,18 @@ public class PartnerAccessService {
             return GrantDto.from(existing.get());
         }
         Instant now = clock.instant();
-        Instant startsAt = grants.findByPartnerIdOrderByCreatedAtDesc(partnerId).stream()
-                .filter(grant -> grant.getRevokedAt() == null && grant.getExpiresAt().isAfter(now))
+        boolean singleCredit = "SINGLE".equals(planType);
+        Instant startsAt = singleCredit ? now : grants.findByPartnerIdOrderByCreatedAtDesc(partnerId).stream()
+                .filter(grant -> grant.getRevokedAt() == null
+                        && grant.getUsageLimit() == null
+                        && grant.getExpiresAt().isAfter(now))
                 .map(PartnerAccessGrant::getExpiresAt)
                 .max(Instant::compareTo)
                 .orElse(now);
         Instant expiresAt = startsAt.plus(Duration.ofDays(durationDays));
         return GrantDto.from(grants.save(new PartnerAccessGrant(
-                partnerId, startsAt, expiresAt, reason, "PAYMENT", now)));
+                partnerId, startsAt, expiresAt, reason, "PAYMENT", now,
+                singleCredit ? 1 : null, 0)));
     }
 
     @Transactional
@@ -87,34 +99,51 @@ public class PartnerAccessService {
     @Transactional
     public void requireAccess(UUID partnerId) {
         Instant now = clock.instant();
+        AccessPolicyService.PolicyDto policy = policies.current();
+        boolean freeTrialEnabled = policy.sahayakBookingFreeEnabled()
+                && policy.sahayakBookingFreeLimit() > 0;
         List<PartnerAccessGrant> active = grants.findActiveForUpdate(partnerId, now);
-        if (active.stream().anyMatch(grant -> grant.getUsageLimit() == null)) {
-            return;
-        }
         for (PartnerAccessGrant grant : active) {
+            if (FREE_TRIAL_REASON.equals(grant.getReason()) && !freeTrialEnabled) {
+                continue;
+            }
+            if (FREE_TRIAL_REASON.equals(grant.getReason())) {
+                grant.setUsageLimit(policy.sahayakBookingFreeLimit());
+            }
+            if (grant.getUsageLimit() == null) {
+                return;
+            }
             if (grant.consumeUsage()) {
                 return;
             }
         }
-        ensureFreeTrial(partnerId);
-        PartnerAccessGrant trial = grants.findFreeTrialForUpdate(partnerId)
-                .orElseThrow(() -> new IllegalStateException("Free trial access grant was not created"));
-        if (trial.consumeUsage()) {
-            return;
+        if (freeTrialEnabled) {
+            ensureFreeTrial(partnerId, policy.sahayakBookingFreeLimit());
+            PartnerAccessGrant trial = grants.findFreeTrialForUpdate(partnerId)
+                    .orElseThrow(() -> new IllegalStateException("Free trial access grant was not created"));
+            trial.setUsageLimit(policy.sahayakBookingFreeLimit());
+            if (trial.consumeUsage()) {
+                return;
+            }
         }
-        throw ApiException.conflict(
-                "Your " + FREE_TRIAL_ACCEPTANCES
-                        + " free booking acceptances are used. Choose a subscription to accept more bookings.");
+        throw ApiException.conflict("An active booking subscription is required to accept more bookings");
     }
 
     @Transactional(readOnly = true)
     public boolean hasActiveAccess(UUID partnerId) {
-        return grants.existsUsableAccess(partnerId, clock.instant());
+        AccessPolicyService.PolicyDto policy = policies.current();
+        return grants.findByPartnerIdOrderByCreatedAtDesc(partnerId).stream()
+                .anyMatch(grant -> grant.getRevokedAt() == null
+                        && grant.getStartsAt().isBefore(clock.instant())
+                        && grant.getExpiresAt().isAfter(clock.instant())
+                        && (grant.getUsageLimit() == null || grant.getUsageCount() < grant.getUsageLimit())
+                        && (!FREE_TRIAL_REASON.equals(grant.getReason())
+                        || policy.sahayakBookingFreeEnabled()));
     }
 
-    private void ensureFreeTrial(UUID partnerId) {
+    private void ensureFreeTrial(UUID partnerId, int limit) {
         Instant now = clock.instant();
         grants.ensureFreeTrial(
-                UUID.randomUUID(), partnerId, now, now.plus(FREE_TRIAL_DURATION));
+                UUID.randomUUID(), partnerId, now, now.plus(FREE_TRIAL_DURATION), limit);
     }
 }

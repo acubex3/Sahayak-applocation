@@ -89,7 +89,7 @@ class LiveJobsNotificationsScreen extends ConsumerWidget {
                 data: (notifications) => notifications.isEmpty
                     ? const Center(
                         child: Text(
-                          'No Live Jobs notifications yet.',
+                          'No Live Work notifications yet.',
                           style: TextStyle(
                             color: LiveJobsColors.textSecondary,
                           ),

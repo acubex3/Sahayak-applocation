@@ -5,7 +5,7 @@ import '../../data/live_jobs_repository.dart';
 import '../../domain/live_jobs_models.dart';
 
 enum LiveJobsFeedFilter {
-  allJobs('All Jobs', 'ALL'),
+  allJobs('All Work', 'ALL'),
   nearby('Nearby', 'NEARBY'),
   oneDay('One Day', 'ONE_DAY'),
   multipleDays('Multiple Days', 'MULTIPLE_DAYS');

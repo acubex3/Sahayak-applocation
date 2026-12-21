@@ -34,6 +34,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/internal/v1/app-config/payment").permitAll()
                         .requestMatchers("/app/config", "/api/v1/app/config", "/api/v1/admin/auth/login", "/actuator/health").permitAll()
+                        .requestMatchers("/api/v1/home-banners/**").permitAll()
+                        .requestMatchers("/api/v1/advertisements/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) ->
                         writeUnauthorized(response, mapper)))

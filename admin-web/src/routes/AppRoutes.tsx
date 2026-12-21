@@ -19,6 +19,8 @@ import { TicketDetailPage } from '@/pages/super-admin/TicketDetailPage';
 import { PaymentsPage } from '@/pages/super-admin/PaymentsPage';
 import { RefundsPage } from '@/pages/super-admin/RefundsPage';
 import { SubscriptionsPage } from '@/pages/super-admin/SubscriptionsPage';
+import { AccessPolicyPage } from '@/pages/super-admin/AccessPolicyPage';
+import { LiveWorkSubscriptionsPage } from '@/pages/super-admin/LiveWorkSubscriptionsPage';
 import { InvoiceTemplatePage } from '@/pages/super-admin/InvoiceTemplatePage';
 import { CategoriesPage } from '@/pages/super-admin/CategoriesPage';
 import { CommissionPage } from '@/pages/super-admin/CommissionPage';
@@ -30,6 +32,8 @@ import { StaffPermissionsPage } from '@/pages/super-admin/StaffPermissionsPage';
 import { AuditLogsPage } from '@/pages/super-admin/AuditLogsPage';
 import { ContentPoliciesPage } from '@/pages/super-admin/ContentPoliciesPage';
 import { SettingsPage } from '@/pages/super-admin/SettingsPage';
+import { HomeBannersPage } from '@/pages/super-admin/HomeBannersPage';
+import { AdvertisementsPage } from '@/pages/super-admin/AdvertisementsPage';
 
 // Employee Workspace Pages
 import { SupportWorkspacePage } from '@/pages/workspaces/help-support/SupportWorkspacePages';
@@ -92,6 +96,8 @@ export function AppRoutes() {
         <Route path="/admin/payments" element={<RequireWorkspace workspace="super_admin"><PaymentsPage /></RequireWorkspace>} />
         <Route path="/admin/refunds" element={<RequireWorkspace workspace="super_admin"><RefundsPage /></RequireWorkspace>} />
         <Route path="/admin/subscriptions" element={<RequireWorkspace workspace="super_admin"><SubscriptionsPage /></RequireWorkspace>} />
+        <Route path="/admin/access-policy" element={<RequireWorkspace workspace="super_admin"><AccessPolicyPage /></RequireWorkspace>} />
+        <Route path="/admin/live-work-subscriptions" element={<RequireWorkspace workspace="super_admin"><LiveWorkSubscriptionsPage /></RequireWorkspace>} />
         <Route path="/admin/invoice-template" element={<RequireWorkspace workspace="super_admin"><InvoiceTemplatePage /></RequireWorkspace>} />
         <Route path="/admin/categories" element={<RequireWorkspace workspace="super_admin"><CategoriesPage /></RequireWorkspace>} />
         <Route path="/admin/commission" element={<RequireWorkspace workspace="super_admin"><CommissionPage /></RequireWorkspace>} />
@@ -104,6 +110,8 @@ export function AppRoutes() {
         <Route path="/admin/audit-logs" element={<RequireWorkspace workspace="super_admin"><AuditLogsPage /></RequireWorkspace>} />
         <Route path="/admin/content" element={<RequireWorkspace workspace="super_admin"><ContentPoliciesPage /></RequireWorkspace>} />
         <Route path="/admin/settings" element={<RequireWorkspace workspace="super_admin"><SettingsPage /></RequireWorkspace>} />
+        <Route path="/admin/home-banners" element={<RequireWorkspace workspace="super_admin"><HomeBannersPage /></RequireWorkspace>} />
+        <Route path="/admin/advertisements" element={<RequireWorkspace workspace="super_admin"><AdvertisementsPage /></RequireWorkspace>} />
 
         {/* Help & Support Workspace */}
         <Route path="/support/assigned" element={<RequireWorkspace workspace="help_support"><TicketsPage /></RequireWorkspace>} />

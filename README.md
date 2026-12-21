@@ -61,7 +61,11 @@ Free-tier limits: free web services sleep after 15 minutes idle, the free databa
 ## Raju AI (Google Gemini)
 
 The authenticated booking-service endpoint `POST /api/v1/assistant/raju/chat`
-uses Gemini 3.6 Flash by default. It remains disabled unless
+uses Gemini 3.6 Flash by default and switches to Gemini 3.8 Flash when the
+primary model has a transient provider failure or returns no answer. Each
+provider request is bounded so that both attempts fit within the mobile
+client's request timeout. Set `RAJU_AI_FALLBACK_MODEL_ID` to override the
+fallback model. Raju remains disabled unless
 `RAJU_AI_ENABLED=true` and the backend has `RAJU_AI_API_KEY` configured as a
 server-side secret. `RAJU_AI_MODEL_ID` can override the default model. The API
 key is sent only in the backend's provider request header; never place it in

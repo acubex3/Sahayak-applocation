@@ -59,6 +59,11 @@ public final class AuthDtos {
             @NotNull(message = "Role is required") UserRole role) {
     }
 
+    public record AdminAccountCredentialsRequest(
+            @Size(max = 32) String mobile,
+            @Size(max = 72) String password) {
+    }
+
     public record GoogleSignInRequest(
             @NotBlank(message = "Google sign-in token is required") String idToken,
             @NotNull(message = "Role is required") UserRole role) {

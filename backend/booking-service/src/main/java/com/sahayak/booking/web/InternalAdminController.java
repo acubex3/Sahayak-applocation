@@ -2,6 +2,9 @@ package com.sahayak.booking.web;
 
 import com.sahayak.booking.service.AdminOpsService;
 import com.sahayak.booking.service.AdminOpsService.CustomerSummary;
+import com.sahayak.booking.service.AccessPolicyService;
+import com.sahayak.booking.service.LiveWorkSubscriptionPlanService;
+import com.sahayak.booking.service.PaymentService;
 import com.sahayak.booking.service.PartnerAccessService;
 import com.sahayak.booking.service.PartnerAccessService.GrantDto;
 import com.sahayak.booking.service.SubscriptionPlanService;
@@ -17,6 +20,7 @@ import com.sahayak.booking.web.dto.AdminOpsDtos.StatusRequest;
 import com.sahayak.booking.web.dto.AdminOpsDtos.TicketDetailDto;
 import com.sahayak.booking.web.dto.AdminOpsDtos.TicketDto;
 import com.sahayak.booking.web.dto.BookingDtos.BookingDto;
+import com.sahayak.booking.web.dto.PaymentDtos.AdminPaymentDto;
 import com.sahayak.common.api.ApiResponse;
 import com.sahayak.common.error.ApiException;
 import jakarta.validation.Valid;
@@ -32,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -53,21 +58,71 @@ public class InternalAdminController {
     private final String internalToken;
     private final PartnerAccessService access;
     private final SubscriptionPlanService plans;
+    private final AccessPolicyService accessPolicy;
+    private final LiveWorkSubscriptionPlanService liveWorkPlans;
+    private final PaymentService payments;
     @org.springframework.beans.factory.annotation.Autowired
     private com.sahayak.booking.service.InvoiceService invoices;
 
     public InternalAdminController(AdminOpsService ops, @Value("${sahayak.internal.token}") String internalToken,
-                                   PartnerAccessService access, SubscriptionPlanService plans) {
+                                   PartnerAccessService access, SubscriptionPlanService plans,
+                                   AccessPolicyService accessPolicy,
+                                   LiveWorkSubscriptionPlanService liveWorkPlans,
+                                   PaymentService payments) {
         this.ops = ops;
         this.internalToken = internalToken;
         this.access = access;
         this.plans = plans;
+        this.accessPolicy = accessPolicy;
+        this.liveWorkPlans = liveWorkPlans;
+        this.payments = payments;
     }
 
     public record GrantRequest(@NotNull Instant expiresAt, @Size(max = 500) String reason,
                                @NotBlank @Size(max = 255) String performedBy) {}
     public record RevokeGrantRequest(@NotBlank @Size(max = 255) String performedBy) {}
     public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record LiveWorkPlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+
+    @GetMapping("/access-policy")
+    public ApiResponse<AccessPolicyService.PolicyDto> accessPolicy(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(accessPolicy.current());
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/access-policy")
+    public ApiResponse<AccessPolicyService.PolicyDto> updateAccessPolicy(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @Valid @RequestBody AccessPolicyService.PolicyUpdate body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(accessPolicy.configure(body));
+    }
+
+    @GetMapping("/live-work-subscription-plans")
+    public ApiResponse<List<LiveWorkSubscriptionPlanService.PlanDto>> liveWorkPlans(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @RequestParam String scope) {
+        requireInternalToken(token);
+        return ApiResponse.ok(liveWorkPlans.list(scope));
+    }
+
+    @PostMapping("/live-work-subscription-plans/{scope}/{type}")
+    public ApiResponse<LiveWorkSubscriptionPlanService.PlanDto> configureLiveWorkPlan(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable String scope, @PathVariable String type,
+            @Valid @RequestBody LiveWorkPlanRequest body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(liveWorkPlans.configure(scope, type, body.price(), body.enabled()));
+    }
+
+    @PostMapping("/live-work-subscription-plans/{scope}/publish")
+    public ApiResponse<List<LiveWorkSubscriptionPlanService.PublishedPlanDto>> publishLiveWorkPlans(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable String scope) {
+        requireInternalToken(token);
+        return ApiResponse.ok(liveWorkPlans.publish(scope));
+    }
 
     @GetMapping("/invoice-template")
     public ApiResponse<java.util.Map<String, String>> invoiceTemplate(
@@ -88,6 +143,13 @@ public class InternalAdminController {
     public ApiResponse<List<PlanDto>> plans(@RequestHeader(value = HEADER, required = false) String token) {
         requireInternalToken(token);
         return ApiResponse.ok(plans.list());
+    }
+
+    @GetMapping("/payments")
+    public ApiResponse<List<AdminPaymentDto>> payments(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        requireInternalToken(token);
+        return ApiResponse.ok(payments.adminHistory());
     }
 
     @PostMapping("/subscription-plans/publish")

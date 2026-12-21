@@ -13,7 +13,7 @@ public final class PaymentDtos {
     }
 
     public record CreateOrderRequest(
-            @NotBlank @Pattern(regexp = "BOOKING|COMMISSION_SETTLEMENT|SUBSCRIPTION") String purpose,
+            @NotBlank @Pattern(regexp = "BOOKING|COMMISSION_SETTLEMENT|SUBSCRIPTION|LIVE_WORK_POST_SUBSCRIPTION|LIVE_WORK_ACCEPT_SUBSCRIPTION") String purpose,
             @Size(max = 64) String referenceId) {
     }
 
@@ -24,11 +24,30 @@ public final class PaymentDtos {
 
     public record PaymentDto(UUID id, String orderId, String paymentId, String purpose,
                              int amountInr, String currency, String status, Instant createdAt,
-                             Instant paidAt, String referenceId) {
+                             Instant paidAt, String referenceId, String failureReason,
+                             String publicKeyId, String refundId, String refundStatus) {
         public static PaymentDto from(PaymentOrder order) {
+            return from(order, null);
+        }
+        public static PaymentDto from(PaymentOrder order, String publicKeyId) {
             return new PaymentDto(order.getId(), order.getGatewayOrderId(), order.getGatewayPaymentId(),
                     order.getPurpose().name(), order.getAmountInr(), "INR", order.getStatus().name(),
-                    order.getCreatedAt(), order.getPaidAt(), order.getReferenceId());
+                    order.getCreatedAt(), order.getPaidAt(), order.getReferenceId(),
+                    order.getFailureReason(), publicKeyId,
+                    order.getGatewayRefundId(), order.getRefundStatus());
+        }
+    }
+
+    public record AdminPaymentDto(UUID id, UUID userId, String orderId, String paymentId, String purpose,
+                                  int amountInr, String gateway, String status, Instant createdAt,
+                                  Instant paidAt, String referenceId, String failureReason,
+                                  String refundId, String refundStatus) {
+        public static AdminPaymentDto from(PaymentOrder order) {
+            return new AdminPaymentDto(order.getId(), order.getUserId(), order.getGatewayOrderId(),
+                    order.getGatewayPaymentId(), order.getPurpose().name(), order.getAmountInr(),
+                    order.getGateway(), order.getStatus().name(), order.getCreatedAt(), order.getPaidAt(),
+                    order.getReferenceId(), order.getFailureReason(), order.getGatewayRefundId(),
+                    order.getRefundStatus());
         }
     }
 }

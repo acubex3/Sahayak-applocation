@@ -134,6 +134,16 @@ export function BookingDetailPage() {
             </ul>
           </Card>
 
+          {booking.cancellationRequestStatus && booking.cancellationRequestStatus !== 'NONE' && (
+            <Card className="p-4 text-xs">
+              <h3 className="font-semibold text-gray-900">
+                Cancellation request: {booking.cancellationRequestStatus}
+              </h3>
+              {booking.cancellationReason && <p className="mt-1">Reason: {booking.cancellationReason}</p>}
+              {booking.cancellationResponseNote && <p className="mt-1">Response: {booking.cancellationResponseNote}</p>}
+            </Card>
+          )}
+
           <Card className="p-4 text-xs">Booking amount: {formatINR(booking.amount)}</Card>
         </div>
 

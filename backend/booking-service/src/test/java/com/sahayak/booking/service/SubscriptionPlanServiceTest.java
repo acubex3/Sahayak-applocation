@@ -72,4 +72,12 @@ class SubscriptionPlanServiceTest {
         assertThat(service.published())
                 .containsExactly(new SubscriptionPlanService.PublishedPlanDto("WEEKLY", 100));
     }
+
+    @Test
+    void singlePlanIsAOneBookingCreditRatherThanAOneDaySubscription() {
+        var service = new SubscriptionPlanService(
+                mock(SubscriptionPlanPriceRepository.class), Clock.systemUTC());
+
+        assertThat(service.durationDays("SINGLE")).isEqualTo(36_500);
+    }
 }

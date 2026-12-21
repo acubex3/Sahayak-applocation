@@ -14,9 +14,9 @@ public class RajuAiConfiguration {
     @Bean
     RestClient rajuAiRestClient(RestClient.Builder builder) {
         var requestFactory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+                .connectTimeout(Duration.ofSeconds(3))
                 .build());
-        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+        requestFactory.setReadTimeout(Duration.ofSeconds(7));
         return builder.clone()
                 .baseUrl("https://generativelanguage.googleapis.com/v1beta")
                 .requestFactory(requestFactory)

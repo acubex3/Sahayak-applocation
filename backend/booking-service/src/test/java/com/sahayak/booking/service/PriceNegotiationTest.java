@@ -11,6 +11,7 @@ import com.sahayak.booking.repository.PartnerLinkRepository;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.BookingDtos.CreateBookingRequest;
 import com.sahayak.common.error.ApiException;
+import org.springframework.http.HttpStatus;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -31,6 +32,46 @@ import static org.mockito.ArgumentMatchers.any;
 
 class PriceNegotiationTest {
     @Test
+    void workerBookingResponsesMaskPendingAddressAndRevealItAfterAcceptance() {
+        Instant now = Instant.parse("2026-01-01T10:00:00Z");
+        UUID customerId = UUID.randomUUID();
+        UUID partnerId = UUID.randomUUID();
+        Booking booking = Booking.request("SHY-2", customerId, "Asha Rao", partnerId.toString(),
+                "Partner", "Electrician", "Electrical", "Repair", "Repair a switch",
+                "12 MG Road, Indiranagar, Bengaluru, Karnataka, 560038",
+                now.plusSeconds(3600), 500, false, now);
+        BookingRepository bookings = mock(BookingRepository.class);
+        PartnerLinkRepository links = mock(PartnerLinkRepository.class);
+        when(bookings.findById(booking.getId())).thenReturn(Optional.of(booking));
+        when(links.findById(partnerId))
+                .thenReturn(Optional.of(new PartnerLink(partnerId, partnerId.toString(), now)));
+        BookingService service = new BookingService(bookings, links, mock(CatalogueClient.class),
+                mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
+                mock(BookingLocationRepository.class), mock(PartnerAccessService.class),
+                mock(UserAccessService.class), mock(SubscriptionExpiryFollowUpScheduler.class),
+                mock(PaymentConfigClient.class), mock(PaymentService.class));
+        AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
+
+        var pending = service.get(partner, booking.getId());
+
+        assertThat(pending.address()).isEqualTo("Approximate location");
+        assertThat(pending.addressMasked()).isTrue();
+        assertThat(pending.customerName()).isEqualTo("Asha");
+        assertThat(pending.customerPhone()).isNull();
+
+        AuthUser otherPartner = new AuthUser(UUID.randomUUID(), "SAHAYAK");
+        assertThatThrownBy(() -> service.get(otherPartner, booking.getId()))
+                .isInstanceOf(ApiException.class)
+                .extracting(error -> ((ApiException) error).getStatus())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        service.accept(partner, booking.getId(), booking.getVersion());
+        var accepted = service.get(partner, booking.getId());
+        assertThat(accepted.address()).isEqualTo("12 MG Road, Indiranagar, Bengaluru, Karnataka, 560038");
+        assertThat(accepted.addressMasked()).isFalse();
+    }
+
+    @Test
     void bookingRequiresThePriceTheCustomerReviewed() {
         Instant now = Instant.parse("2026-01-01T10:00:00Z");
         UUID customerId = UUID.randomUUID();
@@ -45,7 +86,8 @@ class PriceNegotiationTest {
         BookingService service = new BookingService(bookings, links, catalogue,
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
                 mock(BookingLocationRepository.class), mock(PartnerAccessService.class),
-                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentConfigClient.class));
+                mock(UserAccessService.class), mock(SubscriptionExpiryFollowUpScheduler.class),
+                mock(PaymentConfigClient.class), mock(PaymentService.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
 
         CreateBookingRequest stale = new CreateBookingRequest("Customer", partnerId, "Repair",
@@ -80,8 +122,9 @@ class PriceNegotiationTest {
         PartnerAccessService access = mock(PartnerAccessService.class);
         BookingService service = new BookingService(bookings, links, mock(CatalogueClient.class),
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
-                mock(BookingLocationRepository.class), access, mock(SubscriptionExpiryFollowUpScheduler.class),
-                mock(PaymentConfigClient.class));
+                mock(BookingLocationRepository.class), access, mock(UserAccessService.class),
+                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentConfigClient.class),
+                mock(PaymentService.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
         AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
 

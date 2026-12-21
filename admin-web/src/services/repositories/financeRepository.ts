@@ -1,4 +1,6 @@
 import { ENV } from '@/config/env';
+import { API_ENDPOINTS } from '@/services/api/endpoints';
+import { httpClient } from '@/services/api/httpClient';
 import { mockDb } from '@/services/mock/mockDb';
 import {
   CommissionLedgerEntry,
@@ -13,10 +15,49 @@ import {
 const delay = (ms = 100) => new Promise((res) => setTimeout(res, ms));
 const LIVE_UNSUPPORTED = 'Live finance and refund operations are not connected to the admin backend yet.';
 
+interface AdminPaymentDto {
+  id: string;
+  userId: string;
+  orderId: string | null;
+  paymentId: string | null;
+  purpose: string;
+  amountInr: number;
+  gateway: string;
+  status: string;
+  createdAt: string;
+  paidAt: string | null;
+  referenceId: string | null;
+  failureReason: string | null;
+}
+
+const toPaymentTransaction = (payment: AdminPaymentDto): PaymentTransaction => ({
+  id: payment.id,
+  razorpayOrderId: payment.orderId || 'Order not created',
+  razorpayPaymentId: payment.paymentId || undefined,
+  failureReason: payment.failureReason || undefined,
+  customerId: payment.userId,
+  customerName: `Account ${payment.userId.slice(0, 8)}`,
+  bookingId: payment.purpose === 'BOOKING' ? payment.referenceId || undefined : undefined,
+  method: payment.gateway,
+  amount: payment.amountInr,
+  type: payment.purpose === 'BOOKING'
+    ? 'Booking'
+    : payment.purpose === 'COMMISSION_SETTLEMENT'
+      ? 'Commission Settlement'
+      : 'Subscription',
+  status: payment.status === 'PAID' || payment.status === 'REFUNDED' || payment.status === 'REFUND_FAILED'
+    ? 'Success'
+    : payment.status === 'FAILED'
+      ? 'Failed'
+      : 'Pending',
+  createdAt: payment.createdAt,
+});
+
 export const financeRepository = {
   async listPayments(): Promise<PaymentTransaction[]> {
     if (!ENV.USE_MOCK_API) {
-      throw new Error(LIVE_UNSUPPORTED);
+      const payments = await httpClient.get<AdminPaymentDto[]>(API_ENDPOINTS.FINANCE.PAYMENTS);
+      return payments.map(toPaymentTransaction);
     }
     await delay();
     return [...mockDb.payments];

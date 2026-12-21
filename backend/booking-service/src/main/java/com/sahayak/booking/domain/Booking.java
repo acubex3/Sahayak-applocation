@@ -34,6 +34,7 @@ import java.util.UUID;
 public class Booking {
 
     public enum OtpKind { START, COMPLETION }
+    public enum CancellationRequestStatus { NONE, REQUESTED, APPROVED, REJECTED }
 
     @Id
     private UUID id;
@@ -97,6 +98,25 @@ public class Booking {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 32)
     private BookingPaymentStatus paymentStatus = BookingPaymentStatus.PAY_AFTER_SERVICE;
+
+    @Column(name = "client_free_booking_access_used", nullable = false)
+    private boolean clientFreeBookingAccessUsed;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancellation_request_status", nullable = false, length = 16)
+    private CancellationRequestStatus cancellationRequestStatus = CancellationRequestStatus.NONE;
+
+    @Column(name = "cancellation_reason", length = 500)
+    private String cancellationReason;
+
+    @Column(name = "cancellation_requested_at")
+    private Instant cancellationRequestedAt;
+
+    @Column(name = "cancellation_response_note", length = 500)
+    private String cancellationResponseNote;
+
+    @Column(name = "cancellation_responded_at")
+    private Instant cancellationRespondedAt;
 
     @Column(name = "urgent", nullable = false)
     private boolean urgent;
@@ -235,6 +255,14 @@ public class Booking {
         return true;
     }
 
+    public boolean addressVisibleToSahayak() {
+        return switch (status) {
+            case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS,
+                    COMPLETION_SUBMITTED, COMPLETION_OTP_VERIFIED, COMPLETED -> true;
+            default -> false;
+        };
+    }
+
     public boolean isRated() {
         return rating != null;
     }
@@ -255,6 +283,10 @@ public class Booking {
 
     public void setPaymentStatus(BookingPaymentStatus paymentStatus) {
         this.paymentStatus = paymentStatus;
+    }
+
+    public void markClientFreeBookingAccessUsed() {
+        clientFreeBookingAccessUsed = true;
     }
 
     public void proposePrice(String actor, int amount, Instant now) {
@@ -316,11 +348,51 @@ public class Booking {
         return status == BookingStatus.PENDING || status == BookingStatus.ACCEPTED;
     }
 
+    public boolean canRequestCustomerCancellation() {
+        return status == BookingStatus.ACCEPTED
+                || status == BookingStatus.ON_THE_WAY
+                || status == BookingStatus.ARRIVED;
+    }
+
+    public void requestCancellation(String reason, Instant now) {
+        if (!canRequestCustomerCancellation()) {
+            throw ApiException.conflict("Cancellation can only be requested before the service starts");
+        }
+        if (cancellationRequestStatus == CancellationRequestStatus.REQUESTED) {
+            throw ApiException.conflict("A cancellation request is already awaiting the Sahayak");
+        }
+        cancellationRequestStatus = CancellationRequestStatus.REQUESTED;
+        cancellationReason = reason;
+        cancellationRequestedAt = now;
+        cancellationResponseNote = null;
+        cancellationRespondedAt = null;
+        updatedAt = now;
+        events.add(new BookingEvent(this, status, "Customer requested cancellation", now));
+    }
+
+    public void respondToCancellation(boolean approved, String note, Instant now) {
+        if (cancellationRequestStatus != CancellationRequestStatus.REQUESTED) {
+            throw ApiException.conflict("There is no cancellation request awaiting a response");
+        }
+        cancellationRequestStatus = approved
+                ? CancellationRequestStatus.APPROVED
+                : CancellationRequestStatus.REJECTED;
+        cancellationResponseNote = note;
+        cancellationRespondedAt = now;
+        updatedAt = now;
+        events.add(new BookingEvent(this, status,
+                approved ? "Sahayak approved cancellation" : "Sahayak rejected cancellation", now));
+    }
+
     public boolean isOpenForSlot() {
         return status != BookingStatus.DECLINED && status != BookingStatus.CANCELLED;
     }
 
     public void moveTo(BookingStatus next, String note, Instant now) {
+        if (cancellationRequestStatus == CancellationRequestStatus.REQUESTED
+                && next != BookingStatus.CANCELLED) {
+            throw ApiException.conflict("Resolve the pending cancellation request before progressing the booking");
+        }
         if (!status.canMoveTo(next)) {
             throw ApiException.conflict("Cannot move booking from " + status.wireValue()
                     + " to " + next.wireValue());

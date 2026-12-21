@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../app/config/app_config.dart';
@@ -44,6 +43,7 @@ class RazorpayCheckoutService {
     required String userName,
     required String userEmail,
     required String userPhone,
+    required void Function(String walletName) onExternalWallet,
   }) async {
     if (!isLiveConfigured) {
       throw StateError(
@@ -54,9 +54,7 @@ class RazorpayCheckoutService {
     final completer = Completer<RazorpayCheckoutResult>();
     _razorpay = Razorpay();
 
-    _razorpay!.on(Razorpay.EVENT_PAYMENT_SUCCESS, (
-      PaymentSuccessResponse res,
-    ) {
+    _razorpay!.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse res) {
       if (!completer.isCompleted) {
         completer.complete(
           RazorpayCheckoutResult(
@@ -70,9 +68,7 @@ class RazorpayCheckoutService {
       dispose();
     });
 
-    _razorpay!.on(Razorpay.EVENT_PAYMENT_ERROR, (
-      PaymentFailureResponse res,
-    ) {
+    _razorpay!.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse res) {
       if (!completer.isCompleted) {
         final cancelled = res.code == Razorpay.PAYMENT_CANCELLED;
         completer.complete(
@@ -86,10 +82,12 @@ class RazorpayCheckoutService {
       dispose();
     });
 
-    _razorpay!.on(Razorpay.EVENT_EXTERNAL_WALLET, (
-      ExternalWalletResponse res,
-    ) {
-      debugPrint('External wallet selected: ${res.walletName}');
+    _razorpay!.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse res) {
+      onExternalWallet(
+        res.walletName?.trim().isNotEmpty == true
+            ? res.walletName!.trim()
+            : 'External wallet',
+      );
     });
 
     final options = {
@@ -98,11 +96,7 @@ class RazorpayCheckoutService {
       'name': 'SAHAYAK',
       'order_id': orderId,
       'description': description,
-      'prefill': {
-        'name': userName,
-        'email': userEmail,
-        'contact': userPhone,
-      },
+      'prefill': {'name': userName, 'email': userEmail, 'contact': userPhone},
       'theme': {'color': '#004D32'},
     };
 

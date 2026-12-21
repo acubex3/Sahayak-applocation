@@ -42,6 +42,17 @@ class Validators {
         : null;
   }
 
+  static String maskIndianMobile(String? input) {
+    final mobile = normalizeIndianMobile(input);
+    final digits = mobile ?? input?.replaceAll(RegExp(r'\D'), '') ?? '';
+    if (digits.isEmpty) return '••••';
+    final visibleDigits = digits.length < 4 ? digits.length : 4;
+    final hiddenDigits =
+        List<String>.filled(digits.length - visibleDigits, '•').join();
+    return '$hiddenDigits'
+        '${digits.substring(digits.length - visibleDigits)}';
+  }
+
   /// Password validation applied consistently on frontend and backend:
   /// - Minimum 8 characters (allows longer passwords, no 8-digit cap)
   /// - Must contain at least one letter and one number or special character
@@ -117,7 +128,8 @@ class Validators {
     if (dob == null) return 'Date of birth is required';
     final now = today ?? DateTime.now();
     var age = now.year - dob.year;
-    if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
       age--;
     }
     return age >= minimumAge
@@ -127,8 +139,9 @@ class Validators {
 
   static String? Function(String?) confirmPassword(
     String Function() original,
-  ) => (v) {
-    if (v == null || v.isEmpty) return 'Confirm your password';
-    return v == original() ? null : 'Passwords do not match';
-  };
+  ) =>
+      (v) {
+        if (v == null || v.isEmpty) return 'Confirm your password';
+        return v == original() ? null : 'Passwords do not match';
+      };
 }

@@ -54,7 +54,7 @@ class LiveJobPostingAccess {
         endDate != null &&
         DateTime.parse(endDate).isBefore(DateTime.parse(startDate))) {
       throw const FormatException(
-          'Live Job offer end date precedes start date.');
+          'Live Work offer end date precedes start date.');
     }
     return LiveJobPostingAccess(
       freeEnabled: json['freeEnabled'] as bool? ?? false,
@@ -95,7 +95,7 @@ class LiveJobPostingAccess {
   static String? _validatedDate(Object? value) {
     if (value == null || value == '') return null;
     if (value is! String || DateTime.tryParse(value) == null) {
-      throw const FormatException('Live Job offer date is invalid.');
+      throw const FormatException('Live Work offer date is invalid.');
     }
     return value;
   }
@@ -114,6 +114,7 @@ class LiveJob {
   final String title;
   final String categoryId;
   final String category;
+  final String? customCategory;
   final String description;
   final String fullDetails;
   final String experiencePreferred;
@@ -150,6 +151,7 @@ class LiveJob {
     required this.title,
     required this.categoryId,
     required this.category,
+    this.customCategory,
     required this.description,
     required this.fullDetails,
     required this.experiencePreferred,
@@ -364,6 +366,7 @@ class LiveJobNotification {
 class CreateLiveJobRequest {
   final String title;
   final String categoryId;
+  final String? customCategory;
   final String description;
   final String experiencePreferred;
   final int dailyRateInr;
@@ -382,6 +385,7 @@ class CreateLiveJobRequest {
   const CreateLiveJobRequest({
     required this.title,
     required this.categoryId,
+    this.customCategory,
     required this.description,
     required this.experiencePreferred,
     required this.dailyRateInr,

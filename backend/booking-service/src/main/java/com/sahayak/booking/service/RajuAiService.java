@@ -6,6 +6,7 @@ import com.sahayak.booking.web.dto.RajuChatDtos.ChatResponse;
 import com.sahayak.booking.web.dto.RajuChatDtos.ConversationTurn;
 import com.sahayak.common.error.ApiException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,21 +62,33 @@ public class RajuAiService {
     private final String apiKey;
     private final boolean enabled;
     private final String modelId;
+    private final String fallbackModelId;
     private final Map<UUID, ArrayDeque<Instant>> requestTimes = new LinkedHashMap<>();
 
+    @Autowired
     public RajuAiService(@Qualifier("rajuAiRestClient") RestClient rest,
                          @Value("${sahayak.raju.api-key:}") String apiKey,
                          @Value("${sahayak.raju.enabled:false}") boolean enabled,
-                         @Value("${sahayak.raju.model-id:gemini-3.6-flash}") String modelId) {
+                         @Value("${sahayak.raju.model-id:gemini-3.1-flash-lite}") String modelId,
+                         @Value("${sahayak.raju.fallback-model-id:gemini-3.5-flash-lite}") String fallbackModelId) {
         this.rest = rest;
-        this.apiKey = apiKey;
+        this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.enabled = enabled;
-        this.modelId = modelId;
+        this.modelId = modelId == null || modelId.isBlank()
+                ? "gemini-3.1-flash-lite"
+                : modelId.trim();
+        this.fallbackModelId = fallbackModelId == null || fallbackModelId.isBlank()
+                ? "gemini-3.5-flash-lite"
+                : fallbackModelId.trim();
+    }
+
+    public RajuAiService(RestClient rest, String apiKey, boolean enabled, String modelId) {
+        this(rest, apiKey, enabled, modelId, "gemini-3.5-flash-lite");
     }
 
     public ChatResponse chat(AuthUser user, ChatRequest request) {
         if (!enabled || apiKey.isBlank()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Raju AI is not configured");
+            return new ChatResponse(localFallback(request.message()));
         }
         enforceRateLimit(user.id());
         var parts = new ArrayList<Map<String, Object>>();
@@ -95,31 +108,105 @@ public class RajuAiService {
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
                 "contents", contents,
                 "generationConfig", Map.of("maxOutputTokens", 400, "temperature", 0.5));
+        GeminiResponse response;
         try {
-            GeminiResponse response = rest.post()
-                    .uri("/models/{model}:generateContent", modelId)
-                    .header("x-goog-api-key", apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(requestBody)
-                    .retrieve()
-                    .body(GeminiResponse.class);
-            String answer = extractAnswer(response);
-            if (answer.isEmpty()) {
-                log.warn("Raju AI provider returned no text");
-                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Raju could not prepare a response");
-            }
-            return new ChatResponse(answer);
-        } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                        "Raju is busy. Please try again shortly.");
-            }
-            log.warn("Raju AI provider returned HTTP {}", ex.getStatusCode().value());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Raju AI is temporarily unavailable");
-        } catch (ResourceAccessException ex) {
-            log.warn("Raju AI provider request could not be completed");
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Raju AI is temporarily unavailable");
+            response = generateContent(requestBody);
+        } catch (ApiException ex) {
+            String fallback = localFallback(request.message());
+            return new ChatResponse(fallback.isEmpty()
+                    ? "I am having a little trouble right now. Please try again in a moment."
+                    : fallback);
         }
+        String answer = extractAnswer(response);
+        if (answer.isEmpty()) {
+            log.warn("Raju AI provider returned no text");
+            String fallback = localFallback(request.message());
+            return new ChatResponse(fallback.isEmpty()
+                    ? "I am having a little trouble right now. Please try again in a moment."
+                    : fallback);
+        }
+        return new ChatResponse(answer);
+    }
+
+    private String localFallback(String message) {
+        if (message == null) {
+            return "I am Raju AI. I can help you find a Sahayak, track a booking, or troubleshoot a household issue.";
+        }
+        String normalized = message.trim().toLowerCase()
+                .replaceAll("[^\\p{L}\\p{N}\\s]", "");
+        if (normalized.matches("(?s).*(^|\\s)(hi|hello|hey)(\\s|$).*|namaste.*|namaskar.*|pranaam.*")) {
+            return "Hello! I am Raju AI. I can help you find a Sahayak, track a booking, or with basic home troubleshooting.";
+        }
+        if (normalized.contains("good morning") || normalized.contains("good evening")
+                || normalized.contains("good afternoon")) {
+            return "Namaste! I am Raju AI. How can I help you today?";
+        }
+        if (normalized.matches("(?s).*\\b(how are you|kaise ho|kya haal hai|kaisa hai)\\b.*")) {
+            return "I am ready to help! I can guide you to find a Sahayak or check a booking.";
+        }
+        if (normalized.matches("(?s).*(thank(s| you)|dhanyavaad|shukriya).*")) {
+            return "You are welcome! I am here whenever you need help.";
+        }
+        if (normalized.matches("(?s).*(bye|goodbye|alvida|phir milenge).*")) {
+            return "Goodbye! SAHAYAK is here whenever you need help.";
+        }
+        if (normalized.matches("(?s).*(who are you|what can you do|aap kaun ho|tum kaun ho|kaise madad).*")) {
+            return "I am Raju AI, your SAHAYAK assistant. I can guide you to find a Sahayak, track bookings, review plans, or troubleshoot simple household issues.";
+        }
+        return "";
+    }
+
+    private GeminiResponse generateContent(Map<String, Object> requestBody) {
+        List<String> modelIds = modelId.equals(fallbackModelId)
+                ? List.of(modelId)
+                : List.of(modelId, fallbackModelId);
+        GeminiResponse lastResponse = null;
+        for (int modelIndex = 0; modelIndex < modelIds.size(); modelIndex++) {
+            String currentModelId = modelIds.get(modelIndex);
+            boolean hasFallback = modelIndex + 1 < modelIds.size();
+            try {
+                lastResponse = rest.post()
+                        .uri("/models/{model}:generateContent", currentModelId)
+                        .header("x-goog-api-key", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(GeminiResponse.class);
+                if (lastResponse != null && !extractAnswer(lastResponse).isEmpty()) {
+                    return lastResponse;
+                }
+                log.warn("Raju AI provider returned no text for model {}", currentModelId);
+                if (hasFallback) {
+                    log.warn("Raju AI switching to its fallback model");
+                }
+            } catch (RestClientResponseException ex) {
+                int status = ex.getStatusCode().value();
+                if (status == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                    log.warn("Raju AI provider rate limited the request");
+                    throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                            "Raju is busy. Please try again shortly.");
+                }
+                if ((status >= 500 || status == HttpStatus.NOT_FOUND.value()) && hasFallback) {
+                    log.warn("Raju AI provider returned HTTP {}; switching to its fallback model", status);
+                    continue;
+                }
+                String reason = status == 400 ? "invalid request or model"
+                        : status == 401 || status == 403 ? "credential or permission rejected"
+                        : status >= 500 ? "provider server error" : "provider request rejected";
+                log.warn("Raju AI provider request failed: HTTP {}, reason={}", status, reason);
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Raju AI is temporarily unavailable");
+            } catch (ResourceAccessException ex) {
+                if (hasFallback) {
+                    log.warn("Raju AI provider connection failed; switching to its fallback model");
+                    continue;
+                }
+                log.warn("Raju AI provider request timed out or could not connect");
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Raju AI is temporarily unavailable");
+            }
+        }
+        return lastResponse;
     }
 
     private String extractAnswer(GeminiResponse response) {

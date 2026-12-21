@@ -42,7 +42,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(
-                      'Live Jobs notifications could not be loaded.',
+                      'Live Work notifications could not be loaded.',
                       style: TextStyle(
                         color: LiveJobsColors.statusDueText,
                         fontSize: 12,
@@ -99,7 +99,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 const Text(
-                                  'Live Jobs',
+                                  'Live Work',
                                   style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.w800,
@@ -130,12 +130,12 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                               ),
                               const PopupMenuItem(
                                 value: '/live-jobs/my-posted',
-                                child: Text('My Posted Jobs'),
+                                child: Text('My Posted Work'),
                               ),
                               if (isSahayak) ...const [
                                 PopupMenuItem(
                                   value: '/live-jobs/earnings',
-                                  child: Text('Live Jobs Earnings'),
+                                  child: Text('Live Work Earnings'),
                                 ),
                                 PopupMenuItem(
                                   value: '/live-jobs/billing',
@@ -169,7 +169,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                             onPressed: () => context.push('/live-jobs/post'),
                             icon: const Icon(Icons.add, size: 16),
                             label: const Text(
-                              'Post Work Job',
+                              'Post Work',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -207,7 +207,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                                     .state = val,
                                 style: const TextStyle(fontSize: 13.5),
                                 decoration: const InputDecoration(
-                                  hintText: 'Search job title or work type...',
+                                  hintText: 'Search work title or category...',
                                   hintStyle: TextStyle(
                                     fontSize: 13,
                                     color: LiveJobsColors.textMuted,
@@ -292,7 +292,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 14),
                           const Text(
-                            'No jobs available nearby right now.',
+                            'No work available nearby right now.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 16,
@@ -302,7 +302,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'New opportunities will appear here when clients post jobs in your area.',
+                            'New opportunities will appear here when clients post work in your area.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13,
@@ -458,6 +458,8 @@ class _LiveJobFeedCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 5),
+          LiveJobsStatusPill.softGreen(job.category),
+          const SizedBox(height: 8),
           Text(
             job.description,
             maxLines: 2,

@@ -131,6 +131,27 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
+    public Resource adminPartnerIdProof(UUID userId) {
+        User user = findUser(userId);
+        String reference = user.getIdProofUrl();
+        if (user.getRole() != UserRole.SAHAYAK || user.isErased()
+                || reference == null || !reference.startsWith(PRIVATE_PREFIX)) {
+            throw ApiException.notFound("ID proof not found");
+        }
+        String fileName = reference.substring(PRIVATE_PREFIX.length());
+        if (!fileName.matches(java.util.regex.Pattern.quote(userId.toString())
+                + "-[0-9a-f-]{36}\\.(jpg|png|webp|pdf)")) {
+            throw ApiException.notFound("ID proof not found");
+        }
+        Path directory = privateDocumentDirectory();
+        Path path = directory.resolve(fileName).normalize();
+        if (!path.startsWith(directory) || !Files.isRegularFile(path)) {
+            throw ApiException.notFound("ID proof not found");
+        }
+        return new FileSystemResource(path);
+    }
+
+    @Transactional(readOnly = true)
     public Resource publicPartnerPhoto(UUID userId) {
         User user = findUser(userId);
         String photo = user.getPhotoUrl();

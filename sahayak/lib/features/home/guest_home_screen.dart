@@ -26,7 +26,9 @@ class GuestHomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        const PromoBanner(),
+        const PromoBanner(
+          targeting: (newUser: true, city: null, area: null),
+        ),
         const SizedBox(height: 14),
         SoftCard(
           color: AppColors.panel,
@@ -66,9 +68,7 @@ class GuestHomeScreen extends StatelessWidget {
         PopularServicesSection(
           onTap: (id) => context.go('/g/search/category/$id'),
         ),
-        const WhyChooseSection(),
         const TopRatedSection(),
-        const BenefitsSection(),
         const BecomeSahayakSection(),
         const HomeFaqSection(),
       ],

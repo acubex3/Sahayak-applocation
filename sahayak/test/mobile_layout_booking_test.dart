@@ -26,6 +26,12 @@ class _Profile extends UserProfileNotifier {
       );
 }
 
+class _EmptyHomeBanners extends HomeBannersNotifier {
+  @override
+  Future<List<HomeBannerConfig>> build(HomeBannerTargeting targeting) async =>
+      const [];
+}
+
 class _Customer extends SessionNotifier {
   @override
   Session build() =>
@@ -39,7 +45,9 @@ class _BookingApi extends ApiClient {
   @override
   Future<Map<String, dynamic>> get(String path,
           {Map<String, String>? queryParams}) async =>
-      {'data': {'items': [], 'hasMore': false}};
+      {
+        'data': {'items': [], 'hasMore': false}
+      };
 
   @override
   Future<Map<String, dynamic>> post(String path,
@@ -115,9 +123,13 @@ void main() {
       'A very long address that should not squeeze the heading',
     ));
     expect(address.overflow, TextOverflow.ellipsis);
-    expect(tester.getTopLeft(find.text(
-      'A very long address that should not squeeze the heading',
-    )).dy, greaterThan(tester.getBottomLeft(heading).dy));
+    expect(
+        tester
+            .getTopLeft(find.text(
+              'A very long address that should not squeeze the heading',
+            ))
+            .dy,
+        greaterThan(tester.getBottomLeft(heading).dy));
     expect(tester.takeException(), isNull);
   });
 
@@ -127,10 +139,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(2)),
-        child: Scaffold(body: PromoBanner()),
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        homeBannersProvider.overrideWith(_EmptyHomeBanners.new),
+      ],
+      child: const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(body: PromoBanner()),
+        ),
       ),
     ));
     expect(tester.takeException(), isNull);
@@ -149,8 +166,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Booking unavailable'), findsOneWidget);
-    expect(find.text(
-        'This Sahayak has no approved service price yet. Please try again after their service price is approved.'),
+    expect(
+        find.text(
+            'This Sahayak has no approved service price yet. Please try again after their service price is approved.'),
         findsOneWidget);
     expect(tester.takeException(), isNull);
   });

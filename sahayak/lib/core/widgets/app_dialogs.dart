@@ -5,15 +5,75 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'common.dart';
 
+bool _showingAppAlert = false;
+
+Future<void> showAppAlertDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String primaryLabel,
+  required VoidCallback onPrimary,
+  String secondaryLabel = 'Not now',
+}) async {
+  if (_showingAppAlert) return;
+  _showingAppAlert = true;
+  try {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            height: 1.4,
+            color: Theme.of(dialogContext).colorScheme.onSurface,
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(secondaryLabel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              if (context.mounted) onPrimary();
+            },
+            child: Text(primaryLabel),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    _showingAppAlert = false;
+  }
+}
+
 Widget _dialogShell({required Widget child}) => Dialog(
-  backgroundColor: Colors.white,
-  surfaceTintColor: Colors.transparent,
-  insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(AppRadius.lg),
-  ),
-  child: Padding(padding: const EdgeInsets.all(18), child: child),
-);
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Padding(padding: const EdgeInsets.all(18), child: child),
+    );
 
 // ----------------------------------------------------------- Report issue
 

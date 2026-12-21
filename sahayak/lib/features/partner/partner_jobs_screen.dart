@@ -47,7 +47,7 @@ class _PartnerJobsScreenState extends ConsumerState<PartnerJobsScreen> {
         await runBookingAction(context, store.refresh);
       },
       children: [
-        const Text('Jobs Queue', style: AppText.h1),
+        const Text('Bookings Queue', style: AppText.h1),
         const SizedBox(height: 2),
         const Text(
           'Manage requests, upcoming and active visits, and history',

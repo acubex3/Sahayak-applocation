@@ -27,13 +27,16 @@ import static org.springframework.http.HttpMethod.POST;
 
 class RajuAiServiceTest {
     private static final String URL =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent";
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
+    private static final String FALLBACK_URL =
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
 
     private final RestClient.Builder builder = RestClient.builder()
             .baseUrl("https://generativelanguage.googleapis.com/v1beta");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final RestClient rest = builder.build();
-    private final RajuAiService service = new RajuAiService(rest, "test-api-key", true, "gemini-3.6-flash");
+    private final RajuAiService service =
+            new RajuAiService(rest, "test-api-key", true, "gemini-3.1-flash-lite", "gemini-3.5-flash-lite");
     private final AuthUser user = new AuthUser(UUID.randomUUID(), "CUSTOMER");
 
     @Test
@@ -80,24 +83,73 @@ class RajuAiServiceTest {
     void mapsGeminiRateLimitToRetryableResponse() {
         server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
-        assertThatThrownBy(() -> service.chat(user, new ChatRequest("Hello", null, null)))
-                .isInstanceOf(ApiException.class)
-                .hasMessage("Raju is busy. Please try again shortly.");
+        var result = service.chat(user, new ChatRequest("Hello", null, null));
+        assertThat(result.answer()).contains("Raju AI");
 
         server.verify();
     }
 
     @Test
-    void doesNotCallGeminiWhenDisabledOrMissingApiKey() {
-        var disabled = new RajuAiService(rest, "test-api-key", false, "gemini-3.6-flash");
-        var missingKey = new RajuAiService(rest, "", true, "gemini-3.6-flash");
+    void switchesToFallbackModelAfterTransientGeminiFailure() {
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(FALLBACK_URL)).andRespond(withSuccess("""
+                {"candidates":[{"content":{"parts":[{"text":"I can help with that."}]}}]}
+                """, MediaType.APPLICATION_JSON));
 
-        assertThatThrownBy(() -> disabled.chat(user, new ChatRequest("Hello", null, null)))
-                .isInstanceOf(ApiException.class)
-                .hasMessage("Raju AI is not configured");
-        assertThatThrownBy(() -> missingKey.chat(user, new ChatRequest("Hello", null, null)))
-                .isInstanceOf(ApiException.class)
-                .hasMessage("Raju AI is not configured");
+        var result = service.chat(user, new ChatRequest("Fan is not working", null, null));
+
+        assertThat(result.answer()).isEqualTo("I can help with that.");
+        server.verify();
+    }
+
+    @Test
+    void doesNotCallFallbackWhenConfiguredModelsAreTheSame() {
+        var sameModelService =
+                new RajuAiService(rest, "test-api-key", true, "gemini-3.1-flash-lite", "gemini-3.1-flash-lite");
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        var result = sameModelService.chat(user, new ChatRequest("Fan is not working", null, null));
+
+        assertThat(result.answer()).contains("trouble right now");
+        server.verify();
+    }
+
+    @Test
+    void usesFallbackWhenPrimaryModelReturnsNoText() {
+        server.expect(requestTo(URL)).andRespond(withSuccess("""
+                {"candidates":[]}
+                """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(FALLBACK_URL)).andRespond(withSuccess("""
+                {"candidates":[{"content":{"parts":[{"text":"I can help with that."}]}}]}
+                """, MediaType.APPLICATION_JSON));
+
+        var result = service.chat(user, new ChatRequest("Fan is not working", null, null));
+
+        assertThat(result.answer()).isEqualTo("I can help with that.");
+        server.verify();
+    }
+
+    @Test
+    void returnsGuaranteedFallbackWhenGeminiIsUnavailableForGeneralQuestion() {
+        server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(FALLBACK_URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        var result = service.chat(user, new ChatRequest("Fan is not working", null, null));
+
+        assertThat(result.answer())
+                .isEqualTo("I am having a little trouble right now. Please try again in a moment.");
+        server.verify();
+    }
+
+    @Test
+    void doesNotCallGeminiWhenDisabledOrMissingApiKey() {
+        var disabled = new RajuAiService(rest, "test-api-key", false, "gemini-3.1-flash-lite", "gemini-3.5-flash-lite");
+        var missingKey = new RajuAiService(rest, "", true, "gemini-3.1-flash-lite", "gemini-3.5-flash-lite");
+
+        assertThat(disabled.chat(user, new ChatRequest("Hello", null, null)).answer())
+                .contains("Raju AI");
+        assertThat(missingKey.chat(user, new ChatRequest("Hello", null, null)).answer())
+                .contains("Raju AI");
 
         server.verify();
     }

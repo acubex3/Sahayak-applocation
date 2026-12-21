@@ -41,7 +41,7 @@ class AppShell extends ConsumerStatefulWidget {
 
   static const partnerItems = [
     NavItem('Home', Icons.home_outlined, Icons.home),
-    NavItem('Jobs', Icons.assignment_outlined, Icons.assignment),
+    NavItem('Bookings', Icons.assignment_outlined, Icons.assignment),
     NavItem('Earnings', Icons.payments_outlined, Icons.payments),
     NavItem('Profile', Icons.person_outline, Icons.person),
   ];

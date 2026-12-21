@@ -30,6 +30,23 @@ export const customerRepository = {
     return mockDb.customers.find((c) => c.id === id);
   },
 
+  async updateCredentials(id: string, mobile?: string, password?: string): Promise<Customer> {
+    if (!ENV.USE_LIVE_ADMIN_API) {
+      throw new Error(LIVE_UNSUPPORTED);
+    }
+    return httpClient.patch<Customer>(API_ENDPOINTS.CUSTOMERS.CREDENTIALS(id), {
+      mobile,
+      password,
+    });
+  },
+
+  async erase(id: string): Promise<void> {
+    if (!ENV.USE_LIVE_ADMIN_API) {
+      throw new Error(LIVE_UNSUPPORTED);
+    }
+    await httpClient.delete<void>(API_ENDPOINTS.CUSTOMERS.DELETE(id));
+  },
+
   async toggleStatus(id: string, actorName: string, actorRole: string): Promise<Customer> {
     if (ENV.USE_LIVE_ADMIN_API) {
       throw new Error('Customer account status changes are not available until active sessions can be revoked safely.');

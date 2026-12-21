@@ -12,12 +12,17 @@ export const API_ENDPOINTS = {
   CUSTOMERS: {
     LIST: '/customers',
     DETAIL: (id: string) => `/customers/${id}`,
+    CREDENTIALS: (id: string) => `/customers/${id}/credentials`,
+    DELETE: (id: string) => `/customers/${id}`,
     TOGGLE_STATUS: (id: string) => `/customers/${id}/status`,
     ADD_NOTE: (id: string) => `/customers/${id}/notes`,
   },
   SAHAYAKS: {
     LIST: '/partners',
     DETAIL: (id: string) => `/partners/${id}`,
+    CREDENTIALS: (id: string) => `/partners/${id}/credentials`,
+    DELETE: (id: string) => `/partners/${id}`,
+    ID_PROOF: (id: string) => `/partners/${id}/id-proof`,
     VERIFY: (id: string) => `/partners/${id}/approve`,
     REJECT: (id: string) => `/partners/${id}/reject`,
     REQUEST_DOCS: (id: string) => `/partners/${id}/request-documents`,

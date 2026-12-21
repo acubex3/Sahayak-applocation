@@ -268,7 +268,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                                             .showSnackBar(
                                       const SnackBar(
                                         content: Text(
-                                          'Navigation is not available for Live Jobs yet.',
+                                          'Navigation is not available for Live Work yet.',
                                         ),
                                       ),
                                     ),

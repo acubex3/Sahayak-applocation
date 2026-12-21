@@ -65,6 +65,10 @@ public class PartnerAccessGrant {
         return new PartnerAccessGrant(partnerId, now, expiresAt, "FREE_TRIAL", "SYSTEM", now, 3, 0);
     }
 
+    public void setUsageLimit(int limit) {
+        usageLimit = limit;
+    }
+
     public boolean consumeUsage() {
         if (usageLimit == null || usageCount >= usageLimit) {
             return false;

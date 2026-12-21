@@ -36,4 +36,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @Query("select u.id from User u where u.role = :role")
     List<UUID> findIdsByRole(@Param("role") UserRole role);
+
+    @Query("select u.id from User u where u.role = :role and u.erasedAt is null "
+            + "and u.deletionRequestedAt is null")
+    List<UUID> findActiveIdsByRole(@Param("role") UserRole role);
 }

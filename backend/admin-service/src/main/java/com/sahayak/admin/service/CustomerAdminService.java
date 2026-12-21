@@ -102,6 +102,26 @@ public class CustomerAdminService {
                 saved.getCreatedAt().toString(), saved.getDetails());
     }
 
+    public CustomerView updateCredentials(AdminPrincipal admin, UUID customerId, String mobile, String password) {
+        customers.updateCredentials(customerId, mobile, password);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CUSTOMER_CREDENTIALS_UPDATED",
+                CUSTOMER_TARGET, customerId.toString(), changedFields(mobile, password)));
+        return get(customerId);
+    }
+
+    public void erase(AdminPrincipal admin, UUID customerId) {
+        customers.erase(customerId);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CUSTOMER_ERASED",
+                CUSTOMER_TARGET, customerId.toString(), "Personal account data erased"));
+    }
+
+    private static String changedFields(String mobile, String password) {
+        List<String> fields = new ArrayList<>();
+        if (mobile != null && !mobile.isBlank()) fields.add("mobile");
+        if (password != null && !password.isBlank()) fields.add("password");
+        return "Updated " + String.join(" and ", fields);
+    }
+
     private Map<UUID, BookingSummary> bookingSummaries() {
         JsonNode rows = bookings.get("/customer-summaries");
         if (!rows.isArray()) {

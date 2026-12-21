@@ -69,7 +69,7 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Nearby Jobs',
+                          'Nearby Work',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
@@ -162,7 +162,8 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
                           .asMap()
                           .entries
                           .where((entry) =>
-                              _pinOffset(entry.value, location, mapSize, radiusKm) !=
+                              _pinOffset(
+                                  entry.value, location, mapSize, radiusKm) !=
                               null)
                           .take(8)
                           .toList();
@@ -195,7 +196,7 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
                                 child: Text(
                                   location == null
                                       ? 'Add saved coordinates to your profile to see map pins.'
-                                      : 'No jobs with approximate map coordinates are available in this area.',
+                                      : 'No work with approximate map coordinates is available in this area.',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 12.5,
@@ -206,7 +207,8 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
                             ),
                           // Interactive Job Pins
                           for (final entry in locatedJobs)
-                            if (_pinOffset(entry.value, location, mapSize, radiusKm)
+                            if (_pinOffset(
+                                    entry.value, location, mapSize, radiusKm)
                                 case final offset?)
                               Positioned(
                                 left: offset.dx,

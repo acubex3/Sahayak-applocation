@@ -14,6 +14,7 @@ import 'data/models.dart' show UserRole;
 import 'data/live_jobs_api_adapter.dart';
 import 'data/providers.dart'
     show apiClientProvider, sessionProvider, viewerLocationProvider;
+import 'core/utils/city_label.dart';
 import 'app/config/app_config.dart';
 import 'core/network/api_client.dart';
 
@@ -51,7 +52,7 @@ Future<void> main() async {
           final liveJobs = data?['liveJobs'];
           if (liveJobs is! Map<String, dynamic>) {
             throw const FormatException(
-              'App configuration is missing Live Jobs access settings.',
+              'App configuration is missing Live Work access settings.',
             );
           }
           return LiveJobPostingAccess.fromJson(liveJobs);
@@ -84,11 +85,18 @@ Future<void> main() async {
               await scopeRef.watch(viewerLocationProvider.future);
           if (coordinates == null) return null;
           final profile = scopeRef.watch(userProfileProvider).valueOrNull;
-          final label = profile?.locationLabel.trim();
+          final rawLabel = profile?.locationLabel.trim();
+          final label = rawLabel == null || rawLabel.isEmpty
+              ? null
+              : cityFromAddress(rawLabel);
           return LiveJobsViewerLocation(
             latitude: coordinates.lat,
             longitude: coordinates.lng,
-            label: label == null || label.isEmpty ? 'Saved location' : label,
+            label: label == null || label.isEmpty
+                ? 'Saved location'
+                : label.toLowerCase().startsWith('current location')
+                    ? 'Current location'
+                    : label,
           );
         }),
       ],

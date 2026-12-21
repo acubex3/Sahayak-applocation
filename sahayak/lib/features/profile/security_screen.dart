@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../core/services/app_info_service.dart';
+import '../../core/services/permission_service.dart';
 import '../../core/validators/validators.dart';
 import '../../data/providers.dart';
 
@@ -20,9 +22,47 @@ class SecurityScreen extends ConsumerStatefulWidget {
   ConsumerState<SecurityScreen> createState() => _SecurityScreenState();
 }
 
-class _SecurityScreenState extends ConsumerState<SecurityScreen> {
-  bool _twoFactor = true;
-  bool _location = true;
+class _SecurityScreenState extends ConsumerState<SecurityScreen>
+    with WidgetsBindingObserver {
+  bool? _locationGranted;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshLocationAccess();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshLocationAccess();
+  }
+
+  Future<void> _refreshLocationAccess() async {
+    final status = await Permission.locationWhenInUse.status;
+    if (mounted) setState(() => _locationGranted = status.isGranted);
+  }
+
+  Future<void> _manageLocationAccess() async {
+    if (_locationGranted == true) {
+      final open = await showConfirmDialog(
+        context,
+        title: 'Manage Location Access',
+        message: 'Location access is controlled by your device settings.',
+        confirmLabel: 'Open Settings',
+      );
+      if (open) await openAppSettings();
+    } else {
+      await PermissionService.ensure(context, AppPermission.location);
+    }
+    await _refreshLocationAccess();
+  }
 
   Widget _check(bool on) => Icon(
         on ? Icons.check_circle : Icons.radio_button_unchecked,
@@ -267,19 +307,22 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                 onTap: _changePassword,
               ),
               MenuRow(
-                icon: Icons.verified_user_outlined,
-                title: 'Two-Factor OTP',
-                subtitle: 'Require SMS code on new sign-ins',
-                trailing: _check(_twoFactor),
-                onTap: () => setState(() => _twoFactor = !_twoFactor),
-              ),
-              MenuRow(
                 icon: Icons.my_location,
                 title: 'Location Access',
-                subtitle: 'Match nearby Sahayaks accurately',
-                trailing: _check(_location),
+                subtitle: _locationGranted == null
+                    ? 'Checking device permission'
+                    : _locationGranted!
+                        ? 'Allowed on this device'
+                        : 'Currently off · Tap to allow access',
+                trailing: _locationGranted == null
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : _check(_locationGranted!),
                 showDivider: false,
-                onTap: () => setState(() => _location = !_location),
+                onTap: _manageLocationAccess,
               ),
             ],
           ),

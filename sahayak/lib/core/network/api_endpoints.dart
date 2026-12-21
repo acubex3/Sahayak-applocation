@@ -55,6 +55,8 @@ class ApiEndpoints {
   static String bookingAcceptOffer(String id) => '/bookings/$id/offers/accept';
   static String bookingDecline(String id) => '/bookings/$id/decline';
   static String bookingCancel(String id) => '/bookings/$id/cancel';
+  static String bookingCancellationDecision(String id) =>
+      '/bookings/$id/cancellation/decision';
   static String bookingReschedule(String id) => '/bookings/$id/reschedule';
   static String bookingTravel(String id) => '/bookings/$id/travel';
   static String bookingArrive(String id) => '/bookings/$id/arrive';
@@ -84,9 +86,14 @@ class ApiEndpoints {
   static const String paymentOrders = '/payments/orders';
   static const String paymentVerify = '/payments/verify';
   static const String paymentHistory = '/payments/history';
+  static const String liveWorkSubscriptionPlans =
+      '/payments/live-work-subscription-plans';
+  static const String accessGrants = '/payments/access';
   static const String subscriptionPlans = '/subscriptions/plans';
   static const String currentSubscription = '/subscriptions/current';
   static const String subscriptionCheckout = '/subscriptions/checkout';
+  static const String homeBanners = '/home-banners';
+  static const String advertisements = '/advertisements';
 
   // Notifications & Support
   static const String notifications = '/notifications';

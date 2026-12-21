@@ -62,6 +62,12 @@ public final class BookingDtos {
     public record DeclineRequest(@Size(max = 255) String reason) {
     }
 
+    public record CancellationRequest(@Size(max = 500) String reason) {
+    }
+
+    public record CancellationDecisionRequest(@NotNull Boolean approved, @Size(max = 500) String note) {
+    }
+
     public record TravelRequest(@Min(1) @Max(180) int etaMinutes) {
     }
 
@@ -155,22 +161,32 @@ public final class BookingDtos {
             String sahayakPhone,
             Integer rating,
             String review,
-            String paymentStatus) {
+            String paymentStatus,
+            boolean addressMasked,
+            String cancellationRequestStatus,
+            String cancellationReason,
+            Instant cancellationRequestedAt,
+            String cancellationResponseNote,
+            boolean clientFreeBookingAccessUsed) {
 
         public static BookingDto from(Booking b) {
+            return from(b, false);
+        }
+
+        public static BookingDto from(Booking b, boolean maskAddress) {
             boolean contact = b.contactVisible();
             return new BookingDto(
                     b.getId(),
                     b.getReference(),
                     b.getCustomerId(),
-                    b.getCustomerName(),
+                    maskAddress ? firstName(b.getCustomerName()) : b.getCustomerName(),
                     b.getSahayakId(),
                     b.getSahayakName(),
                     b.getSahayakTitle(),
                     b.getCategoryName(),
                     b.getService(),
                     b.getRequirements(),
-                    b.getAddress(),
+                    maskAddress ? "Approximate location" : b.getAddress(),
                     b.getScheduledAt(),
                     b.getBaseAmount(),
                     b.isPriceAgreementEnabled(),
@@ -192,7 +208,19 @@ public final class BookingDtos {
                     contact ? b.getSahayakPhone() : null,
                     b.getRating(),
                     b.getReviewText(),
-                    b.getPaymentStatus().name());
+                    b.getPaymentStatus().name(),
+                    maskAddress,
+                    b.getCancellationRequestStatus().name(),
+                    b.getCancellationReason(),
+                    b.getCancellationRequestedAt(),
+                    b.getCancellationResponseNote(),
+                    b.isClientFreeBookingAccessUsed());
+        }
+
+        private static String firstName(String name) {
+            String trimmed = name == null ? "" : name.trim();
+            int space = trimmed.indexOf(' ');
+            return space < 0 ? trimmed : trimmed.substring(0, space);
         }
     }
 

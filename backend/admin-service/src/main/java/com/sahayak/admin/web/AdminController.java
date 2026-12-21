@@ -3,6 +3,8 @@ package com.sahayak.admin.web;
 import com.sahayak.admin.client.AuthPartnerClient;
 import com.sahayak.admin.client.AuthPartnerClient.PartnerDto;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import com.sahayak.admin.client.CatalogueListingClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sahayak.admin.domain.AdminActivity;
@@ -23,6 +25,7 @@ import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,6 +53,8 @@ public class AdminController {
     public record RateRequest(@NotBlank @Size(max = 160) String title,
                               @Size(max = 255) String subtitle,
                               @NotNull @Min(0) @Max(50000) Integer price) {}
+    public record PartnerCredentialsRequest(@Size(max = 32) String mobile,
+                                            @Size(max = 72) String password) {}
 
     public record NotificationBroadcastRequest(
             @NotNull NotificationAudience audience,
@@ -75,6 +80,18 @@ public class AdminController {
                 .header("Content-Type", photo.contentType())
                 .header("Cache-Control", "private, no-store")
                 .body(photo.bytes());
+    }
+
+    @GetMapping("/partners/{id}/id-proof")
+    public ResponseEntity<byte[]> partnerIdProof(@AuthenticationPrincipal AdminPrincipal admin,
+                                                  @PathVariable UUID id) {
+        access.require(admin, PARTNER_WORKSPACES);
+        AuthPartnerClient.Document document = authPartners.idProof(id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .contentType(MediaType.parseMediaType(document.contentType()))
+                .body(document.bytes());
     }
 
     @GetMapping("/dashboard")
@@ -159,6 +176,23 @@ public class AdminController {
                                           @Valid @RequestBody RejectRequest request) {
         access.require(admin, PARTNER_WORKSPACES);
         return ApiResponse.ok(service.reject(admin, id, request.reason()), "Partner rejected");
+    }
+
+    @PatchMapping("/partners/{id}/credentials")
+    public ApiResponse<PartnerDto> updatePartnerCredentials(@AuthenticationPrincipal AdminPrincipal admin,
+                                                            @PathVariable UUID id,
+                                                            @Valid @RequestBody PartnerCredentialsRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(service.updateCredentials(admin, id, request.mobile(), request.password()),
+                "Sahayak credentials updated");
+    }
+
+    @DeleteMapping("/partners/{id}")
+    public ResponseEntity<Void> erasePartner(@AuthenticationPrincipal AdminPrincipal admin,
+                                             @PathVariable UUID id) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        service.erase(admin, id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/activity")

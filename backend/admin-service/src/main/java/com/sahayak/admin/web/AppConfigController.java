@@ -7,6 +7,8 @@ import com.sahayak.admin.repository.AdminActivityRepository;
 import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
 import com.sahayak.admin.service.AdminAccess;
 import com.sahayak.admin.service.AppConfigSecretCipher;
+import com.sahayak.admin.service.RazorpayKeyId;
+import com.sahayak.admin.service.RazorpaySecrets;
 import com.sahayak.admin.domain.AdminWorkspace;
 import com.sahayak.admin.web.dto.AppConfigDtos;
 import com.sahayak.admin.web.dto.AppConfigDtos.AdminConfig;
@@ -25,6 +27,7 @@ public class AppConfigController {
     private final AppRuntimeConfigRepository repository;
     private final AdminAccess access;
     private final AppConfigSecretCipher secretCipher;
+    private final RazorpaySecrets razorpaySecrets;
     private final AdminActivityRepository activity;
 
     @GetMapping("/app/config")
@@ -49,6 +52,7 @@ public class AppConfigController {
     public ApiResponse<AppConfigDtos.PublicConfig> updateConfig(@AuthenticationPrincipal AdminPrincipal admin,
                                                                 @Valid @RequestBody AppConfigDtos.ConfigRequest request) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        validatePaymentConfig(request.payment());
         AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
         c.update(request, secretCipher);
         c = repository.save(c);
@@ -57,17 +61,41 @@ public class AppConfigController {
         return ApiResponse.ok(publicDto(c), "App configuration updated");
     }
 
+    private void validatePaymentConfig(AppConfigDtos.PaymentConfigRequest payment) {
+        if (!payment.enabled() || !"ONLINE".equals(payment.mode())) {
+            return;
+        }
+        if (!"RAZORPAY".equals(payment.gateway())) {
+            throw new com.sahayak.common.error.ApiException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "ONLINE mode requires the Razorpay gateway");
+        }
+        AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
+        if ((payment.keySecret() == null || payment.keySecret().isBlank())
+                && !razorpaySecrets.hasKeySecret(c.getKeySecret())) {
+            throw com.sahayak.common.error.ApiException.badRequest(
+                    "Configure RAZORPAY_KEY_SECRET on the backend before enabling ONLINE payments");
+        }
+        String expectedPrefix = payment.testMode() ? "rzp_test_" : "rzp_live_";
+        if (!RazorpayKeyId.VALUE.startsWith(expectedPrefix)) {
+            throw com.sahayak.common.error.ApiException.badRequest(payment.testMode()
+                    ? "Test Mode requires a Razorpay test Key ID"
+                    : "Live Mode requires a Razorpay live Key ID");
+        }
+    }
+
     private static AppConfigDtos.PublicConfig publicDto(AppRuntimeConfig c) {
         AppConfigDtos.PaymentPublicConfig payment = new AppConfigDtos.PaymentPublicConfig(
-                c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), c.getKeyId(), c.isPaymentTestMode());
+                c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), RazorpayKeyId.VALUE,
+                c.isPaymentTestMode());
         return new AppConfigDtos.PublicConfig(payment, adDto(c), liveDto(c), generalDto(c));
     }
 
-    private static AdminConfig adminDto(AppRuntimeConfig c) {
+    private AdminConfig adminDto(AppRuntimeConfig c) {
         AppConfigDtos.PaymentAdminConfig payment = new AppConfigDtos.PaymentAdminConfig(
-                c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), c.getKeyId(),
-                c.getKeySecret() != null && !c.getKeySecret().isBlank(),
-                c.getWebhookSecret() != null && !c.getWebhookSecret().isBlank(),
+                c.isPaymentEnabled(), c.getPaymentMode(), c.getPaymentGateway(), RazorpayKeyId.VALUE,
+                razorpaySecrets.hasKeySecret(c.getKeySecret()),
+                razorpaySecrets.hasWebhookSecret(c.getWebhookSecret()),
                 c.isPaymentTestMode());
         return new AdminConfig(payment, adDto(c), liveDto(c), generalDto(c));
     }

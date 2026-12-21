@@ -9,26 +9,34 @@ import '../theme/live_jobs_theme.dart';
 import '../widgets/live_jobs_dialogs.dart';
 import '../widgets/live_jobs_widgets.dart';
 
-class JobDetailsScreen extends ConsumerWidget {
+class JobDetailsScreen extends ConsumerStatefulWidget {
   final String jobId;
 
   const JobDetailsScreen({super.key, required this.jobId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JobDetailsScreen> createState() => _JobDetailsScreenState();
+}
+
+class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
+  bool _isAccepting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final jobId = widget.jobId;
     final jobState = ref.watch(jobByIdProvider(jobId));
 
     if (jobState.isLoading) {
       return Scaffold(
         backgroundColor: LiveJobsColors.scaffoldBg,
-        appBar: AppBar(title: const Text('Job Details')),
+        appBar: AppBar(title: const Text('Work Details')),
         body: const SafeArea(child: LiveJobsLoadingState()),
       );
     }
     if (jobState.hasError) {
       return Scaffold(
         backgroundColor: LiveJobsColors.scaffoldBg,
-        appBar: AppBar(title: const Text('Job Details')),
+        appBar: AppBar(title: const Text('Work Details')),
         body: SafeArea(
           child: LiveJobsErrorState(
             error: jobState.error!,
@@ -59,7 +67,7 @@ class JobDetailsScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'Job Details',
+                      'Work Details',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -146,8 +154,10 @@ class JobDetailsScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 6),
+                          LiveJobsStatusPill.softGreen(job.category),
+                          const SizedBox(height: 6),
                           Text(
-                            'Category: ${job.category} • Experience: ${job.experiencePreferred}',
+                            'Experience: ${job.experiencePreferred}',
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: LiveJobsColors.textSecondary,
@@ -378,7 +388,9 @@ class JobDetailsScreen extends ConsumerWidget {
                                           color: LiveJobsColors.textPrimary,
                                         ),
                                       ),
-                                      if (job.landmarkNote.trim().isNotEmpty) ...[
+                                      if (job.landmarkNote
+                                          .trim()
+                                          .isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
                                           job.landmarkNote,
@@ -434,7 +446,7 @@ class JobDetailsScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${job.clientJobsPosted} jobs posted • ${job.clientRating == null ? 'No rating yet' : '${job.clientRating!.toStringAsFixed(1)} rating'}',
+                                  '${job.clientJobsPosted} work requests posted • ${job.clientRating == null ? 'No rating yet' : '${job.clientRating!.toStringAsFixed(1)} rating'}',
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     color: LiveJobsColors.textSecondary,
@@ -471,49 +483,73 @@ class JobDetailsScreen extends ConsumerWidget {
               ),
               child: SizedBox(
                 width: double.infinity,
-                child: LiveJobsPrimaryButton(
-                  label: canAccept
-                      ? 'Accept This Job'
-                      : job.status == LiveJobStatus.cancelled
-                          ? 'Job Cancelled'
-                          : job.status == LiveJobStatus.completed
-                              ? 'Job Completed'
-                              : job.status == LiveJobStatus.expired
-                                  ? 'Job Expired'
-                              : job.status == LiveJobStatus.inProgress
-                                  ? 'Work In Progress'
-                                  : 'All Positions Filled',
-                  onPressed: !canAccept
-                      ? null
-                      : () async {
-                          final confirmed =
-                              await showAcceptJobConfirmationSheet(
-                            context,
-                            job: job,
-                          );
-                          if (confirmed == true && context.mounted) {
-                            try {
-                              await ref
-                                  .read(liveJobsActionsProvider)
-                                  .acceptJob(job.id);
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('You accepted "${job.title}".'),
-                                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LiveJobsPrimaryButton(
+                      isLoading: _isAccepting,
+                      label: canAccept
+                          ? _isAccepting
+                              ? 'Accepting...'
+                              : 'Accept This Work'
+                          : job.status == LiveJobStatus.cancelled
+                              ? 'Work Cancelled'
+                              : job.status == LiveJobStatus.completed
+                                  ? 'Work Completed'
+                                  : job.status == LiveJobStatus.expired
+                                      ? 'Work Expired'
+                                      : job.status == LiveJobStatus.inProgress
+                                          ? 'Work In Progress'
+                                          : 'All Positions Filled',
+                      onPressed: !canAccept || _isAccepting
+                          ? null
+                          : () async {
+                              final confirmed =
+                                  await showAcceptJobConfirmationSheet(
+                                context,
+                                job: job,
                               );
-                              context.push('/live-jobs/my-work');
-                            } on Exception catch (error) {
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content:
-                                        Text('Could not accept job: $error')),
-                              );
-                            }
-                          }
-
-                        },
+                              if (confirmed == true && context.mounted) {
+                                setState(() => _isAccepting = true);
+                                try {
+                                  await ref
+                                      .read(liveJobsActionsProvider)
+                                      .acceptJob(job.id);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content:
+                                          Text('You accepted "${job.title}".'),
+                                    ),
+                                  );
+                                  context.push('/live-jobs/my-work');
+                                } on Exception catch (error) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(
+                                            'Could not accept work: $error')),
+                                  );
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _isAccepting = false);
+                                  }
+                                }
+                              }
+                            },
+                    ),
+                    if (canAccept)
+                      TextButton.icon(
+                        onPressed: () => context.push(
+                          '/live-jobs/subscriptions?scope=ACCEPT',
+                        ),
+                        icon: const Icon(
+                          Icons.workspace_premium_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('View accepting plans'),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -574,7 +610,7 @@ class _ExpiryCountdownCardState extends State<_ExpiryCountdownCard> {
           const SizedBox(width: 10),
           const Expanded(
             child: Text(
-              'Time remaining to accept this job',
+              'Time remaining to accept this work',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

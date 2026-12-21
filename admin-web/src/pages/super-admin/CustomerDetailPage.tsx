@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/FormControls';
+import { Input, Textarea } from '@/components/ui/FormControls';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { KpiCard } from '@/components/shared/KpiCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { customerRepository } from '@/services/repositories/customerRepository';
@@ -20,6 +21,7 @@ export function CustomerDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
+  const canManageAccount = user?.assignedWorkspaces.includes('super_admin') === true;
 
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -27,6 +29,11 @@ export function CustomerDetailPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'bookings' | 'payments' | 'complaints' | 'activity'>('overview');
   const [noteText, setNoteText] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingCredentials, setSavingCredentials] = useState(false);
+  const [accountError, setAccountError] = useState('');
+  const [confirmErase, setConfirmErase] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -36,6 +43,7 @@ export function CustomerDetailPage() {
       ticketRepository.list(),
     ]).then(([foundCustomer, allBookings, allTickets]) => {
       setCustomer(foundCustomer || null);
+      setMobile(foundCustomer?.phone ?? '');
       setBookings(allBookings.filter((booking) => booking.customerId === id));
       setTickets(allTickets.filter((ticket) => ticket.requesterId === id));
     }).catch((error: unknown) => {
@@ -85,6 +93,48 @@ export function CustomerDetailPage() {
     }
   };
 
+  const handleSaveCredentials = async () => {
+    if (!customer) return;
+    const nextMobile = mobile.trim();
+    const changedMobile = nextMobile && nextMobile !== customer.phone ? nextMobile : undefined;
+    const password = newPassword || undefined;
+    if (!changedMobile && !password) {
+      setAccountError('Enter a new mobile number or password.');
+      return;
+    }
+    setSavingCredentials(true);
+    setAccountError('');
+    try {
+      const updated = await customerRepository.updateCredentials(customer.id, changedMobile, password);
+      setCustomer(updated);
+      setMobile(updated.phone);
+      setNewPassword('');
+      toast({
+        title: 'Account access updated',
+        description: changedMobile ? 'The new mobile number must be verified by OTP.' : undefined,
+      });
+    } catch (error) {
+      setAccountError(error instanceof Error ? error.message : 'Unable to update account access');
+    } finally {
+      setSavingCredentials(false);
+    }
+  };
+
+  const handleErase = async () => {
+    if (!customer) return;
+    try {
+      await customerRepository.erase(customer.id);
+      toast({ title: 'Customer account deleted', description: 'Personal account data was erased.' });
+      navigate('/admin/customers', { replace: true });
+    } catch (error) {
+      toast({
+        title: 'Unable to delete account',
+        description: error instanceof Error ? error.message : 'Please try again later.',
+        variant: 'error',
+      });
+    }
+  };
+
   return (
     <div className="space-y-5">
       <button
@@ -111,15 +161,15 @@ export function CustomerDetailPage() {
             </p>
           </div>
         </div>
-        {ENV.USE_LIVE_ADMIN_API ? (
-          <p className="text-xs text-gray-500">
-            Account status changes are unavailable until existing sessions can be revoked safely.
-          </p>
-        ) : (
+        {ENV.USE_LIVE_ADMIN_API && canManageAccount ? (
+          <Button variant="danger-outline" onClick={() => setConfirmErase(true)}>
+            Delete Account
+          </Button>
+        ) : !ENV.USE_LIVE_ADMIN_API ? (
           <Button variant="danger-outline" onClick={handleToggle}>
             {customer.status === 'Active' ? 'Deactivate Account' : 'Reactivate Account'}
           </Button>
-        )}
+        ) : null}
       </Card>
 
       {/* Tabs */}
@@ -176,6 +226,35 @@ export function CustomerDetailPage() {
                   </div>
                 </div>
               </Card>
+
+              {ENV.USE_LIVE_ADMIN_API && canManageAccount && (
+                <Card className="p-5 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-900">Account access</h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Leave the password blank to keep the current password. New mobile numbers will need OTP verification.
+                    </p>
+                  </div>
+                  {accountError && <p role="alert" className="text-xs text-red-700">{accountError}</p>}
+                  <label className="block text-xs font-medium text-gray-700">
+                    Mobile number
+                    <Input value={mobile} onChange={(event) => setMobile(event.target.value)} inputMode="tel" autoComplete="tel" />
+                  </label>
+                  <label className="block text-xs font-medium text-gray-700">
+                    New password
+                    <Input
+                      type="password"
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Leave blank to keep unchanged"
+                    />
+                  </label>
+                  <Button disabled={savingCredentials} onClick={() => void handleSaveCredentials()}>
+                    {savingCredentials ? 'Saving...' : 'Save account access'}
+                  </Button>
+                </Card>
+              )}
             </>
           )}
 
@@ -285,6 +364,18 @@ export function CustomerDetailPage() {
           </div>
         </Card>
       </div>
+
+      {canManageAccount && (
+        <ConfirmDialog
+          open={confirmErase}
+          onClose={() => setConfirmErase(false)}
+          onConfirm={() => void handleErase()}
+          title="Delete customer account?"
+          description="This immediately erases the customer's personal account data and removes their notification tokens. Booking and financial records are retained for audit."
+          confirmLabel="Delete account"
+          variant="danger"
+        />
+      )}
     </div>
   );
 }

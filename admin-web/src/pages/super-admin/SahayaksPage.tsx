@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/FormControls';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { httpClient } from '@/services/api/httpClient';
 import { API_ENDPOINTS } from '@/services/api/endpoints';
 import { PartnerDto } from '@/services/api/adminMappers';
 import { ENV } from '@/config/env';
+import { useAuth } from '@/context/AuthContext';
 
 function PartnerPhoto({ id, name, hasPhoto, size = 40 }: { id: string; name: string; hasPhoto?: boolean; size?: number }) {
   const [src, setSrc] = useState('');
@@ -27,6 +29,48 @@ function PartnerPhoto({ id, name, hasPhoto, size = 40 }: { id: string; name: str
     : <span style={style} className="rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0">{name.charAt(0).toUpperCase()}</span>;
 }
 
+function PartnerIdProof({ id, reference }: { id: string; reference?: string | null }) {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!reference) {
+      setUrl('');
+      setError('');
+      return;
+    }
+    let active = true;
+    let objectUrl = '';
+    setLoading(true);
+    fetch(`${ENV.API_BASE_URL}${API_ENDPOINTS.SAHAYAKS.ID_PROOF(id)}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('sahayak_admin_token') ?? ''}` },
+    })
+      .then((response) => response.ok ? response.blob() : Promise.reject(new Error('Could not load ID proof')))
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+        setError('');
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not load ID proof');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [id, reference]);
+
+  if (!reference) return <p className="text-xs text-gray-500">No ID proof uploaded.</p>;
+  if (loading) return <p className="text-xs text-gray-500">Loading ID proof...</p>;
+  if (error) return <p role="alert" className="text-xs text-red-700">{error}</p>;
+  return <a className="text-sm font-medium text-emerald-800 underline" href={url} target="_blank" rel="noreferrer">View uploaded ID proof</a>;
+}
+
 interface PartnerRates {
   approved: { title: string; subtitle: string; price: number }[];
   pending: { id: string; title: string; subtitle: string; price: number }[];
@@ -40,6 +84,8 @@ interface AccessGrant {
 }
 
 export function SahayaksPage() {
+  const { user } = useAuth();
+  const canManageAccounts = user?.assignedWorkspaces.includes('super_admin') === true;
   const [partners, setPartners] = useState<PartnerDto[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [reason, setReason] = useState('');
@@ -55,6 +101,10 @@ export function SahayaksPage() {
   const [accessError, setAccessError] = useState('');
   const [expiry, setExpiry] = useState('');
   const [accessReason, setAccessReason] = useState('');
+  const [accountMobile, setAccountMobile] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [accountError, setAccountError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const load = async () => {
     setError('');
@@ -74,6 +124,11 @@ export function SahayaksPage() {
   useEffect(() => { void load(); }, []);
 
   const selected = partners.find((partner) => partner.id === selectedId);
+  useEffect(() => {
+    setAccountMobile(selected?.mobile ?? '');
+    setNewPassword('');
+    setAccountError('');
+  }, [selectedId, selected?.mobile]);
   useEffect(() => {
     let active = true;
     setRates(null);
@@ -157,6 +212,43 @@ export function SahayaksPage() {
     }
   };
 
+  const updateCredentials = async () => {
+    if (!selected) return;
+    const mobile = accountMobile.trim() !== selected.mobile ? accountMobile.trim() : undefined;
+    const password = newPassword || undefined;
+    if (!mobile && !password) {
+      setAccountError('Enter a new mobile number or password.');
+      return;
+    }
+    setSaving(true);
+    setAccountError('');
+    try {
+      await httpClient.patch(API_ENDPOINTS.SAHAYAKS.CREDENTIALS(selected.id), { mobile, password });
+      setNewPassword('');
+      await load();
+      setSelectedId(selected.id);
+    } catch (cause) {
+      setAccountError(cause instanceof Error ? cause.message : 'Unable to update Sahayak account access');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteSelected = async () => {
+    if (!selected) return;
+    setSaving(true);
+    setAccountError('');
+    try {
+      await httpClient.delete<void>(API_ENDPOINTS.SAHAYAKS.DELETE(selected.id));
+      setPartners((current) => current.filter((partner) => partner.id !== selected.id));
+      setSelectedId('');
+    } catch (cause) {
+      setAccountError(cause instanceof Error ? cause.message : 'Unable to delete Sahayak account');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-bold">Sahayak Management &amp; Verification</h1>
@@ -170,7 +262,8 @@ export function SahayaksPage() {
               <PartnerPhoto id={partner.id} name={partner.name} hasPhoto={partner.hasPhoto} />
               <span>
                 <span className="font-semibold">{partner.name}</span>
-                <span className="block text-xs text-gray-500">{partner.email} · {partner.approvalStatus}</span>
+                <span className="block text-xs text-gray-500">{partner.mobile} · {partner.email}</span>
+                <span className="block text-xs text-gray-500">{partner.approvalStatus}</span>
               </span>
             </button>
           ))}
@@ -185,7 +278,30 @@ export function SahayaksPage() {
             <p>Business: {selected.shopName || 'Not provided'}</p>
             <p>Address: {selected.address || 'Not provided'}</p>
             <p>Status: {selected.approvalStatus}</p>
+            <div className="space-y-2 border-t pt-3">
+              <h3 className="font-bold">Uploaded ID proof</h3>
+              <PartnerIdProof id={selected.id} reference={selected.idProofUrl} />
+            </div>
             {selected.rejectionReason && <p>Rejection reason: {selected.rejectionReason}</p>}
+            {canManageAccounts && <div className="space-y-2 border-t pt-3">
+              <h3 className="font-bold">Account access</h3>
+              <p>Leave the password blank to keep it unchanged. A new mobile number must be verified by OTP.</p>
+              {accountError && <p role="alert" className="text-red-700">{accountError}</p>}
+              <label className="block">Mobile number
+                <Input value={accountMobile} onChange={(event) => setAccountMobile(event.target.value)} inputMode="tel" autoComplete="tel" />
+              </label>
+              <label className="block">New password
+                <Input
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Leave blank to keep unchanged"
+                />
+              </label>
+              <Button disabled={saving} onClick={() => void updateCredentials()}>Save account access</Button>
+              <Button disabled={saving} variant="danger-outline" onClick={() => setConfirmDelete(true)}>Delete Sahayak</Button>
+            </div>}
             {selected.approvalStatus === 'APPROVED' && (
               <div className="space-y-2 border-t pt-3">
                 <h3 className="font-bold">Services and prices</h3>
@@ -238,6 +354,17 @@ export function SahayaksPage() {
           </Card>
         )}
       </div>
+      {canManageAccounts && (
+        <ConfirmDialog
+          open={confirmDelete}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={() => void deleteSelected()}
+          title="Delete Sahayak account?"
+          description="This immediately erases the Sahayak's personal account data, ID proof, and notification tokens. Booking and financial records are retained for audit."
+          confirmLabel="Delete Sahayak"
+          variant="danger"
+        />
+      )}
     </div>
   );
 }

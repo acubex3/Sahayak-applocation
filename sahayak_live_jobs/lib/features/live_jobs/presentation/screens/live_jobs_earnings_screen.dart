@@ -48,7 +48,7 @@ class LiveJobsEarningsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   const Text(
-                    'Live Jobs Earnings',
+                    'Live Work Earnings',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -62,7 +62,8 @@ class LiveJobsEarningsScreen extends ConsumerWidget {
               // Direct Payment Info Banner
               const LiveJobsInfoBanner(
                 icon: Icons.info_outline_rounded,
-                message: 'Your work payment is arranged directly with the client.',
+                message:
+                    'Your work payment is arranged directly with the client.',
               ),
               const SizedBox(height: 14),
 
@@ -83,8 +84,8 @@ class LiveJobsEarningsScreen extends ConsumerWidget {
                         children: [
                           const Text(
                             'Total Estimated Earnings',
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.white70),
+                            style:
+                                TextStyle(fontSize: 12, color: Colors.white70),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -166,56 +167,56 @@ class LiveJobsEarningsScreen extends ConsumerWidget {
                 )
               else
                 ...workItems.map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: LiveJobsCard(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: LiveJobsCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title.replaceAll(' Required', ''),
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: LiveJobsColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${item.clientName} • ${item.totalDays} ${item.totalDays == 1 ? 'day' : 'days'} × ₹${item.dailyRateInr}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: LiveJobsColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                item.title.replaceAll(' Required', ''),
+                                '₹${item.totalAmountInr}',
                                 style: const TextStyle(
-                                  fontSize: 14.5,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                   color: LiveJobsColors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${item.clientName} • ${item.totalDays} ${item.totalDays == 1 ? 'day' : 'days'} × ₹${item.dailyRateInr}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: LiveJobsColors.textSecondary,
-                                ),
-                              ),
+                              const SizedBox(height: 4),
+                              LiveJobsStatusPill.neutral('Not tracked'),
                             ],
                           ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '₹${item.totalAmountInr}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: LiveJobsColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            LiveJobsStatusPill.neutral('Not tracked'),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,6 +46,7 @@ public class OperationsController {
     }
     public record GrantAccessBody(@NotNull Instant expiresAt, @Size(max = 500) String reason) {}
     public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record LiveWorkPlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     public record CancelBody(@Size(max = 1000) String note) {
     }
@@ -101,6 +103,12 @@ public class OperationsController {
         return ApiResponse.ok(ops.get("/subscription-plans"));
     }
 
+    @GetMapping("/payments")
+    public ApiResponse<JsonNode> payments(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(ops.get("/payments"));
+    }
+
     @PostMapping("/subscription-plans/publish")
     public ApiResponse<JsonNode> publishPlans(@AuthenticationPrincipal AdminPrincipal admin) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
@@ -117,6 +125,49 @@ public class OperationsController {
                 Map.of("price", body.price(), "enabled", body.enabled()));
         record(admin, "SUBSCRIPTION_PLAN_CONFIGURED", "SUBSCRIPTION_PLAN", type,
                 "price=" + body.price() + ", enabled=" + body.enabled());
+        return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/access-policy")
+    public ApiResponse<JsonNode> accessPolicy(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(ops.get("/access-policy"));
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/access-policy")
+    public ApiResponse<JsonNode> updateAccessPolicy(@AuthenticationPrincipal AdminPrincipal admin,
+                                                    @RequestBody Map<String, Object> body) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.put("/access-policy", body);
+        record(admin, "ACCESS_POLICY_UPDATED", "ACCESS_POLICY", "default", body.toString());
+        return ApiResponse.ok(result);
+    }
+
+    @GetMapping("/live-work-subscription-plans")
+    public ApiResponse<JsonNode> liveWorkPlans(@AuthenticationPrincipal AdminPrincipal admin,
+                                               @RequestParam String scope) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(ops.get("/live-work-subscription-plans?scope=" + scope));
+    }
+
+    @PostMapping("/live-work-subscription-plans/{scope}/{type}")
+    public ApiResponse<JsonNode> configureLiveWorkPlan(@AuthenticationPrincipal AdminPrincipal admin,
+                                                       @PathVariable String scope, @PathVariable String type,
+                                                       @Valid @RequestBody LiveWorkPlanBody body) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/live-work-subscription-plans/" + scope + "/" + type,
+                Map.of("price", body.price(), "enabled", body.enabled()));
+        record(admin, "LIVE_WORK_PLAN_CONFIGURED", "LIVE_WORK_PLAN", scope + ":" + type,
+                "price=" + body.price() + ", enabled=" + body.enabled());
+        return ApiResponse.ok(result);
+    }
+
+    @PostMapping("/live-work-subscription-plans/{scope}/publish")
+    public ApiResponse<JsonNode> publishLiveWorkPlans(@AuthenticationPrincipal AdminPrincipal admin,
+                                                      @PathVariable String scope) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/live-work-subscription-plans/" + scope + "/publish", Map.of());
+        record(admin, "LIVE_WORK_PLANS_PUBLISHED", "LIVE_WORK_PLAN", scope, "Prices published");
         return ApiResponse.ok(result);
     }
 

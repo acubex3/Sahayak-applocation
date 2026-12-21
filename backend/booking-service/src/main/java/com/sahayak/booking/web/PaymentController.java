@@ -2,6 +2,8 @@ package com.sahayak.booking.web;
 
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.service.PaymentService;
+import com.sahayak.booking.service.LiveWorkSubscriptionPlanService;
+import com.sahayak.booking.service.UserAccessService;
 import com.sahayak.booking.web.dto.PaymentDtos.CreateOrderRequest;
 import com.sahayak.booking.web.dto.PaymentDtos.PaymentDto;
 import com.sahayak.booking.web.dto.PaymentDtos.VerifyRequest;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,9 +26,14 @@ import java.util.List;
 @RequestMapping("/api/v1/payments")
 public class PaymentController {
     private final PaymentService payments;
+    private final LiveWorkSubscriptionPlanService liveWorkPlans;
+    private final UserAccessService userAccess;
 
-    public PaymentController(PaymentService payments) {
+    public PaymentController(PaymentService payments, LiveWorkSubscriptionPlanService liveWorkPlans,
+                             UserAccessService userAccess) {
         this.payments = payments;
+        this.liveWorkPlans = liveWorkPlans;
+        this.userAccess = userAccess;
     }
 
     @PostMapping("/orders")
@@ -45,5 +53,25 @@ public class PaymentController {
     @GetMapping("/history")
     public ApiResponse<List<PaymentDto>> history(@AuthenticationPrincipal AuthUser user) {
         return ApiResponse.ok(payments.history(user));
+    }
+
+    @GetMapping("/live-work-subscription-plans")
+    public ApiResponse<List<LiveWorkSubscriptionPlanService.PublishedPlanDto>> liveWorkPlans(
+            @RequestParam String scope) {
+        return ApiResponse.ok(liveWorkPlans.published(scope));
+    }
+
+    @GetMapping("/access")
+    public ApiResponse<List<UserAccessService.AccessGrantDto>> access(
+            @AuthenticationPrincipal AuthUser user, @RequestParam String product) {
+        return ApiResponse.ok(userAccess.list(user.id(), product));
+    }
+
+    @PostMapping("/webhook")
+    public ApiResponse<Void> webhook(@RequestBody String payload,
+                                     @RequestHeader(value = "X-Razorpay-Signature", required = false)
+                                     String signature) {
+        payments.handleWebhook(payload, signature);
+        return ApiResponse.ok(null);
     }
 }

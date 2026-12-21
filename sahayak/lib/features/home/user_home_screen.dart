@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/city_label.dart';
 import '../../core/widgets/async_states.dart';
+import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/marketplace_widgets.dart';
 import '../../core/widgets/scroll_page.dart';
@@ -15,9 +16,33 @@ import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import 'live_jobs_banner.dart';
 
-String _cityLabel(String? address) {
-  final city = cityFromAddress(address ?? '');
-  return city.isEmpty ? 'Set location' : city;
+String _areaCityLabel(String? locationLabel, String? address) =>
+    areaCityLabel(locationLabel, address);
+
+void _showFullAddress(BuildContext outerContext, String address) {
+  showDialog<void>(
+    context: outerContext,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Full Address'),
+      content: SingleChildScrollView(
+        child: Text(address.isEmpty ? 'No saved address yet.' : address),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Done'),
+        ),
+        if (address.isNotEmpty)
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              outerContext.push('/edit-profile');
+            },
+            child: const Text('Edit Address'),
+          ),
+      ],
+    ),
+  );
 }
 
 class UserHomeScreen extends ConsumerWidget {
@@ -28,9 +53,20 @@ class UserHomeScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final nearby = ref.watch(sahayaksProvider(null));
     final categories = ref.watch(categoriesProvider);
+    final userProfile = ref.watch(userProfileProvider).valueOrNull;
     final popular =
         (categories.valueOrNull ?? const <ServiceCategory>[]).take(4).toList();
     final firstName = session.name.split(' ').first;
+    final locationParts = _areaCityLabel(
+      userProfile?.locationLabel,
+      userProfile?.address,
+    )
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final bannerCity = locationParts.length > 1 ? locationParts.last : null;
+    final bannerArea = locationParts.length > 1 ? locationParts.first : null;
 
     return ScrollPage(
       onRefresh: () async {
@@ -61,7 +97,10 @@ class UserHomeScreen extends ConsumerWidget {
                 shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => context.push('/edit-profile'),
+                  onTap: () => _showFullAddress(
+                    context,
+                    userProfile?.address.trim() ?? '',
+                  ),
                   child: Padding(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -76,10 +115,10 @@ class UserHomeScreen extends ConsumerWidget {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            _cityLabel(ref
-                                .watch(userProfileProvider)
-                                .valueOrNull
-                                ?.locationLabel),
+                            _areaCityLabel(
+                              userProfile?.locationLabel,
+                              userProfile?.address,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -104,7 +143,13 @@ class UserHomeScreen extends ConsumerWidget {
           onTap: () => context.go('/search'),
         ),
         const SizedBox(height: 14),
-        const PromoBanner(),
+        PromoBanner(
+          targeting: (
+            newUser: false,
+            city: bannerCity,
+            area: bannerArea,
+          ),
+        ),
         SectionHeader(
           'Popular Services',
           action: 'See all',
@@ -135,6 +180,7 @@ class UserHomeScreen extends ConsumerWidget {
           ),
         const SizedBox(height: 16),
         const LiveJobsBanner(),
+        const AdBanner(position: 'CUSTOMER_HOME'),
         const SizedBox(height: 18),
         const SectionHeader(
           'Nearby Sahayaks',

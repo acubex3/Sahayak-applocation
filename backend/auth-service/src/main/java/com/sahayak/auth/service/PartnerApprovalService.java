@@ -23,7 +23,14 @@ public class PartnerApprovalService {
 
     @Transactional(readOnly = true)
     public List<User> listByStatus(ApprovalStatus status) {
-        return users.findByRoleAndApprovalStatusOrderByCreatedAtAsc(UserRole.SAHAYAK, status);
+        return users.findByRoleAndApprovalStatusOrderByCreatedAtAsc(UserRole.SAHAYAK, status).stream()
+                .filter(user -> !user.isErased())
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public User get(UUID partnerId) {
+        return requirePartner(partnerId);
     }
 
     @Transactional
@@ -49,7 +56,7 @@ public class PartnerApprovalService {
 
     private User requirePartner(UUID partnerId) {
         return users.findById(partnerId)
-                .filter(user -> user.getRole() == UserRole.SAHAYAK)
+                .filter(user -> user.getRole() == UserRole.SAHAYAK && !user.isErased())
                 .orElseThrow(() -> ApiException.notFound("Partner not found"));
     }
 }

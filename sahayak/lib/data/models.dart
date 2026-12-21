@@ -46,6 +46,173 @@ class WorkMedia {
   final String url;
 }
 
+class HomeBannerConfig {
+  const HomeBannerConfig({
+    required this.id,
+    required this.headlineLine1,
+    required this.version,
+    this.tagText,
+    this.headlineLine2,
+    this.subtitle,
+    this.buttonText,
+    this.backgroundImageUrl,
+    this.foregroundImageUrl,
+    this.styleConfig = const {},
+    this.animationConfig = const {},
+    this.tapAction = 'NONE',
+    this.targetUrl,
+    this.startsAt,
+    this.endsAt,
+  });
+
+  final String id;
+  final String? tagText;
+  final String headlineLine1;
+  final String? headlineLine2;
+  final String? subtitle;
+  final String? buttonText;
+  final String? backgroundImageUrl;
+  final String? foregroundImageUrl;
+  final Map<String, dynamic> styleConfig;
+  final Map<String, dynamic> animationConfig;
+  final String tapAction;
+  final String? targetUrl;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final int version;
+
+  bool isScheduledAt(DateTime now) =>
+      (startsAt == null || !now.isBefore(startsAt!)) &&
+      (endsAt == null || now.isBefore(endsAt!));
+
+  factory HomeBannerConfig.fromJson(Map<String, dynamic> json) {
+    String? optionalText(String key) {
+      final value = json[key];
+      return value is String && value.trim().isNotEmpty ? value.trim() : null;
+    }
+
+    DateTime? optionalInstant(String key) {
+      final value = json[key];
+      if (value is! String || value.isEmpty) return null;
+      return DateTime.tryParse(value);
+    }
+
+    Map<String, dynamic> mapOrEmpty(String key) {
+      final value = json[key];
+      if (value is Map<String, dynamic>) return value;
+      if (value is Map) return value.map((k, v) => MapEntry('$k', v));
+      return const {};
+    }
+
+    return HomeBannerConfig(
+      id: json['id'] as String? ?? '',
+      tagText: optionalText('tagText'),
+      headlineLine1: optionalText('headlineLine1') ?? 'Find helpers',
+      headlineLine2: optionalText('headlineLine2'),
+      subtitle: optionalText('subtitle'),
+      buttonText: optionalText('buttonText'),
+      backgroundImageUrl: optionalText('backgroundImageUrl'),
+      foregroundImageUrl: optionalText('foregroundImageUrl'),
+      styleConfig: mapOrEmpty('styleConfig'),
+      animationConfig: mapOrEmpty('animationConfig'),
+      tapAction: optionalText('tapAction') ?? 'NONE',
+      targetUrl: optionalText('targetUrl'),
+      startsAt: optionalInstant('startsAt'),
+      endsAt: optionalInstant('endsAt'),
+      version: json['version'] is num ? (json['version'] as num).toInt() : 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'tagText': tagText,
+        'headlineLine1': headlineLine1,
+        'headlineLine2': headlineLine2,
+        'subtitle': subtitle,
+        'buttonText': buttonText,
+        'backgroundImageUrl': backgroundImageUrl,
+        'foregroundImageUrl': foregroundImageUrl,
+        'styleConfig': styleConfig,
+        'animationConfig': animationConfig,
+        'tapAction': tapAction,
+        'targetUrl': targetUrl,
+        'startsAt': startsAt?.toIso8601String(),
+        'endsAt': endsAt?.toIso8601String(),
+        'version': version,
+      };
+}
+
+class AdvertisementConfig {
+  const AdvertisementConfig({
+    required this.id,
+    required this.title,
+    required this.positions,
+    this.subtitle,
+    this.imageUrl,
+    this.buttonText,
+    this.targetType = 'NONE',
+    this.targetUrl,
+    this.startsAt,
+    this.endsAt,
+  });
+
+  final String id;
+  final String title;
+  final String? subtitle;
+  final String? imageUrl;
+  final String? buttonText;
+  final String targetType;
+  final String? targetUrl;
+  final List<String> positions;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+
+  bool isScheduledAt(DateTime now) =>
+      (startsAt == null || !now.isBefore(startsAt!)) &&
+      (endsAt == null || now.isBefore(endsAt!));
+
+  factory AdvertisementConfig.fromJson(Map<String, dynamic> json) {
+    String? optionalText(String key) {
+      final value = json[key];
+      return value is String && value.trim().isNotEmpty ? value.trim() : null;
+    }
+
+    DateTime? optionalInstant(String key) {
+      final value = json[key];
+      if (value is! String || value.isEmpty) return null;
+      return DateTime.tryParse(value);
+    }
+
+    return AdvertisementConfig(
+      id: json['id'] as String? ?? '',
+      title: optionalText('title') ?? '',
+      subtitle: optionalText('subtitle'),
+      imageUrl: optionalText('imageUrl'),
+      buttonText: optionalText('buttonText'),
+      targetType: optionalText('targetType') ?? 'NONE',
+      targetUrl: optionalText('targetUrl'),
+      startsAt: optionalInstant('startsAt'),
+      endsAt: optionalInstant('endsAt'),
+      positions: (json['positions'] as List? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'subtitle': subtitle,
+        'imageUrl': imageUrl,
+        'buttonText': buttonText,
+        'targetType': targetType,
+        'targetUrl': targetUrl,
+        'startsAt': startsAt?.toIso8601String(),
+        'endsAt': endsAt?.toIso8601String(),
+        'positions': positions,
+      };
+}
+
 class Sahayak {
   const Sahayak({
     required this.id,
@@ -187,7 +354,11 @@ extension BookingStatusX on BookingStatus {
       this == BookingStatus.declined ||
       this == BookingStatus.cancelled;
 
-  bool get customerCanCancel => this == BookingStatus.pending;
+  bool get customerCanCancel =>
+      this == BookingStatus.pending ||
+      this == BookingStatus.accepted ||
+      this == BookingStatus.onTheWay ||
+      this == BookingStatus.arrived;
 
   bool get canReschedule =>
       this == BookingStatus.pending || this == BookingStatus.accepted;
@@ -276,6 +447,12 @@ class Booking {
     this.destinationLng,
     this.rating,
     this.review,
+    this.addressMasked = false,
+    this.cancellationRequestStatus = 'NONE',
+    this.cancellationReason,
+    this.cancellationRequestedAt,
+    this.cancellationResponseNote,
+    this.clientFreeBookingAccessUsed = false,
   });
 
   /// Maps a booking-service `BookingDto`.
@@ -295,6 +472,7 @@ class Booking {
       service: j['service'] as String,
       requirements: j['requirements'] as String? ?? '',
       address: j['address'] as String,
+      addressMasked: j['addressMasked'] as bool? ?? false,
       scheduledAt: _instant(j['scheduledAt'])!,
       baseAmount: (j['baseAmount'] as num).toInt(),
       status: BookingStatus.values.byName(j['status'] as String),
@@ -336,6 +514,13 @@ class Booking {
       paymentStatus: j['paymentStatus'] as String? ?? 'PAY_AFTER_SERVICE',
       rating: (j['rating'] as num?)?.toInt(),
       review: j['review'] as String?,
+      cancellationRequestStatus:
+          j['cancellationRequestStatus'] as String? ?? 'NONE',
+      cancellationReason: j['cancellationReason'] as String?,
+      cancellationRequestedAt: _instant(j['cancellationRequestedAt']),
+      cancellationResponseNote: j['cancellationResponseNote'] as String?,
+      clientFreeBookingAccessUsed:
+          j['clientFreeBookingAccessUsed'] as bool? ?? false,
     );
   }
 
@@ -357,6 +542,7 @@ class Booking {
   final String service;
   final String requirements;
   final String address;
+  final bool addressMasked;
   final DateTime scheduledAt;
   final int baseAmount;
   final BookingStatus status;
@@ -388,6 +574,11 @@ class Booking {
   /// Customer's star rating (1-5) and optional review, set before the completion OTP.
   final int? rating;
   final String? review;
+  final String cancellationRequestStatus;
+  final String? cancellationReason;
+  final DateTime? cancellationRequestedAt;
+  final String? cancellationResponseNote;
+  final bool clientFreeBookingAccessUsed;
 
   bool get isRated => rating != null;
 
@@ -407,6 +598,7 @@ class Booking {
     bool? isPaid,
     String? paymentTransactionId,
     String? paymentStatus,
+    bool? addressMasked,
   }) =>
       Booking(
         id: id,
@@ -422,6 +614,7 @@ class Booking {
         service: service,
         requirements: requirements,
         address: address,
+        addressMasked: addressMasked ?? this.addressMasked,
         scheduledAt: scheduledAt ?? this.scheduledAt,
         baseAmount: baseAmount,
         status: status ?? this.status,
@@ -446,6 +639,11 @@ class Booking {
         destinationLng: destinationLng,
         rating: rating,
         review: review,
+        cancellationRequestStatus: cancellationRequestStatus,
+        cancellationReason: cancellationReason,
+        cancellationRequestedAt: cancellationRequestedAt,
+        cancellationResponseNote: cancellationResponseNote,
+        clientFreeBookingAccessUsed: clientFreeBookingAccessUsed,
       );
 }
 
@@ -595,9 +793,24 @@ class SahayakSubscription {
 
 // --------------------------------------------------- Razorpay & Commission
 
-enum PaymentPurpose { booking, subscription, commissionSettlement }
+enum PaymentPurpose {
+  booking,
+  subscription,
+  commissionSettlement,
+  liveWorkPostSubscription,
+  liveWorkAcceptSubscription,
+}
 
-enum PaymentStatus { created, pending, paid, failed, cancelled, refunded }
+enum PaymentStatus {
+  created,
+  pending,
+  paid,
+  failed,
+  cancelled,
+  refundPending,
+  refunded,
+  refundFailed,
+}
 
 class CommissionBreakdown {
   const CommissionBreakdown({
@@ -643,6 +856,9 @@ class PaymentRecord {
     this.commission,
     this.referenceLabel,
     this.failureReason,
+    this.publicKeyId,
+    this.refundId,
+    this.refundStatus,
   });
 
   final String id;
@@ -656,12 +872,17 @@ class PaymentRecord {
   final CommissionBreakdown? commission;
   final String? referenceLabel;
   final String? failureReason;
+  final String? publicKeyId;
+  final String? refundId;
+  final String? refundStatus;
 
   factory PaymentRecord.fromJson(Map<String, dynamic> json) {
     final purpose = switch (json['purpose'] as String) {
       'BOOKING' => PaymentPurpose.booking,
       'COMMISSION_SETTLEMENT' => PaymentPurpose.commissionSettlement,
       'SUBSCRIPTION' => PaymentPurpose.subscription,
+      'LIVE_WORK_POST_SUBSCRIPTION' => PaymentPurpose.liveWorkPostSubscription,
+      'LIVE_WORK_ACCEPT_SUBSCRIPTION' => PaymentPurpose.liveWorkAcceptSubscription,
       _ => throw const FormatException('Unknown payment purpose'),
     };
     final status = switch (json['status'] as String) {
@@ -669,6 +890,8 @@ class PaymentRecord {
       'FAILED' => PaymentStatus.failed,
       'CANCELLED' => PaymentStatus.cancelled,
       'REFUNDED' => PaymentStatus.refunded,
+      'REFUND_PENDING' => PaymentStatus.refundPending,
+      'REFUND_FAILED' => PaymentStatus.refundFailed,
       'PENDING' => PaymentStatus.pending,
       _ => PaymentStatus.created,
     };
@@ -681,12 +904,20 @@ class PaymentRecord {
         PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
         PaymentPurpose.subscription =>
           'Sahayak Subscription${json['referenceId'] == null ? '' : ' · ${json['referenceId']}'}',
+        PaymentPurpose.liveWorkPostSubscription =>
+          'Live Work Posting Subscription${json['referenceId'] == null ? '' : ' · ${json['referenceId']}'}',
+        PaymentPurpose.liveWorkAcceptSubscription =>
+          'Live Work Acceptance Subscription${json['referenceId'] == null ? '' : ' · ${json['referenceId']}'}',
         PaymentPurpose.booking => 'Service Booking Payment',
       },
       amountInr: (json['amountInr'] as num).toInt(),
       status: status,
       createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
       referenceLabel: json['referenceId'] as String?,
+      failureReason: json['failureReason'] as String?,
+      publicKeyId: json['publicKeyId'] as String?,
+      refundId: json['refundId'] as String?,
+      refundStatus: json['refundStatus'] as String?,
     );
   }
 }
@@ -949,7 +1180,7 @@ class LiveLocationSnapshot {
   final int? etaMinutes;
 }
 
-enum SupportTicketStatus { open, inProgress, resolved }
+enum SupportTicketStatus { open, inProgress, resolved, closed }
 
 class SupportTicket {
   const SupportTicket({

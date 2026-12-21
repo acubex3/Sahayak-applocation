@@ -5,6 +5,7 @@ import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter/services.dart';
 
 import '../errors/app_exceptions.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../validators/validators.dart';
 
@@ -98,7 +99,8 @@ class _OtpDialogState extends State<_OtpDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final number = Validators.normalizeIndianMobile(widget.mobile) ?? widget.mobile;
+    final number =
+        Validators.normalizeIndianMobile(widget.mobile) ?? widget.mobile;
     final ready = _code.text.length == otpLength;
     return AlertDialog(
       backgroundColor: Colors.white,
@@ -109,7 +111,7 @@ class _OtpDialogState extends State<_OtpDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Enter the $otpLength-digit OTP sent to +91 $number.',
+            'Enter the $otpLength-digit OTP sent to +91 ${Validators.maskIndianMobile(number)}.',
             style: AppText.caption,
           ),
           const SizedBox(height: 14),
@@ -128,7 +130,7 @@ class _OtpDialogState extends State<_OtpDialog> {
             ),
             decoration: InputDecoration(
               counterText: '',
-              hintText: '••••',
+              hintText: '••••••',
               errorText: _error,
               errorMaxLines: 3,
               border: OutlineInputBorder(
@@ -136,6 +138,8 @@ class _OtpDialogState extends State<_OtpDialog> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          OtpDeliveryHint(resendAvailable: _seconds == 0),
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerRight,
@@ -156,6 +160,42 @@ class _OtpDialogState extends State<_OtpDialog> {
         FilledButton(
           onPressed: ready ? () => Navigator.pop(context, _code.text) : null,
           child: const Text('Verify'),
+        ),
+      ],
+    );
+  }
+}
+
+class OtpDeliveryHint extends StatelessWidget {
+  const OtpDeliveryHint({
+    super.key,
+    required this.resendAvailable,
+    this.email = false,
+  });
+
+  final bool resendAvailable;
+  final bool email;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = resendAvailable
+        ? Theme.of(context).colorScheme.onSurface
+        : AppColors.muted;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(Icons.info_outline, size: 14, color: color),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            email
+                ? 'Did not receive the email? Please check your Spam or Junk folder, then tap Resend.'
+                : 'Did not receive the OTP? Please check the Spam or Blocked folder in your Messages app, or check your other messaging apps. Then tap Resend.',
+            style: TextStyle(fontSize: 11.5, height: 1.35, color: color),
+          ),
         ),
       ],
     );

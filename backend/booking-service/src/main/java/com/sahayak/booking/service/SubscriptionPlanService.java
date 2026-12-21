@@ -14,6 +14,7 @@ import java.util.Set;
 @Service
 public class SubscriptionPlanService {
     private static final Set<String> TYPES = Set.of("WEEKLY", "MONTHLY", "SINGLE");
+    private static final int SINGLE_CREDIT_VALIDITY_DAYS = 36_500;
     public record PlanDto(String type, Integer price, boolean enabled, Instant updatedAt) {
         static PlanDto from(SubscriptionPlanPrice plan) {
             return new PlanDto(plan.getPlanType(), plan.getPrice(), plan.isEnabled(), plan.getUpdatedAt());
@@ -62,7 +63,7 @@ public class SubscriptionPlanService {
         return switch (type) {
             case "WEEKLY" -> 7;
             case "MONTHLY" -> 30;
-            case "SINGLE" -> 1;
+            case "SINGLE" -> SINGLE_CREDIT_VALIDITY_DAYS;
             default -> throw ApiException.badRequest("Invalid subscription plan");
         };
     }

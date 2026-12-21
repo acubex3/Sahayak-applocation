@@ -62,7 +62,7 @@ export function SubscriptionsPage() {
     setMessage('');
     try {
       await httpClient.post('/subscription-plans/publish');
-      setMessage('Saved prices are now visible to Sahayaks. Purchases remain unavailable.');
+      setMessage('Saved prices are now published. Confirm Razorpay configuration before enabling live payments.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to publish plans');
     } finally {
@@ -71,7 +71,7 @@ export function SubscriptionsPage() {
   };
   return <div className="space-y-4">
     <h1 className="text-xl font-bold">Subscription prices</h1>
-    <p className="text-sm">Save all three prices, then publish them. Purchases remain unavailable until secure payment verification is integrated.</p>
+    <p className="text-sm">Save all three prices, then publish them. Payment availability depends on the active Razorpay configuration.</p>
     {loading && <p>Loading plans...</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {message && <p role="status" className="text-green-700">{message}</p>}

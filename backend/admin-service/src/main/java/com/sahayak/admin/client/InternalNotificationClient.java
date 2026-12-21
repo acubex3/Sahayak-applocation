@@ -26,7 +26,7 @@ public class InternalNotificationClient {
     private record BroadcastBody(List<UUID> userIds, String kind, String title, String body) {
     }
 
-    public record BroadcastResult(int created) {
+    public record BroadcastResult(int created, boolean pushConfigured, int pushDevices, int pushSent, int pushFailed) {
     }
 
     private final RestClient auth;
