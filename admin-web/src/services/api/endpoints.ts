@@ -11,7 +11,9 @@ export const API_ENDPOINTS = {
   },
   CUSTOMERS: {
     LIST: '/customers',
+    CREATE: '/customers',
     DETAIL: (id: string) => `/customers/${id}`,
+    PROFILE: (id: string) => `/customers/${id}/profile`,
     CREDENTIALS: (id: string) => `/customers/${id}/credentials`,
     DELETE: (id: string) => `/customers/${id}`,
     TOGGLE_STATUS: (id: string) => `/customers/${id}/status`,
@@ -19,7 +21,9 @@ export const API_ENDPOINTS = {
   },
   SAHAYAKS: {
     LIST: '/partners',
+    CREATE: '/partners',
     DETAIL: (id: string) => `/partners/${id}`,
+    PROFILE: (id: string) => `/partners/${id}/profile`,
     CREDENTIALS: (id: string) => `/partners/${id}/credentials`,
     DELETE: (id: string) => `/partners/${id}`,
     ID_PROOF: (id: string) => `/partners/${id}/id-proof`,
@@ -59,6 +63,7 @@ export const API_ENDPOINTS = {
     CATEGORIES: '/categories',
     CATEGORY_CHARGE: (id: string) => `/categories/${id}/service-charge`,
     CATEGORY_STATUS: (id: string) => `/categories/${id}/status`,
+    LIVE_JOB_CATEGORIES_IMPORT: '/live-job-categories/import',
     NOTIFICATIONS: '/notifications',
     CONTENT: '/content-policies',
     STAFF: '/staff',

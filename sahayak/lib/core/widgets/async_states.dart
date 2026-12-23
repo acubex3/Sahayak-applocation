@@ -22,10 +22,10 @@ Future<bool> runUserAction(
     if (context.mounted && success != null) showToast(context, success);
     return true;
   } on AppException catch (error) {
+    final message = error.message.toLowerCase();
     if (context.mounted &&
-        error.message
-            .toLowerCase()
-            .contains('free booking acceptances are used')) {
+        (message.contains('free booking acceptances are used') ||
+            message.contains('booking subscription is required'))) {
       await showAppAlertDialog(
         context,
         title: 'Free acceptances used',
@@ -39,7 +39,8 @@ Future<bool> runUserAction(
     }
   } catch (error, stack) {
     FlutterError.reportError(
-        FlutterErrorDetails(exception: error, stack: stack));
+      FlutterErrorDetails(exception: error, stack: stack),
+    );
     if (context.mounted) {
       showToast(context, 'Something went wrong. Please try again.');
     }
@@ -227,8 +228,8 @@ class ErrorState extends StatelessWidget {
               isNetwork
                   ? 'Connection problem'
                   : notFound
-                      ? 'We could not find that'
-                      : 'Something went wrong',
+                  ? 'We could not find that'
+                  : 'Something went wrong',
               style: AppText.h2,
               textAlign: TextAlign.center,
             ),
@@ -241,11 +242,7 @@ class ErrorState extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            AppButton(
-              label: 'Retry',
-              icon: Icons.refresh,
-              onPressed: onRetry,
-            ),
+            AppButton(label: 'Retry', icon: Icons.refresh, onPressed: onRetry),
             if (!isNetwork) ...[
               const SizedBox(height: 6),
               TextButton(

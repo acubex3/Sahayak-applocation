@@ -1,18 +1,114 @@
 # Sahayak Implementation Report — Section 19
 
-> **Status:** The 2026-12-21 backend rollout completed on EC2 `i-0d1aa0daa2ff92d44` in `ap-southeast-2`. All six updated application containers are running, and Booking migrations V17–V20 plus Admin V9 are recorded as successful. The signed arm64 APK targets the same production API host and its checksum matches the previously verified build. Public health after rollout, physical-device behavior, and live payment-provider transactions have not been verified. This report does not claim that every requirement in Sections 1–19 is complete; incomplete items and external checks remain listed below.
+> **Status:** The 2026-12-23 AWS rollout completed on EC2 `i-0d1aa0daa2ff92d44` in `ap-southeast-2`. A fresh database backup was created, the latest backend source was built and deployed, Core services and Live Jobs are running, and public `/actuator/health` returned HTTP 200 with `{"status":"UP"}`. The arm64 release APK was built after deployment and independently verified for signature and metadata. The file is 36,646,100 bytes, version `1.0.0 (16)`, package `com.acubex.sahayak`, signed with the Sahayak V2 certificate, and has SHA-256 `413FF0C22740215435548A698CB4CFE06A777918ACD0AF4E497D78E54292BE91`. This APK predates the latest Raju UI change; no replacement APK has been built. Physical-device behavior and live payment-provider transactions remain unverified.
+
+## AWS rollout and release — 2026-12-23
+
+- Fixed the Admin connection error: the prior production bundle used an
+  `http://` API URL from the HTTPS Admin origin, which browsers block as
+  mixed content. Rebuilt with
+  `https://54-253-204-153.sslip.io/api/v1/admin`, uploaded without deleting
+  other bucket objects, and completed CloudFront invalidation
+  `ICPKR1478WPI3OEXYVVKJNA1T4`. Public `/` and `/login` return HTTP 200; the
+  login API is reachable over HTTPS and returns normal validation for an
+  empty request.
+- Admin web deployed to `https://admin.sahayakservice.com/` through CloudFront
+  distribution `E1XFBPQK0GMQJJ`. DNS resolves to
+  `d1u1pjyhmo2bti.cloudfront.net`. `/`, `/login`, `/favicon.png`, and the
+  current JavaScript bundle return HTTP 200. CloudFront invalidation
+  `I16XC9CI8U6BRPOISMVH0GYD13` completed.
+
+- Uploaded backend source archive
+  `s3://sahayak-deploy-681cd5f3ff/builds/sahayak-backend-src-20261222T2346.zip`
+  and verified it on EC2 with SHA-256
+  `450CC88448FD9CCC201633245A9C10F1E2AFA5D3587F7C142FA348C23ADA82B9`.
+- Created and integrity-checked a pre-deployment PostgreSQL dump:
+  `/var/backups/sahayak/20261222T183130Z-predeploy.sql.gz`, 9,703,294 bytes,
+  mode `600`, SHA-256
+  `347bc21d0fbac7f31113d707685da45094074362c892fcba072f2a6b87a3337e`.
+- Rebuilt and restarted Auth, Catalogue, Notifications, Booking, Admin,
+  API Gateway, and Live Jobs. All application containers and PostgreSQL are
+  running. Public HTTPS health is UP.
+- Temporary EC2 S3 read policies were removed after the archive transfer.
+- Flutter analysis passed with no issues. The release APK was built with
+  `flutter build apk --release --target-platform android-arm64`.
+
+## Additional pre-deployment updates (2026-12-22)
+
+- **Raju UI update (2026-12-23):** Replaced the green floating chatbot icon
+  with a full-body animated Raju button at the bottom-right and removed the
+  static robot card from Home. Tapping the robot opens Raju chat. Flutter
+  analysis and the focused robot-button and small-screen shell tests pass.
+  This UI update has not been included in a new APK.
+- The Flutter Policies & Transparency screen now requests public
+  `GET /api/v1/content-policies`. Published content replaces matching built-in
+  sections by policy ID/title, and other published policies appear as
+  additional sections. Built-in copy remains available if the request fails,
+  with an error notice and retry action.
+- Admin updates in the current worktree include customer/Sahayak create,
+  edit, and delete; subscription plan draft/publish controls; policy draft and
+  publish APIs; staff deletion with token invalidation; and category bulk
+  import for PDF, TXT, CSV, TSV, and JSON. The Admin web production build
+  passed. The user then ran `mvn -pl admin-service -am test` from `backend`;
+  PDFBox 2.0.31 downloaded successfully, all 53 Admin main and 11 test source
+  files compiled, and all 33 Admin service tests plus 4 common tests passed.
+- Live Work updates add a My Work entry point, accepted-work rate/duration/
+  estimated-earnings details, and hide fully occupied jobs while retaining
+  partially filled listings. A direct-customer-payment chart regression test
+  was added, but the earnings screen was not changed and the chart test has not
+  been run.
+- Live Jobs service and test sources compiled with tests skipped. The Maven
+  test run stalled at Surefire startup with a JVM attach-pipe error. Flutter
+  tests could not be run: the SDK/test runner stalled or did not discover the
+  focused tests. VS Code diagnostics reported no errors in the new Flutter
+  files, and `git diff --check` passed.
+- Notification publishing and home-banner workflows were retained, not
+  reworked or independently re-tested in these updates.
+- These changes are local and have **not** been deployed or included in a new
+  APK. Continue to hold deployment and release builds until the remaining
+  validation gaps are resolved and the owner confirms the updates are final.
 
 ## Release status
 
-### Razorpay checkout incident — latest status (2026-12-21)
+### Admin web and backend verification (2026-12-22)
+
+- Uploaded all 8 files from the current `admin-web/dist` build to S3 bucket
+  `sahayak-admin-web-268489081807`. CloudFront distribution
+  `E1XFBPQK0GMQJJ` invalidation `ID0HI2IOQT8KO03W94TE8813SM` completed.
+  Public `/` and `/login` now serve `/assets/index-DWXQxIgO.js`; the Admin
+  login screen rendered successfully.
+- Public `https://54-253-204-153.sslip.io/actuator/health` returned HTTP 200
+  with `{"status":"UP"}`. Authenticated Admin workflows were not tested.
+- Current Flutter source version is `1.0.0+16`. The agent's earlier arm64
+  release build ran for more than five minutes without output and was stopped;
+  `flutter doctor -v` also hung without output in the agent sandbox. User-run
+  builds under OneDrive later failed because Gradle found
+  `sahayak/build/app/intermediates/incremental/packageRelease/tmp/arm64-v8aRelease/dex-renamer-state.txt`
+  as a Microsoft OneDrive reparse-point entry rather than a regular file. That
+  exact ignored intermediate was removed, but the next run failed on
+  `sahayak/build/app/outputs/apk/release/baselineProfiles/0/app-arm64-v8a-release.dm`;
+  inspection confirmed the same OneDrive reparse-point tag. This shows the
+  issue affects generated outputs throughout this OneDrive workspace; deleting
+  individual files is not durable. The user then copied the app and sibling
+  package outside OneDrive and reports that the arm64 release build succeeded,
+  producing a 34.8 MB APK at
+  `C:\src\Sahayak\build\app\outputs\flutter-apk\app-release.apk`. The agent
+  sandbox denied read access to `C:\src`, so the APK's version, signature, and
+  checksum have not been independently verified. The previous signed
+  `1.0.0+15` APK is not being supplied as the new release. The owner reports
+  that Admin's read-only Razorpay connection test succeeded; live payment
+  transactions remain unverified.
+
+### Razorpay checkout incident — latest status (2026-12-22)
 
 - The original subscription dialog appeared before Razorpay checkout opened.
   Production app config is enabled for `ONLINE/RAZORPAY` with Test Mode off,
   and the fixed live Key ID matches the configured public Key ID. Admin's
-  read-only provider connection test rejected the saved Key ID/secret pair
-  with “Razorpay rejected the saved credentials or key mode.” The saved live
-  Key Secret is therefore unvalidated and is the current blocker; no charge
-  was attempted.
+  initial read-only provider connection test rejected the saved Key ID/secret
+  pair with “Razorpay rejected the saved credentials or key mode.” After the
+  owner saved the live Key Secret again through Admin Settings, the owner
+  reported that the read-only Test connection succeeded. The latest result
+  was not independently observed in this session; no charge was attempted.
 - Added a password-only replacement Key Secret field in Admin Settings. The
   backend encrypts the submitted value and never returns it to the UI. The
   Admin web bundle and matching `index.html` were uploaded to the existing S3
@@ -22,24 +118,34 @@
   the replacement field. `admin.sahayak.com` does not currently resolve in
   public DNS; the existing production Admin hostname is
   `admin.sahayakservice.com`.
-- Production Admin still has `RAZORPAY_KEY_SECRET` in the root-owned
-  `/opt/sahayak-admin-secrets.env` (mode 600). The currently running Admin
-  image gives that environment value precedence over the encrypted database
-  value. Once the owner saves the correct live secret privately through Admin
-  Settings, remove only the old environment entry, recreate only the Admin
-  container, then run Admin's Test connection. Do not claim provider readiness
-  until that test succeeds. No real payment was initiated.
-- Locally, encrypted Admin-saved secrets now take precedence over the
-  environment fallback, with focused backend tests passing. The Admin service
-  code change has not been deployed; production can use the saved secret after
-  the old environment override is removed. Checkout now labels server errors
-  before the payment sheet opens as checkout-start failures rather than failed
-  charges.
-- The new Flutter regression test and release APK could not be verified:
-  Flutter fails to write `C:\Users\abdul\AppData\Roaming\.flutter_tool_state`
-  in this sandbox. The existing signed `1.0.0+15` APK remains unchanged and is
-  not the new payment-error build. No live charge or device checkout test was
-  performed.
+- The owner confirmed saving the live Key Secret through Admin Settings.
+  Read-only SSM inspection confirmed `RAZORPAY_KEY_SECRET` remains in the
+  root-owned `/opt/sahayak-admin-secrets.env` (mode 600), and the running
+  container is tagged `sahayak-admin:deploy-bf841cb`. Commit `bf841cb`
+  prioritizes and decrypts an encrypted Admin-saved Key Secret before using
+  the environment fallback. This corrects the earlier assumption that the
+  environment value always wins; the environment file was not modified and
+  the Admin container was not restarted. The owner reports the provider test
+  succeeded, but no real payment was initiated and end-to-end checkout remains
+  unverified.
+- The pre-checkout HTTP 503 recurred on 2026-12-23 because the running Booking
+  container again lacked `ADMIN_URL` and fell back to unreachable
+  `http://localhost:8085`. The prior one-off correction had not been recorded
+  in the persistent Compose override. Added `ADMIN_URL: http://admin:8080` to
+  `/home/ubuntu/Sahayak-applocation/docker-compose.override.yml` and recreated
+  only Booking. Verified the running container has the setting and made the
+  authenticated Booking-to-Admin payment-config request: HTTP 200,
+  `success=true`, payment enabled, Razorpay selected, Test Mode off. Public
+  gateway health is UP. No order or charge was initiated; the user should
+  retry checkout to confirm end-to-end device behavior.
+- Focused backend tests for the secret behavior passed. Checkout now labels
+  server errors before the payment sheet opens as checkout-start failures
+  rather than failed charges.
+- Flutter regression tests were not run. The user reports a successful release
+  APK build outside OneDrive, but the agent sandbox denied access to the APK
+  path, so artifact details could not be independently verified. The existing
+  signed `1.0.0+15` APK remains unchanged and is not the reported new build.
+  No live charge or device checkout test was performed.
 
 ### Latest current-worktree state
 
@@ -442,6 +548,7 @@ the 2026-12-20 rollout.
 | Subscription/payment/Raju gateway routes | Redeployed; authenticated routes return HTTP 401 without a JWT instead of 404 or 500 |
 | Gateway and booking post-fix health | Both internal `/actuator/health` endpoints returned `{"status":"UP"}` |
 | Production payment runtime config | Enabled; Online/Razorpay selected, Test Mode off. The Key ID is fixed in backend code and absent from Admin Settings. The saved Key ID/secret pair failed Admin's Test connection with “Razorpay rejected the saved credentials or key mode.” The root-only EC2 environment file contains a Key Secret entry; its value was not displayed |
+| Booking payment-config 503 | Recurrence fixed persistently: Compose override sets `ADMIN_URL=http://admin:8080`; running Booking uses it and its authenticated Admin payment-config call returns HTTP 200. Public gateway health UP; no order or charge initiated |
 | Latest Admin payment UI | Password-only replacement Key Secret control is live at `admin.sahayakservice.com/admin/settings`; S3 upload succeeded and CloudFront accepted invalidation `ICGAKJMNBJYPKKKHO1RIAKERA9` |
 | Latest Flutter payment-fix validation | Test and release build could not be verified because Flutter cannot write `C:\Users\abdul\AppData\Roaming\.flutter_tool_state` in the active sandbox; the prior signed APK is unchanged |
 | Payment activity | No checkout or charge initiated |

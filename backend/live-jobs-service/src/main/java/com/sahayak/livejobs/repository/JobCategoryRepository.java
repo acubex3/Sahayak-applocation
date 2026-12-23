@@ -9,4 +9,5 @@ import java.util.Optional;
 public interface JobCategoryRepository extends JpaRepository<JobCategory, String> {
     List<JobCategory> findByActiveTrueOrderBySortOrderAsc();
     Optional<JobCategory> findByIdAndActiveTrue(String id);
+    List<JobCategory> findAllByOrderBySortOrderAsc();
 }

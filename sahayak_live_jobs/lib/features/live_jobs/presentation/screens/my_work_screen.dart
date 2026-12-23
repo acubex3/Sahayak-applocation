@@ -15,15 +15,6 @@ class MyWorkScreen extends ConsumerStatefulWidget {
 }
 
 class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
-  int _selectedFilter = 0;
-
-  static const _filters = [
-    'My Accepted',
-    'Upcoming',
-    'In Progress',
-    'Completed',
-  ];
-
   Future<void> _callClient(WorkerWorkItem item) async {
     final mobile = item.clientMobile?.trim();
     if (mobile == null || mobile.isEmpty) {
@@ -61,7 +52,6 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
       );
     }
     final allWork = workState.requireValue;
-    final isSahayak = ref.watch(liveJobsIsSahayakProvider);
     final inProgressCount = allWork
         .where((w) => w.status == WorkerAssignmentStatus.inProgress)
         .length;
@@ -69,15 +59,6 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
       0,
       (sum, item) => sum + item.totalAmountInr,
     );
-
-    final filtered = allWork.where((item) {
-      return switch (_selectedFilter) {
-        1 => item.status == WorkerAssignmentStatus.upcoming,
-        2 => item.status == WorkerAssignmentStatus.inProgress,
-        3 => item.status == WorkerAssignmentStatus.completed,
-        _ => item.status != WorkerAssignmentStatus.completed,
-      };
-    }).toList();
 
     return Scaffold(
       backgroundColor: LiveJobsColors.scaffoldBg,
@@ -105,13 +86,6 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                       ),
                     ),
                   ),
-                  if (isSahayak)
-                    LiveJobsOutlinedButton(
-                      label: 'Usage & Billing',
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      onPressed: () => context.push('/live-jobs/billing'),
-                    ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -146,29 +120,31 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Filter Chips
+              // Switch between work and earnings.
               LiveJobsFilterChipRow(
-                labels: _filters,
-                selectedIndex: _selectedFilter,
-                onSelected: (idx) => setState(() => _selectedFilter = idx),
+                labels: const ['My Work', 'Earnings'],
+                selectedIndex: 0,
+                onSelected: (idx) {
+                  if (idx == 1) context.go('/live-jobs/earnings');
+                },
               ),
               const SizedBox(height: 14),
 
               // Work Cards
-              if (filtered.isEmpty)
+              if (allWork.isEmpty)
                 const LiveJobsCard(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 20),
                     child: Center(
                       child: Text(
-                        'No accepted work matches this filter.',
+                        'No accepted work yet.',
                         style: TextStyle(color: LiveJobsColors.textSecondary),
                       ),
                     ),
                   ),
                 )
               else
-                ...filtered.map((item) {
+                ...allWork.map((item) {
                   final isInProgress =
                       item.status == WorkerAssignmentStatus.inProgress;
                   return Padding(
@@ -211,6 +187,15 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: LiveJobsColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '₹${item.dailyRateInr}/day • ${item.totalDays} days • ₹${item.totalAmountInr} estimated',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: LiveJobsColors.primaryDarkGreen,
                             ),
                           ),
                           const SizedBox(height: 8),

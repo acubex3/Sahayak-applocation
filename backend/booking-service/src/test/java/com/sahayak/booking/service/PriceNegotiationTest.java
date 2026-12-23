@@ -1,7 +1,6 @@
 package com.sahayak.booking.service;
 
 import com.sahayak.booking.client.CatalogueClient;
-import com.sahayak.booking.client.PaymentConfigClient;
 import com.sahayak.booking.config.BookingProperties;
 import com.sahayak.booking.domain.Booking;
 import com.sahayak.booking.domain.PartnerLink;
@@ -42,14 +41,15 @@ class PriceNegotiationTest {
                 now.plusSeconds(3600), 500, false, now);
         BookingRepository bookings = mock(BookingRepository.class);
         PartnerLinkRepository links = mock(PartnerLinkRepository.class);
+        PartnerAccessService access = mock(PartnerAccessService.class);
         when(bookings.findById(booking.getId())).thenReturn(Optional.of(booking));
         when(links.findById(partnerId))
                 .thenReturn(Optional.of(new PartnerLink(partnerId, partnerId.toString(), now)));
         BookingService service = new BookingService(bookings, links, mock(CatalogueClient.class),
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
-                mock(BookingLocationRepository.class), mock(PartnerAccessService.class),
+                mock(BookingLocationRepository.class), access,
                 mock(UserAccessService.class), mock(SubscriptionExpiryFollowUpScheduler.class),
-                mock(PaymentConfigClient.class), mock(PaymentService.class));
+                mock(PaymentService.class));
         AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
 
         var pending = service.get(partner, booking.getId());
@@ -66,6 +66,7 @@ class PriceNegotiationTest {
                 .isEqualTo(HttpStatus.FORBIDDEN);
 
         service.accept(partner, booking.getId(), booking.getVersion());
+        verify(access).requireAccess(partnerId);
         var accepted = service.get(partner, booking.getId());
         assertThat(accepted.address()).isEqualTo("12 MG Road, Indiranagar, Bengaluru, Karnataka, 560038");
         assertThat(accepted.addressMasked()).isFalse();
@@ -87,7 +88,7 @@ class PriceNegotiationTest {
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
                 mock(BookingLocationRepository.class), mock(PartnerAccessService.class),
                 mock(UserAccessService.class), mock(SubscriptionExpiryFollowUpScheduler.class),
-                mock(PaymentConfigClient.class), mock(PaymentService.class));
+                mock(PaymentService.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
 
         CreateBookingRequest stale = new CreateBookingRequest("Customer", partnerId, "Repair",
@@ -123,8 +124,7 @@ class PriceNegotiationTest {
         BookingService service = new BookingService(bookings, links, mock(CatalogueClient.class),
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
                 mock(BookingLocationRepository.class), access, mock(UserAccessService.class),
-                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentConfigClient.class),
-                mock(PaymentService.class));
+                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentService.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
         AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
 

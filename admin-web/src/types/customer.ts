@@ -10,6 +10,7 @@ export interface CustomerNote {
 
 export interface Customer {
   id: string;
+  displayId?: string;
   name: string;
   initials: string;
   phone: string;

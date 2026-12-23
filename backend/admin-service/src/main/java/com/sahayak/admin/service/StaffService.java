@@ -25,6 +25,7 @@ public class StaffService {
     public static final String ACTION_STAFF_CREATED = "STAFF_CREATED";
     public static final String ACTION_STAFF_UPDATED = "STAFF_UPDATED";
     public static final String ACTION_STAFF_PASSWORD_RESET = "STAFF_PASSWORD_RESET";
+    public static final String ACTION_STAFF_DELETED = "STAFF_DELETED";
     private static final String TARGET_STAFF = "STAFF";
     private static final String TEMP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
     private static final int TEMP_PASSWORD_LENGTH = 14;
@@ -106,6 +107,22 @@ public class StaffService {
         target.replacePasswordHash(passwordEncoder.encode(temporary));
         record(actor, ACTION_STAFF_PASSWORD_RESET, target, null);
         return new StaffWithPassword(view(target, false), temporary);
+    }
+
+    @Transactional
+    public void delete(AdminPrincipal actor, UUID staffId) {
+        AdminUser target = find(staffId);
+        if (target.getId().equals(actor.id())) {
+            throw ApiException.badRequest("You cannot delete your own staff account");
+        }
+        if (target.isActive() && target.workspaceRole() == AdminWorkspace.SUPER_ADMIN
+                && admins.countByWorkspaceAndStatus(AdminWorkspace.SUPER_ADMIN.wire(),
+                AdminUser.STATUS_ACTIVE) <= 1) {
+            throw ApiException.badRequest("At least one active Super Admin is required");
+        }
+        activity.save(new AdminActivity(actor.id(), actor.email(), ACTION_STAFF_DELETED, TARGET_STAFF,
+                target.getId().toString(), target.getEmail()));
+        admins.delete(target);
     }
 
     private AdminUser find(UUID staffId) {

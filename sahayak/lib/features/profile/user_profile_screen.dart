@@ -64,6 +64,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           line3: profile.locationLabel,
           photoPath: profile.photoPath,
           onEdit: () => context.push('/edit-profile'),
+          displayId: profile.displayId,
+          displayIdLabel: 'Customer ID',
           stats: [
             ProfileStat('$bookingCount', 'Bookings'),
             ProfileStat('$favCount', 'Favourites'),

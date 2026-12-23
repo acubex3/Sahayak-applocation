@@ -3,6 +3,7 @@ package com.sahayak.admin.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sahayak.admin.security.AdminAuthFilter;
 import com.sahayak.admin.security.AdminJwtService;
+import com.sahayak.admin.repository.AdminUserRepository;
 import com.sahayak.common.api.ApiResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -24,7 +25,8 @@ import java.io.IOException;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, AdminJwtService jwt, ObjectMapper mapper)
+    public SecurityFilterChain filterChain(HttpSecurity http, AdminJwtService jwt,
+                                           AdminUserRepository admins, ObjectMapper mapper)
             throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -34,12 +36,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/internal/v1/app-config/payment").permitAll()
                         .requestMatchers("/app/config", "/api/v1/app/config", "/api/v1/admin/auth/login", "/actuator/health").permitAll()
-                        .requestMatchers("/api/v1/home-banners/**").permitAll()
+                        .requestMatchers("/api/v1/home-banners/**", "/api/v1/content-policies").permitAll()
                         .requestMatchers("/api/v1/advertisements/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) ->
                         writeUnauthorized(response, mapper)))
-                .addFilterBefore(new AdminAuthFilter(jwt), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new AdminAuthFilter(jwt, admins), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

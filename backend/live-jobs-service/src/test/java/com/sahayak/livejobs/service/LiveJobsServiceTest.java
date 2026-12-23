@@ -8,6 +8,7 @@ import com.sahayak.livejobs.domain.AssignmentStatus;
 import com.sahayak.livejobs.domain.LiveJob;
 import com.sahayak.livejobs.domain.LiveJobNotification;
 import com.sahayak.livejobs.domain.LiveJobAssignment;
+import com.sahayak.livejobs.domain.LiveJobStatus;
 import com.sahayak.livejobs.repository.JobCategoryRepository;
 import com.sahayak.livejobs.repository.LiveJobAssignmentRepository;
 import com.sahayak.livejobs.repository.LiveJobNotificationRepository;
@@ -196,16 +197,30 @@ class LiveJobsServiceTest {
 
     @Test
     void discoveryHidesExactWorkAddressUntilWorkerAccepts() {
-        LiveJob job = availableJob(1);
+        LiveJob job = availableJob(2);
+        job.acceptWorker(clock.instant());
         when(jobs.discover(any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(List.of(job));
 
         var discovered = service.discover(null, null, 100, null, null).get(0);
 
         assertThat(discovered.city()).isEqualTo("Test city");
+        assertThat(discovered.acceptedCount()).isEqualTo(1);
+        assertThat(discovered.status()).isEqualTo(LiveJobStatus.PARTIALLY_FILLED);
         assertThat(discovered.area()).isEmpty();
         assertThat(discovered.pincode()).isEmpty();
         assertThat(discovered.landmarkNote()).isEmpty();
+    }
+
+    @Test
+    void discoveryHidesJobsOnceAllWorkerSlotsAreFilled() {
+        LiveJob job = availableJob(2);
+        job.acceptWorker(clock.instant());
+        job.acceptWorker(clock.instant());
+        when(jobs.discover(any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(List.of(job));
+
+        assertThat(service.discover(null, null, 100, null, null)).isEmpty();
     }
 
     @Test

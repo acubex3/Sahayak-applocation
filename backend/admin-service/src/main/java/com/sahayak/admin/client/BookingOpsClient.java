@@ -69,6 +69,18 @@ public class BookingOpsClient {
                 .body(ENVELOPE_TYPE));
     }
 
+    public void delete(String path) {
+        try {
+            rest.delete().uri(BASE + path)
+                    .header(TOKEN_HEADER, internalToken)
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientResponseException error) {
+            throw mapError(error);
+        } catch (ResourceAccessException error) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Booking service is unavailable");
+        }
+    }
+
     private JsonNode call(Supplier<Envelope> request) {
         try {
             Envelope envelope = request.get();

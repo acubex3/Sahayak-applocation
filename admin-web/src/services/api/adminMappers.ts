@@ -17,6 +17,7 @@ import {
 
 export interface PartnerDto {
   id: string;
+  displayId?: string;
   name: string;
   email: string;
   mobile: string;
@@ -139,6 +140,7 @@ export function toSahayak(p: PartnerDto, categoryNames: Record<string, string> =
   const categoryName = p.categoryId ? (categoryNames[p.categoryId] ?? prettyId(p.categoryId)) : undefined;
   return {
     id: p.id,
+    displayId: p.displayId,
     name: p.name,
     initials: initialsOf(p.name),
     phone: p.mobile,
@@ -260,6 +262,7 @@ export interface SupportTicketDto {
   requesterType: string;
   requesterName: string;
   requesterId: string | null;
+  requesterDisplayId?: string | null;
   bookingId: string | null;
   assignedStaff: string | null;
   createdAt: string;
@@ -432,6 +435,7 @@ export function toSupportTicket(detail: TicketDetailDto): SupportTicket {
     attachments: [],
     requesterType: t.requesterType === 'SAHAYAK' ? 'Sahayak' : 'Customer',
     requesterId: t.requesterId ?? '',
+    requesterDisplayId: t.requesterDisplayId ?? undefined,
     requesterName: t.requesterName,
     requesterPhone: '',
     bookingId: t.bookingId ?? undefined,

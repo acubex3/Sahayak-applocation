@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,6 +42,19 @@ import java.util.UUID;
 public class InternalPartnerController {
 
     private static final String HEADER = "X-Internal-Token";
+    public record AdminPartnerCreateRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 120) String name,
+            @jakarta.validation.constraints.NotBlank String mobile,
+            @jakarta.validation.constraints.NotBlank String email,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 72) String password,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 64) String categoryId,
+            @jakarta.validation.constraints.Size(max = 120) String shopName,
+            @jakarta.validation.constraints.Size(max = 255) String address) {}
+    public record AdminPartnerProfileRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 120) String name,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 255) String email,
+            @jakarta.validation.constraints.Size(max = 120) String shopName,
+            @jakarta.validation.constraints.Size(max = 255) String address) {}
 
     private final PartnerApprovalService approvals;
     private final ProfileService profiles;
@@ -56,6 +70,25 @@ public class InternalPartnerController {
         this.auth = auth;
         this.erasure = erasure;
         this.internalToken = internalToken;
+    }
+
+    @PostMapping("/admin-create")
+    public ApiResponse<PartnerView> createFromAdmin(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @Valid @RequestBody AdminPartnerCreateRequest request) {
+        requireInternalToken(token);
+        return ApiResponse.ok(PartnerView.from(auth.createAccountFromAdmin(UserRole.SAHAYAK, request.name(),
+                request.mobile(), request.email(), request.password(), request.categoryId(),
+                request.shopName(), request.address())));
+    }
+
+    @PutMapping("/{id}/profile")
+    public ApiResponse<PartnerView> updateProfile(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id, @Valid @RequestBody AdminPartnerProfileRequest request) {
+        requireInternalToken(token);
+        return ApiResponse.ok(PartnerView.from(auth.updateProfileFromAdmin(id, UserRole.SAHAYAK,
+                request.name(), request.email(), request.shopName(), request.address())));
     }
 
     @GetMapping

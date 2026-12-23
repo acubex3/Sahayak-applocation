@@ -33,6 +33,7 @@ export interface SupportTicket {
   attachments: string[];
   requesterType: RequesterType;
   requesterId: string;
+  requesterDisplayId?: string;
   requesterName: string;
   requesterPhone: string;
   bookingId?: string;

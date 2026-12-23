@@ -64,7 +64,7 @@ class PartnerPhotoTest {
     void adminCanOpenOnlyTheSahayaksStoredPrivateIdProof() throws Exception {
         User partner = new User(UserRole.SAHAYAK, "Partner", null, "partner@example.test", "hash");
         String fileName = partner.getId() + "-" + UUID.randomUUID() + ".pdf";
-        partner.setPartnerDetails("cleaning", null, null, 1, 1, "private:" + fileName);
+        partner.setPartnerDetails("cleaning", null, null, 1.0, 1.0, "private:" + fileName);
         Path privateDocuments = uploads.resolveSibling("private-documents");
         Files.createDirectories(privateDocuments);
         Path proof = privateDocuments.resolve(fileName);
@@ -82,7 +82,7 @@ class PartnerPhotoTest {
     @Test
     void adminIdProofEndpointRejectsCustomerDocuments() {
         User customer = new User(UserRole.CUSTOMER, "Customer", null, "customer@example.test", "hash");
-        customer.setPartnerDetails("cleaning", null, null, 1, 1,
+        customer.setPartnerDetails("cleaning", null, null, 1.0, 1.0,
                 "private:" + customer.getId() + "-00000000-0000-0000-0000-000000000000.pdf");
         UserRepository users = mock(UserRepository.class);
         when(users.findById(customer.getId())).thenReturn(Optional.of(customer));

@@ -33,9 +33,12 @@ public class CustomerAdminService {
     public record CustomerNoteView(UUID id, String author, String authorRole,
                                    String createdAt, String content) {
     }
+    public record CreateCustomerRequest(String name, String mobile, String email,
+                                        String password, String address) {}
 
     public record CustomerView(
             UUID id,
+            String displayId,
             String name,
             String initials,
             String phone,
@@ -85,6 +88,22 @@ public class CustomerAdminService {
                         note.getCreatedAt().toString(), note.getDetails()))
                 .toList();
         return toView(customer, bookingSummaries().getOrDefault(id, BookingSummary.empty()), notes);
+    }
+
+    public CustomerView create(AdminPrincipal admin, CreateCustomerRequest request) {
+        CustomerAccount created = customers.createCustomer(request.name(), request.mobile(), request.email(),
+                request.password(), request.address());
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CUSTOMER_CREATED",
+                CUSTOMER_TARGET, created.id().toString(), "Created customer account"));
+        return toView(created, BookingSummary.empty(), List.of());
+    }
+
+    public CustomerView updateProfile(AdminPrincipal admin, UUID customerId, String name,
+                                      String email, String address) {
+        customers.updateProfile(customerId, name, email, address);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "CUSTOMER_PROFILE_UPDATED",
+                CUSTOMER_TARGET, customerId.toString(), "Updated profile details"));
+        return get(customerId);
     }
 
     public CustomerNoteView addNote(AdminPrincipal admin, UUID customerId, String content) {
@@ -153,7 +172,7 @@ public class CustomerAdminService {
         String address = customer.address() == null ? "" : customer.address();
         String email = customer.email() == null ? "" : customer.email();
         String phone = customer.mobile() == null ? "" : customer.mobile();
-        return new CustomerView(customer.id(), customer.name(), initials(customer.name()), phone, email,
+        return new CustomerView(customer.id(), customer.displayId(), customer.name(), initials(customer.name()), phone, email,
                 registeredAt, createdAt, customer.mobileVerified(), summary.totalBookings(), summary.completedBookings(),
                 completedRate, summary.paidAmount(), "Active", address, "",
                 new ArrayList<>(notes), summary.complaintsCount(), "Not tracked", summary.feedbackScore());

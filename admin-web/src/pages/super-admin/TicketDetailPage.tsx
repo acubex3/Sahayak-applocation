@@ -216,7 +216,7 @@ export function TicketDetailPage() {
               <div>
                 <p className="text-gray-400">{ticket.requesterType}</p>
                 <p className="font-semibold text-gray-900">
-                  {ticket.requesterName} ({ticket.requesterId})
+                  {ticket.requesterName} ({ticket.requesterDisplayId || ticket.requesterId})
                 </p>
                 <p className="text-gray-500">{ticket.requesterPhone}</p>
               </div>

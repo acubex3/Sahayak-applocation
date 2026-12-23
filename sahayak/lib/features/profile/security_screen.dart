@@ -13,6 +13,7 @@ import '../../core/widgets/scroll_page.dart';
 import '../../core/services/app_info_service.dart';
 import '../../core/services/permission_service.dart';
 import '../../core/validators/validators.dart';
+import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 
 class SecurityScreen extends ConsumerStatefulWidget {
@@ -65,10 +66,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
   }
 
   Widget _check(bool on) => Icon(
-        on ? Icons.check_circle : Icons.radio_button_unchecked,
-        size: 22,
-        color: on ? AppColors.primary : AppColors.muted,
-      );
+    on ? Icons.check_circle : Icons.radio_button_unchecked,
+    size: 22,
+    color: on ? AppColors.primary : AppColors.muted,
+  );
 
   Future<void> _changePassword() async {
     final formKey = GlobalKey<FormState>();
@@ -184,10 +185,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
     confirmPw.dispose();
     if (values == null || !mounted) return;
     try {
-      await ref.read(authRepositoryProvider).changePassword(
-            currentPassword: values.$1,
-            newPassword: values.$2,
-          );
+      await ref
+          .read(authRepositoryProvider)
+          .changePassword(currentPassword: values.$1, newPassword: values.$2);
       if (!mounted) return;
       await showSuccessDialog(
         context,
@@ -201,23 +201,36 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _editNominee() async {
+    final profile = ref.read(userProfileProvider).valueOrNull;
+    if (profile == null) {
+      showToast(context, 'Your account details are still loading.');
+      return;
+    }
     final result = await showDialog<(String, String, String)>(
       context: context,
-      builder: (_) => const _NomineeDialog(),
+      builder: (_) => _NomineeDialog(
+        initialName: profile.nomineeName ?? '',
+        initialRelation: profile.nomineeRelation ?? '',
+        initialMobile: profile.nomineeMobile ?? '',
+      ),
     );
     if (result == null || !mounted) return;
     try {
-      await ref.read(authRepositoryProvider).updateNominee(
+      await ref
+          .read(authRepositoryProvider)
+          .updateNominee(
             name: result.$1,
             relation: result.$2,
             mobile: result.$3,
           );
       if (!mounted) return;
+      ref.invalidate(userProfileProvider);
       await showSuccessDialog(
         context,
         title: 'Nominee saved',
@@ -225,6 +238,81 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       );
     } on AppException catch (e) {
       _showError(e.message);
+    }
+  }
+
+  Future<void> _openNominee() async {
+    final profile = ref.read(userProfileProvider).valueOrNull;
+    if (profile == null) {
+      showToast(context, 'Your account details are still loading.');
+      return;
+    }
+    final name = profile.nomineeName?.trim() ?? '';
+    if (name.isEmpty) {
+      await _editNominee();
+      return;
+    }
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Nominee details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name, style: AppText.title),
+            if ((profile.nomineeRelation ?? '').trim().isNotEmpty)
+              Text('Relation: ${profile.nomineeRelation}'),
+            if ((profile.nomineeMobile ?? '').trim().isNotEmpty)
+              Text('Mobile: ${profile.nomineeMobile}'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'delete'),
+            child: const Text('Delete'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'edit'),
+            child: const Text('Edit'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'edit') {
+      await _editNominee();
+    } else if (action == 'delete') {
+      await _deleteNominee();
+    }
+  }
+
+  Future<void> _deleteNominee() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete nominee?',
+      message: 'This will remove the nominee from your account.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .updateNominee(name: '', relation: '', mobile: '');
+      if (!mounted) return;
+      ref.invalidate(userProfileProvider);
+      await showSuccessDialog(
+        context,
+        title: 'Nominee removed',
+        message: 'The nominee has been removed from your account.',
+      );
+    } on AppException catch (error) {
+      _showError(error.message);
     }
   }
 
@@ -292,6 +380,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
 
   @override
   Widget build(BuildContext context) {
+    final nomineeProfile = ref.watch(userProfileProvider).valueOrNull;
+    final nomineeName = nomineeProfile?.nomineeName?.trim() ?? '';
     return Scaffold(
       body: ScrollPage(
         children: [
@@ -312,8 +402,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
                 subtitle: _locationGranted == null
                     ? 'Checking device permission'
                     : _locationGranted!
-                        ? 'Allowed on this device'
-                        : 'Currently off · Tap to allow access',
+                    ? 'Allowed on this device'
+                    : 'Currently off · Tap to allow access',
                 trailing: _locationGranted == null
                     ? const SizedBox(
                         width: 18,
@@ -335,15 +425,15 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
             ),
             clipBehavior: Clip.antiAlias,
             child: Theme(
-              data:
-                  Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              data: Theme.of(
+                context,
+              ).copyWith(dividerColor: Colors.transparent),
               child: Column(
                 children: [
                   MenuRow(
                     icon: Icons.policy_outlined,
                     title: 'Privacy, Terms & Policies',
-                    subtitle:
-                        'Privacy, Terms, Location, Payment, Refund & Commission',
+                    subtitle: 'Privacy, Terms, Location, Payment & Refund',
                     showDivider: false,
                     onTap: () => context.push('/legal'),
                   ),
@@ -357,8 +447,30 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               MenuRow(
                 icon: Icons.family_restroom_outlined,
                 title: 'Nominee',
-                subtitle: 'Person who can act for you if you are unable to',
-                onTap: _editNominee,
+                subtitle: nomineeProfile == null
+                    ? 'Loading nominee details'
+                    : nomineeName.isEmpty
+                    ? 'No nominee added'
+                    : [
+                        nomineeName,
+                        if ((nomineeProfile.nomineeRelation ?? '')
+                            .trim()
+                            .isNotEmpty)
+                          nomineeProfile.nomineeRelation!.trim(),
+                      ].join(' · '),
+                trailing: nomineeProfile == null
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        nomineeName.isEmpty
+                            ? Icons.add
+                            : Icons.visibility_outlined,
+                        color: AppColors.primary,
+                      ),
+                onTap: _openNominee,
               ),
               MenuRow(
                 icon: Icons.support_agent_outlined,
@@ -396,11 +508,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
             },
           ),
           const SizedBox(height: 16),
-          AppButton(
-            label: 'Log Out',
-            icon: Icons.logout,
-            onPressed: _logOut,
-          ),
+          AppButton(label: 'Log Out', icon: Icons.logout, onPressed: _logOut),
         ],
       ),
     );
@@ -408,7 +516,15 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
 }
 
 class _NomineeDialog extends StatefulWidget {
-  const _NomineeDialog();
+  const _NomineeDialog({
+    required this.initialName,
+    required this.initialRelation,
+    required this.initialMobile,
+  });
+
+  final String initialName;
+  final String initialRelation;
+  final String initialMobile;
 
   @override
   State<_NomineeDialog> createState() => _NomineeDialogState();
@@ -419,6 +535,14 @@ class _NomineeDialogState extends State<_NomineeDialog> {
   final _name = TextEditingController();
   final _relation = TextEditingController();
   final _mobile = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _name.text = widget.initialName;
+    _relation.text = widget.initialRelation;
+    _mobile.text = widget.initialMobile;
+  }
 
   @override
   void dispose() {

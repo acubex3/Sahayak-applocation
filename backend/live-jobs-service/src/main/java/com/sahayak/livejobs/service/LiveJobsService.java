@@ -100,6 +100,7 @@ public class LiveJobsService {
                         ? normalizedFilter : null,
                 lat, lng, effectiveRadius, MAX_DISCOVERY_RESULTS);
         return found.stream()
+                .filter(job -> job.getAcceptedCount() < job.getTotalVacancies())
                 .map(job -> toJobDto(job, lat, lng, displayStatus(job), false))
                 .sorted((a, b) -> compareDistance(a.distanceKm(), b.distanceKm()))
                 .toList();

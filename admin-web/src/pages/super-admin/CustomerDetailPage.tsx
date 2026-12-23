@@ -33,6 +33,11 @@ export function CustomerDetailPage() {
   const [newPassword, setNewPassword] = useState('');
   const [savingCredentials, setSavingCredentials] = useState(false);
   const [accountError, setAccountError] = useState('');
+  const [profileName, setProfileName] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileAddress, setProfileAddress] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [confirmErase, setConfirmErase] = useState(false);
 
   useEffect(() => {
@@ -44,6 +49,9 @@ export function CustomerDetailPage() {
     ]).then(([foundCustomer, allBookings, allTickets]) => {
       setCustomer(foundCustomer || null);
       setMobile(foundCustomer?.phone ?? '');
+      setProfileName(foundCustomer?.name ?? '');
+      setProfileEmail(foundCustomer?.email ?? '');
+      setProfileAddress(foundCustomer?.defaultAddress ?? '');
       setBookings(allBookings.filter((booking) => booking.customerId === id));
       setTickets(allTickets.filter((ticket) => ticket.requesterId === id));
     }).catch((error: unknown) => {
@@ -120,6 +128,25 @@ export function CustomerDetailPage() {
     }
   };
 
+  const handleSaveProfile = async () => {
+    if (!customer) return;
+    setSavingProfile(true);
+    setProfileError('');
+    try {
+      const updated = await customerRepository.updateProfile(customer.id, {
+        name: profileName.trim(),
+        email: profileEmail.trim(),
+        address: profileAddress.trim(),
+      });
+      setCustomer(updated);
+      toast({ title: 'Customer profile updated' });
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Unable to update profile');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   const handleErase = async () => {
     if (!customer) return;
     try {
@@ -157,7 +184,7 @@ export function CustomerDetailPage() {
               <StatusBadge status={customer.status} />
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              {customer.id} • {customer.phone} • {customer.email} • Registered {customer.registeredAt}
+              {customer.displayId || customer.id} • {customer.phone} • {customer.email} • Registered {customer.registeredAt}
             </p>
           </div>
         </div>
@@ -226,6 +253,25 @@ export function CustomerDetailPage() {
                   </div>
                 </div>
               </Card>
+
+              {ENV.USE_LIVE_ADMIN_API && canManageAccount && (
+                <Card className="p-5 space-y-3">
+                  <h3 className="text-sm font-semibold text-gray-900">Edit customer profile</h3>
+                  {profileError && <p role="alert" className="text-xs text-red-700">{profileError}</p>}
+                  <label className="block text-xs font-medium text-gray-700">Name
+                    <Input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={120} />
+                  </label>
+                  <label className="block text-xs font-medium text-gray-700">Email
+                    <Input type="email" value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} maxLength={255} />
+                  </label>
+                  <label className="block text-xs font-medium text-gray-700">Address
+                    <Input value={profileAddress} onChange={(event) => setProfileAddress(event.target.value)} maxLength={255} />
+                  </label>
+                  <Button disabled={savingProfile} onClick={() => void handleSaveProfile()}>
+                    {savingProfile ? 'Saving...' : 'Save profile'}
+                  </Button>
+                </Card>
+              )}
 
               {ENV.USE_LIVE_ADMIN_API && canManageAccount && (
                 <Card className="p-5 space-y-3">

@@ -8,6 +8,7 @@ export interface PaymentTransaction {
   failureReason?: string;
   customerId: string;
   customerName: string;
+  userDisplayId?: string;
   bookingId?: string;
   sahayakName?: string;
   ticketId?: string;

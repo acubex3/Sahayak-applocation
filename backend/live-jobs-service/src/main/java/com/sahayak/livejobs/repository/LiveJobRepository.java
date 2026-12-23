@@ -30,7 +30,8 @@ public interface LiveJobRepository extends JpaRepository<LiveJob, UUID> {
 
     @Query(value = """
             select * from live_jobs j
-            where j.status in ('OPEN', 'PARTIALLY_FILLED', 'FULLY_FILLED')
+            where j.status in ('OPEN', 'PARTIALLY_FILLED')
+              and j.accepted_count < j.total_vacancies
               and (j.expires_at is null or j.expires_at > :now)
               and j.start_date >= :today
               and (:search is null

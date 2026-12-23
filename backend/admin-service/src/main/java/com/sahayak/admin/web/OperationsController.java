@@ -1,13 +1,19 @@
 package com.sahayak.admin.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sahayak.admin.client.AuthCustomerClient;
 import com.sahayak.admin.client.BookingOpsClient;
+import com.sahayak.admin.client.LiveJobsCategoryClient;
 import com.sahayak.admin.domain.AdminActivity;
 import com.sahayak.admin.domain.AdminWorkspace;
 import com.sahayak.admin.repository.AdminActivityRepository;
 import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
 import com.sahayak.admin.service.AdminAccess;
 import com.sahayak.common.api.ApiResponse;
+import com.sahayak.common.error.ApiException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,19 +21,31 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.io.IOException;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Booking and support operations for the portal. Authorisation happens here; the data itself
@@ -45,8 +63,16 @@ public class OperationsController {
     public record RescheduleBody(@NotNull Instant scheduledAt) {
     }
     public record GrantAccessBody(@NotNull Instant expiresAt, @Size(max = 500) String reason) {}
-    public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
+                           @Size(max = 80) String label,
+                           @Min(1) @Max(36500) Integer durationDays) {}
+    public record TierBody(@NotBlank @Size(max = 32) String type,
+                           @NotBlank @Size(max = 80) String label,
+                           @NotNull @Min(1) @Max(50000) Integer price,
+                           @NotNull @Min(1) @Max(36500) Integer durationDays,
+                           boolean enabled) {}
     public record LiveWorkPlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record CategoryImportSummary(int created, int updated, int total) {}
 
     public record CancelBody(@Size(max = 1000) String note) {
     }
@@ -79,8 +105,11 @@ public class OperationsController {
     private static final String TARGET_TICKET = "TICKET";
 
     private final BookingOpsClient ops;
+    private final AuthCustomerClient authUsers;
+    private final ObjectMapper mapper;
     private final AdminAccess access;
     private final AdminActivityRepository activity;
+    private final LiveJobsCategoryClient liveJobCategories;
 
     @GetMapping("/invoice-template")
     public ApiResponse<JsonNode> invoiceTemplate(@AuthenticationPrincipal AdminPrincipal admin) {
@@ -106,7 +135,7 @@ public class OperationsController {
     @GetMapping("/payments")
     public ApiResponse<JsonNode> payments(@AuthenticationPrincipal AdminPrincipal admin) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
-        return ApiResponse.ok(ops.get("/payments"));
+        return ApiResponse.ok(enrichRows(ops.get("/payments"), "userId", "userDisplayId"));
     }
 
     @PostMapping("/subscription-plans/publish")
@@ -122,10 +151,39 @@ public class OperationsController {
                                                @PathVariable String type, @Valid @RequestBody PlanBody body) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         JsonNode result = ops.post("/subscription-plans/" + type,
-                Map.of("price", body.price(), "enabled", body.enabled()));
+                planPayload(body));
         record(admin, "SUBSCRIPTION_PLAN_CONFIGURED", "SUBSCRIPTION_PLAN", type,
                 "price=" + body.price() + ", enabled=" + body.enabled());
         return ApiResponse.ok(result);
+    }
+
+    @PostMapping("/subscription-plans")
+    public ApiResponse<JsonNode> createSubscriptionTier(@AuthenticationPrincipal AdminPrincipal admin,
+                                                        @Valid @RequestBody TierBody body) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        JsonNode result = ops.post("/subscription-plans", Map.of(
+                "type", body.type(), "label", body.label(), "price", body.price(),
+                "durationDays", body.durationDays(), "enabled", body.enabled()));
+        record(admin, "SUBSCRIPTION_TIER_CREATED", "SUBSCRIPTION_PLAN", body.type(), body.label());
+        return ApiResponse.ok(result, "Subscription tier created as a draft");
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/subscription-plans/{type}")
+    public ApiResponse<Void> deleteSubscriptionTier(@AuthenticationPrincipal AdminPrincipal admin,
+                                                    @PathVariable String type) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        ops.delete("/subscription-plans/" + type);
+        record(admin, "SUBSCRIPTION_TIER_DELETED", "SUBSCRIPTION_PLAN", type, "Tier unpublished");
+        return ApiResponse.ok(null, "Subscription tier unpublished");
+    }
+
+    private static Map<String, Object> planPayload(PlanBody body) {
+        Map<String, Object> payload = new java.util.HashMap<>();
+        payload.put("price", body.price());
+        payload.put("enabled", body.enabled());
+        if (body.label() != null) payload.put("label", body.label());
+        if (body.durationDays() != null) payload.put("durationDays", body.durationDays());
+        return payload;
     }
 
     @GetMapping("/access-policy")
@@ -169,6 +227,87 @@ public class OperationsController {
         JsonNode result = ops.post("/live-work-subscription-plans/" + scope + "/publish", Map.of());
         record(admin, "LIVE_WORK_PLANS_PUBLISHED", "LIVE_WORK_PLAN", scope, "Prices published");
         return ApiResponse.ok(result);
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping(
+            value = "/live-job-categories/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<JsonNode> importLiveJobCategories(@AuthenticationPrincipal AdminPrincipal admin,
+                                                          @RequestPart("file") MultipartFile file) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        List<String> names = parseCategoryFile(file);
+        JsonNode result = liveJobCategories.importCategories(names);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "LIVE_JOB_CATEGORIES_IMPORTED",
+                "LIVE_JOB_CATEGORY", "", "Imported " + result.path("total").asInt() + " categories"));
+        return ApiResponse.ok(result, "Job categories imported");
+    }
+
+    private static List<String> parseCategoryFile(MultipartFile file) {
+        if (file == null || file.isEmpty() || file.getSize() > 5 * 1024 * 1024) {
+            throw com.sahayak.common.error.ApiException.badRequest("Choose a non-empty file under 5 MB");
+        }
+        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+        String extension = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        if (!Set.of("txt", "csv", "tsv", "pdf", "json").contains(extension)) {
+            throw com.sahayak.common.error.ApiException.badRequest("Supported formats are PDF, TXT, CSV, TSV and JSON");
+        }
+        String text;
+        try {
+            if ("pdf".equals(extension)) {
+                try (PDDocument document = PDDocument.load(file.getInputStream())) {
+                    if (document.isEncrypted()) {
+                        throw com.sahayak.common.error.ApiException.badRequest("Encrypted PDFs are not supported");
+                    }
+                    text = new PDFTextStripper().getText(document);
+                }
+            } else {
+                text = new String(file.getBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+        } catch (IOException error) {
+            throw com.sahayak.common.error.ApiException.badRequest("Could not read the uploaded file");
+        }
+        if ("json".equals(extension)) {
+            try {
+                JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(text);
+                JsonNode items = root.isArray() ? root : root.path("categories");
+                if (!items.isArray()) {
+                    throw com.sahayak.common.error.ApiException.badRequest("JSON must contain a categories array");
+                }
+                List<String> names = new java.util.ArrayList<>();
+                for (JsonNode item : items) names.add(item.isTextual() ? item.asText() : item.path("name").asText(""));
+                return validateCategoryNames(names);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+                throw com.sahayak.common.error.ApiException.badRequest("The JSON file is invalid");
+            }
+        }
+        Set<String> names = new LinkedHashSet<>();
+        for (String line : text.split("\\R")) {
+            String value = line.trim();
+            if (value.isEmpty() || value.startsWith("#")) continue;
+            if ("csv".equals(extension) || "tsv".equals(extension)) {
+                value = value.split("csv".equals(extension) ? "," : "\\t", 2)[0].trim();
+                value = value.replaceAll("^\"|\"$", "").trim();
+            }
+            if ("name".equalsIgnoreCase(value) || "category".equalsIgnoreCase(value)) continue;
+            names.add(value);
+        }
+        return validateCategoryNames(new java.util.ArrayList<>(names));
+    }
+
+    private static List<String> validateCategoryNames(List<String> values) {
+        LinkedHashSet<String> names = new LinkedHashSet<>();
+        for (String raw : values) {
+            String name = raw == null ? "" : raw.trim();
+            if (name.isEmpty()) continue;
+            if (name.length() > 120 || name.matches(".*[\\p{Cntrl}].*")) {
+                throw com.sahayak.common.error.ApiException.badRequest(
+                        "Category names must be at most 120 characters without control characters");
+            }
+            names.add(name);
+        }
+        if (names.isEmpty() || names.size() > 500) {
+            throw com.sahayak.common.error.ApiException.badRequest("Import between 1 and 500 category names");
+        }
+        return List.copyOf(names);
     }
 
     @GetMapping("/partners/{id}/access")
@@ -251,13 +390,67 @@ public class OperationsController {
     @GetMapping("/tickets")
     public ApiResponse<JsonNode> tickets(@AuthenticationPrincipal AdminPrincipal admin) {
         access.require(admin, TICKET_WORKSPACES);
-        return ApiResponse.ok(ops.get("/tickets"));
+        return ApiResponse.ok(enrichRows(ops.get("/tickets"), "requesterId", "requesterDisplayId"));
     }
 
     @GetMapping("/tickets/{id}")
     public ApiResponse<JsonNode> ticket(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
         access.require(admin, TICKET_WORKSPACES);
-        return ApiResponse.ok(ops.get("/tickets/" + id));
+        return ApiResponse.ok(enrichTicketDetail(ops.get("/tickets/" + id)));
+    }
+
+    private JsonNode enrichRows(JsonNode rows, String idProperty, String displayIdProperty) {
+        if (!rows.isArray()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Unexpected account records from booking service");
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (JsonNode row : rows) {
+            UUID id = parseOptionalId(row.path(idProperty));
+            if (id != null && !ids.contains(id)) {
+                ids.add(id);
+            }
+        }
+        Map<UUID, String> displayIds = authUsers.displayIds(ids);
+        ArrayNode enriched = mapper.createArrayNode();
+        for (JsonNode row : rows) {
+            ObjectNode copy = row.deepCopy();
+            UUID id = parseOptionalId(row.path(idProperty));
+            String displayId = id == null ? null : displayIds.get(id);
+            if (displayId != null) {
+                copy.put(displayIdProperty, displayId);
+            }
+            enriched.add(copy);
+        }
+        return enriched;
+    }
+
+    private JsonNode enrichTicketDetail(JsonNode detail) {
+        JsonNode ticket = detail.path("ticket");
+        if (!ticket.isObject()) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Unexpected ticket details from booking service");
+        }
+        UUID requesterId = parseOptionalId(ticket.path("requesterId"));
+        if (requesterId == null) {
+            return detail;
+        }
+        String displayId = authUsers.displayIds(List.of(requesterId)).get(requesterId);
+        if (displayId == null) {
+            return detail;
+        }
+        ObjectNode copy = detail.deepCopy();
+        ((ObjectNode) copy.path("ticket")).put("requesterDisplayId", displayId);
+        return copy;
+    }
+
+    private UUID parseOptionalId(JsonNode value) {
+        if (value.isMissingNode() || value.isNull() || value.asText().isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value.asText());
+        } catch (IllegalArgumentException error) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Invalid account ID from booking service");
+        }
     }
 
     @PostMapping("/tickets")

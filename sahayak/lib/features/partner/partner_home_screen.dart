@@ -14,7 +14,6 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
-import '../../data/free_quota.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
@@ -253,7 +252,21 @@ class PartnerHomeScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 10),
-        FreeClientsCard(quota: FreeQuota.of(all)),
+        const SoftCard(
+          color: AppColors.chip,
+          child: Row(
+            children: [
+              Icon(Icons.handshake_outlined, color: AppColors.primary),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Customers pay you directly for bookings. SAHAYAK does not collect a commission.',
+                  style: AppText.caption,
+                ),
+              ),
+            ],
+          ),
+        ),
         const AdBanner(position: 'SAHAYAK_HOME'),
         const SizedBox(height: 16),
         const LiveJobsBanner(),

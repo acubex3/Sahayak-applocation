@@ -116,6 +116,16 @@ class LiveJobsBanner extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: _LiveJobsAction(
+              label: 'My Work',
+              icon: Icons.assignment_outlined,
+              filled: false,
+              onTap: () => context.push('/live-jobs/my-work'),
+            ),
+          ),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(

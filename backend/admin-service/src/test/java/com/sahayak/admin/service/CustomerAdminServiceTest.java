@@ -42,7 +42,7 @@ class CustomerAdminServiceTest {
         UUID customerId = UUID.randomUUID();
         when(customers.list()).thenReturn(List.of(new AuthCustomerClient.CustomerAccount(
                 customerId, "Asha Kumar", "9876543210", "asha@example.com", true, "Pune",
-                Instant.parse("2026-02-01T10:00:00Z"), Instant.parse("2026-02-02T10:00:00Z"))));
+                Instant.parse("2026-02-01T10:00:00Z"), Instant.parse("2026-02-02T10:00:00Z"), "C1")));
         when(bookings.get("/customer-summaries")).thenReturn(mapper.readTree("""
                 [{"customerId":"%s","totalBookings":4,"completedBookings":3,
                   "paidAmount":2400,"complaintsCount":2,"feedbackScore":4.5}]
@@ -53,6 +53,7 @@ class CustomerAdminServiceTest {
         assertEquals(1, result.size());
         var customer = result.get(0);
         assertEquals("AK", customer.initials());
+        assertEquals("C1", customer.displayId());
         assertEquals(4, customer.totalBookings());
         assertEquals(75, customer.completedRate());
         assertEquals(2400, customer.totalSpend());
@@ -67,7 +68,7 @@ class CustomerAdminServiceTest {
         UUID adminId = UUID.randomUUID();
         when(customers.get(customerId)).thenReturn(new AuthCustomerClient.CustomerAccount(
                 customerId, "Asha Kumar", "9876543210", "asha@example.com", true, "Pune",
-                Instant.now(), Instant.now()));
+                Instant.now(), Instant.now(), "C1"));
         when(activity.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         var service = new CustomerAdminService(customers, bookings, activity);
 

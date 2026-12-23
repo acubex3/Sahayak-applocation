@@ -13,7 +13,7 @@ export function ContentPoliciesPage() {
   const { toast } = useToast();
 
   const [docs, setDocs] = useState<PolicyDocument[]>([]);
-  const [selectedId, setSelectedId] = useState('POL-01');
+  const [selectedId, setSelectedId] = useState('');
   const [draftContent, setDraftContent] = useState('');
   const [loadError, setLoadError] = useState('');
 
@@ -21,7 +21,10 @@ export function ContentPoliciesPage() {
     adminRepository.listPolicies().then((list) => {
       setDocs(list);
       const first = list.find((d) => d.id === 'POL-01') || list[0];
-      if (first) setDraftContent(first.content);
+      if (first) {
+        setSelectedId(first.id);
+        setDraftContent(first.content);
+      }
     }).catch((error: unknown) => setLoadError(
       error instanceof Error ? error.message : 'Unable to load policy documents'
     ));
@@ -54,13 +57,44 @@ export function ContentPoliciesPage() {
     }
   };
 
+  const handleCreate = async () => {
+    const title = window.prompt('New document title');
+    if (!title?.trim()) return;
+    try {
+      const created = await adminRepository.createPolicy(title.trim());
+      setDocs((previous) => [...previous, created]);
+      setSelectedId(created.id);
+      setDraftContent('');
+      toast({ title: 'Draft created', description: created.title });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Unable to create policy');
+    }
+  };
+
+  const handleUpload = async (file?: File) => {
+    if (!file || !selected) return;
+    if (!/\.(txt|md)$/i.test(file.name) || file.size > 200_000) {
+      setLoadError('Upload a TXT or Markdown file under 200 KB.');
+      return;
+    }
+    try {
+      setDraftContent(await file.text());
+      setLoadError('');
+    } catch {
+      setLoadError('Unable to read the selected policy file.');
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
         <h1 className="text-xl font-bold text-gray-900">Content &amp; Policies</h1>
         <p className="text-xs text-gray-500 mt-0.5">
           Draft, preview, and publish versioned legal policies, FAQs, and help content synced to the mobile app
         </p>
+        </div>
+        <Button onClick={() => void handleCreate()}>Add document</Button>
       </div>
       {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
 
@@ -95,6 +129,19 @@ export function ContentPoliciesPage() {
               </div>
               <StatusBadge status={selected.status} />
             </div>
+
+            <label className="block text-xs text-gray-600">
+              Import text file (TXT or Markdown, max 200 KB)
+              <input
+                type="file"
+                accept=".txt,.md,text/plain,text/markdown"
+                className="mt-1 block text-xs"
+                onChange={(event) => {
+                  void handleUpload(event.target.files?.[0]);
+                  event.currentTarget.value = '';
+                }}
+              />
+            </label>
 
             <Textarea
               rows={7}

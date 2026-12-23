@@ -46,4 +46,29 @@ void main() {
     expect(find.text('Advertisement'), findsNothing);
     expect(find.byType(PageView), findsNothing);
   });
+
+  testWidgets('advertisement text stays visible when its image is missing',
+      (tester) async {
+    final ad = AdvertisementConfig.fromJson({
+      'id': 'ad-missing-image',
+      'title': 'Local service offer',
+      'positions': ['CUSTOMER_HOME'],
+      'targetType': 'NONE',
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          advertisementsProvider.overrideWith((ref, position) async => [ad]),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: AdBanner(position: 'CUSTOMER_HOME')),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Local service offer'), findsOneWidget);
+    expect(find.byIcon(Icons.local_offer_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsNothing);
+  });
 }

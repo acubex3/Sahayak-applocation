@@ -116,6 +116,55 @@ final homeBannersProvider = AsyncNotifierProvider.family<HomeBannersNotifier,
   HomeBannersNotifier.new,
 );
 
+class PublishedPolicyContent {
+  const PublishedPolicyContent({
+    required this.id,
+    required this.title,
+    required this.content,
+  });
+
+  final String id;
+  final String title;
+  final String content;
+
+  factory PublishedPolicyContent.fromJson(Map<String, dynamic> json) {
+    String requiredText(String key) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty) {
+        throw FormatException('Published policy is missing $key.');
+      }
+      return value.trim();
+    }
+
+    return PublishedPolicyContent(
+      id: requiredText('id'),
+      title: requiredText('title'),
+      content: requiredText('content'),
+    );
+  }
+}
+
+final publishedPolicyContentProvider =
+    FutureProvider.autoDispose<List<PublishedPolicyContent>>((ref) async {
+  final response = await ref.watch(apiClientProvider).get(
+        ApiEndpoints.contentPolicies,
+      );
+  final rows = response['data'];
+  if (rows is! List) {
+    throw const FormatException(
+      'Published policy response must contain a data list.',
+    );
+  }
+  return rows.map((row) {
+    if (row is! Map) {
+      throw const FormatException('Published policy entries must be objects.');
+    }
+    return PublishedPolicyContent.fromJson(
+      row.map((key, value) => MapEntry('$key', value)),
+    );
+  }).toList(growable: false);
+});
+
 final advertisementsProvider =
     FutureProvider.family<List<AdvertisementConfig>, String>(
         (ref, position) async {
@@ -189,7 +238,7 @@ class SubscriptionPlansNotifier extends Notifier<List<SubscriptionPlan>> {
           benefits: [
             'Verified Sahayak badge on profile',
             'Up to 15 booking requests per month',
-            'Standard 10% platform commission',
+            'Customer payments go directly to you',
             'In-app booking & OTP support',
           ],
           limitations: [
@@ -206,11 +255,10 @@ class SubscriptionPlansNotifier extends Notifier<List<SubscriptionPlan>> {
           durationDays: 90,
           durationLabel: '3 Months',
           isPopular: true,
-          commissionRateOverride: 0.08,
           benefits: [
             'Priority listing in nearby & category search',
             'Unlimited booking requests',
-            'Reduced 8% platform commission',
+            'Customer payments go directly to you',
             'Up to 3 service categories',
             'Priority customer support',
           ],
@@ -222,15 +270,14 @@ class SubscriptionPlansNotifier extends Notifier<List<SubscriptionPlan>> {
           id: 'plan_elite',
           code: 'ELITE_1499',
           name: 'Sahayak Elite',
-          tagline: 'Maximum reach & lowest commission',
+          tagline: 'Maximum reach and priority support',
           priceInr: 1499,
           durationDays: 365,
           durationLabel: '1 Year',
-          commissionRateOverride: 0.05,
           benefits: [
             'Top-featured placement in your service area',
             'Unlimited booking requests & urgent alerts',
-            'Lowest 5% platform commission',
+            'Customer payments go directly to you',
             'Up to 5 service categories',
             'Dedicated partner support line',
           ],
@@ -371,6 +418,7 @@ UserProfileData _userProfileFromJson(Map<String, dynamic> j) {
     email: (j['email'] as String?) ?? '',
     address: address,
     locationLabel: address,
+    displayId: j['displayId'] as String?,
     latitude: (j['latitude'] as num?)?.toDouble(),
     longitude: (j['longitude'] as num?)?.toDouble(),
     mobileVerified: (j['mobileVerified'] as bool?) ?? false,
@@ -393,6 +441,7 @@ SahayakProfileData _sahayakProfileFromJson(
       : user.locationLabel;
   return SahayakProfileData(
     id: user.id,
+    displayId: user.displayId,
     fullName: user.fullName,
     mobile: user.mobile,
     email: user.email,

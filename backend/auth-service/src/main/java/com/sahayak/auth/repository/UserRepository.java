@@ -30,7 +30,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByMobileAndIdNot(String mobile, UUID id);
 
+    boolean existsByEmailAndIdNot(String email, UUID id);
+
     long countByRole(UserRole role);
+
+    @Query(value = "SELECT nextval('customer_display_id_seq')", nativeQuery = true)
+    long nextCustomerDisplayId();
+
+    @Query(value = "SELECT nextval('sahayak_display_id_seq')", nativeQuery = true)
+    long nextSahayakDisplayId();
 
     List<User> findByDeletionRequestedAtBeforeAndErasedAtIsNull(Instant cutoff);
 

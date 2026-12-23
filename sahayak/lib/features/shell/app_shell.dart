@@ -6,12 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/services/connectivity_service.dart';
 import '../../core/services/incoming_booking_alert_service.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/widgets/pill_nav_bar.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../raju/raju_robot_button.dart';
 
 /// Hosts the floating bottom navigation for the guest, customer and partner
 /// tab sets, hiding smoothly on downward scroll and reappearing on upward scroll.
@@ -62,14 +62,11 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    _bookingPoll = Timer.periodic(
-      const Duration(seconds: 20),
-      (_) {
-        if (ref.read(sessionProvider).role == UserRole.partner) {
-          unawaited(ref.read(bookingStoreProvider.notifier).silentRefresh());
-        }
-      },
-    );
+    _bookingPoll = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (ref.read(sessionProvider).role == UserRole.partner) {
+        unawaited(ref.read(bookingStoreProvider.notifier).silentRefresh());
+      }
+    });
   }
 
   @override
@@ -85,14 +82,15 @@ class _AppShellState extends ConsumerState<AppShell> {
       _closeIncomingAlert();
       return;
     }
-    final pending = bookings
-        .where(
-          (booking) =>
-              booking.sahayakId == session.id &&
-              booking.status == BookingStatus.pending,
-        )
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final pending =
+        bookings
+            .where(
+              (booking) =>
+                  booking.sahayakId == session.id &&
+                  booking.status == BookingStatus.pending,
+            )
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final pendingIds = pending.map((booking) => booking.id).toSet();
     _dismissedBookingIds.removeWhere((id) => !pendingIds.contains(id));
 
@@ -209,7 +207,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       });
     }
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final width = MediaQuery.sizeOf(context).width;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
       canPop: widget.shell.currentIndex == 0,
@@ -263,41 +260,12 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
             if (widget.showRaju && !keyboardOpen)
               Positioned(
-                right: width < 360 ? 12 : 18,
+                right: 12,
                 bottom: 86 + safeBottom,
                 child: AnimatedSlide(
                   offset: _navVisible ? Offset.zero : const Offset(0, 1.5),
                   duration: const Duration(milliseconds: 240),
-                  child: Semantics(
-                    button: true,
-                    label: 'Open Raju AI',
-                    child: InkWell(
-                      onTap: () => context.push('/raju'),
-                      borderRadius: BorderRadius.circular(28),
-                      child: Container(
-                        width: width < 360 ? 48 : 56,
-                        height: width < 360 ? 48 : 56,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [AppColors.primary, Color(0xFF63B88A)],
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x24004D32),
-                              blurRadius: 16,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.smart_toy_rounded,
-                          color: Colors.white,
-                          size: width < 360 ? 24 : 28,
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: RajuRobotButton(onTap: () => context.push('/raju')),
                 ),
               ),
           ],

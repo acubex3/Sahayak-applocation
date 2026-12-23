@@ -10,6 +10,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { ServiceCategory } from '@/types';
 import { ENV } from '@/config/env';
+import { httpClient } from '@/services/api/httpClient';
+import { API_ENDPOINTS } from '@/services/api/endpoints';
 
 const ICONS: Record<string, typeof Zap> = {
   Zap,
@@ -48,6 +50,28 @@ export function CategoriesPage() {
   const live = ENV.USE_LIVE_ADMIN_API;
   const [editing, setEditing] = useState<ServiceCategory | null>(null);
   const [charge, setCharge] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState('');
+
+  const importCategories = async (file?: File) => {
+    if (!file) return;
+    setImporting(true);
+    setImportError('');
+    try {
+      const result = await httpClient.postFile<{ created: number; updated: number; total: number }>(
+        API_ENDPOINTS.ADMIN.LIVE_JOB_CATEGORIES_IMPORT,
+        file
+      );
+      toast({
+        title: 'Job categories imported',
+        description: `${result.created} created, ${result.updated} updated (${result.total} total).`,
+      });
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Unable to import job categories');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const openCharge = (cat: ServiceCategory) => {
     setEditing(cat);
@@ -121,11 +145,28 @@ export function CategoriesPage() {
             Manage service categories, subcategories, icons, and display order synced dynamically to the Flutter app
           </p>
         </div>
-        <Button onClick={() => setShowAdd(true)}>
-          <Plus className="h-4 w-4" />
-          Add Category
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex cursor-pointer items-center rounded-lg border px-3 py-2 text-xs font-medium">
+            {importing ? 'Importing...' : 'Import job categories'}
+            <input
+              className="sr-only"
+              type="file"
+              accept=".pdf,.txt,.csv,.tsv,.json,application/pdf,text/plain,text/csv,application/json"
+              disabled={importing}
+              onChange={(event) => {
+                void importCategories(event.target.files?.[0]);
+                event.currentTarget.value = '';
+              }}
+            />
+          </label>
+          <Button onClick={() => setShowAdd(true)}>
+            <Plus className="h-4 w-4" />
+            Add Category
+          </Button>
+        </div>
       </div>
+      <p className="text-xs text-gray-500">Bulk imports accept PDF, TXT, CSV, TSV, and JSON files up to 5 MB; category names are activated in Live Work after import.</p>
+      {importError && <p role="alert" className="text-sm text-red-700">{importError}</p>}
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">

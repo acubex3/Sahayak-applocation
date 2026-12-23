@@ -18,6 +18,7 @@ const LIVE_UNSUPPORTED = 'Live finance and refund operations are not connected t
 interface AdminPaymentDto {
   id: string;
   userId: string;
+  userDisplayId?: string | null;
   orderId: string | null;
   paymentId: string | null;
   purpose: string;
@@ -36,7 +37,8 @@ const toPaymentTransaction = (payment: AdminPaymentDto): PaymentTransaction => (
   razorpayPaymentId: payment.paymentId || undefined,
   failureReason: payment.failureReason || undefined,
   customerId: payment.userId,
-  customerName: `Account ${payment.userId.slice(0, 8)}`,
+  customerName: `Account ${payment.userDisplayId || payment.userId.slice(0, 8)}`,
+  userDisplayId: payment.userDisplayId || undefined,
   bookingId: payment.purpose === 'BOOKING' ? payment.referenceId || undefined : undefined,
   method: payment.gateway,
   amount: payment.amountInr,

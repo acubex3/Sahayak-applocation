@@ -935,6 +935,7 @@ class UserProfileData {
     this.latitude,
     this.longitude,
     this.photoPath,
+    this.displayId,
     this.mobileVerified = true,
     this.nomineeName,
     this.nomineeRelation,
@@ -950,6 +951,7 @@ class UserProfileData {
   final double? latitude;
   final double? longitude;
   final String? photoPath;
+  final String? displayId;
   final bool mobileVerified;
   final String? nomineeName;
   final String? nomineeRelation;
@@ -964,6 +966,7 @@ class UserProfileData {
     double? latitude,
     double? longitude,
     String? photoPath,
+    String? displayId,
     bool clearPhoto = false,
     bool? mobileVerified,
     String? nomineeName,
@@ -980,6 +983,7 @@ class UserProfileData {
         latitude: latitude ?? this.latitude,
         longitude: longitude ?? this.longitude,
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+        displayId: displayId ?? this.displayId,
         mobileVerified: mobileVerified ?? this.mobileVerified,
         nomineeName: nomineeName ?? this.nomineeName,
         nomineeRelation: nomineeRelation ?? this.nomineeRelation,
@@ -1003,6 +1007,7 @@ class SahayakProfileData {
     this.latitude,
     this.longitude,
     this.photoPath,
+    this.displayId,
     this.mobileVerified = true,
   });
 
@@ -1020,6 +1025,7 @@ class SahayakProfileData {
   final double? latitude;
   final double? longitude;
   final String? photoPath;
+  final String? displayId;
   final bool mobileVerified;
 
   SahayakProfileData copyWith({
@@ -1036,6 +1042,7 @@ class SahayakProfileData {
     double? latitude,
     double? longitude,
     String? photoPath,
+    String? displayId,
     bool clearPhoto = false,
     bool? mobileVerified,
   }) =>
@@ -1054,6 +1061,7 @@ class SahayakProfileData {
         latitude: latitude ?? this.latitude,
         longitude: longitude ?? this.longitude,
         photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+        displayId: displayId ?? this.displayId,
         mobileVerified: mobileVerified ?? this.mobileVerified,
       );
 }

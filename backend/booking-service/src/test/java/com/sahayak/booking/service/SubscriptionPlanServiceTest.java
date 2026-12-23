@@ -17,10 +17,11 @@ import static org.mockito.Mockito.*;
 
 class SubscriptionPlanServiceTest {
     @Test
-    void onlySupportedPlansAndValidPricesCanBeConfigured() {
+    void validatesPlanIDsAndPricesWhenConfiguring() {
         var repository = mock(SubscriptionPlanPriceRepository.class);
         var plan = mock(SubscriptionPlanPrice.class);
         when(repository.findById("SINGLE")).thenReturn(Optional.of(plan));
+        when(plan.getPlanType()).thenReturn("SINGLE");
         var now = Instant.parse("2026-01-01T10:00:00Z");
         var service = new SubscriptionPlanService(repository, Clock.fixed(now, ZoneOffset.UTC));
         assertThatThrownBy(() -> service.configure("OTHER", 100, true)).isInstanceOf(ApiException.class);
@@ -49,6 +50,9 @@ class SubscriptionPlanServiceTest {
         verify(weekly, never()).publish(any());
 
         when(single.getPrice()).thenReturn(50);
+        when(weekly.isEnabled()).thenReturn(true);
+        when(monthly.isEnabled()).thenReturn(true);
+        when(single.isEnabled()).thenReturn(true);
         when(weekly.getPublishedPrice()).thenReturn(100);
         when(monthly.getPublishedPrice()).thenReturn(300);
         when(single.getPublishedPrice()).thenReturn(50);
@@ -66,11 +70,14 @@ class SubscriptionPlanServiceTest {
         when(draft.getPublishedPrice()).thenReturn(null);
         when(published.getPlanType()).thenReturn("WEEKLY");
         when(published.getPublishedPrice()).thenReturn(100);
+        when(published.isEnabled()).thenReturn(true);
+        when(published.effectivePublishedDisplayName()).thenReturn("Weekly");
+        when(published.effectivePublishedDurationDays()).thenReturn(7);
         when(repository.findAll()).thenReturn(List.of(draft, published));
         var service = new SubscriptionPlanService(repository, Clock.systemUTC());
 
         assertThat(service.published())
-                .containsExactly(new SubscriptionPlanService.PublishedPlanDto("WEEKLY", 100));
+                .containsExactly(new SubscriptionPlanService.PublishedPlanDto("WEEKLY", 100, "Weekly", 7));
     }
 
     @Test

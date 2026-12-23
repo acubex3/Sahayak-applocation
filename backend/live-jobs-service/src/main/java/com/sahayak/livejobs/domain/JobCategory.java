@@ -25,4 +25,16 @@ public class JobCategory {
 
     @Column(nullable = false)
     private boolean active;
+
+    public JobCategory(String id, String name, int sortOrder) {
+        this.id = id;
+        this.name = name;
+        this.sortOrder = sortOrder;
+        this.active = true;
+    }
+
+    public void updateName(String name) {
+        this.name = name;
+        this.active = true;
+    }
 }

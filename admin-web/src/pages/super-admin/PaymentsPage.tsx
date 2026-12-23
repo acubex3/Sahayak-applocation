@@ -195,6 +195,7 @@ export function PaymentsPage() {
                         <p className="font-semibold text-gray-900">{p.customerName}</p>
                         <p className="text-[11px] text-gray-500">
                           {p.bookingId || p.type}
+                          {p.userDisplayId ? ` • ${p.userDisplayId}` : ''}
                           {p.sahayakName ? ` • ${p.sahayakName}` : ''}
                           {p.ticketId ? ` • ${p.ticketId}` : ''}
                         </p>

@@ -8,7 +8,6 @@ import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.BookingStatus;
 import com.sahayak.booking.domain.PaymentOrder;
 import com.sahayak.booking.repository.BookingRepository;
-import com.sahayak.booking.repository.PartnerLinkRepository;
 import com.sahayak.booking.repository.PaymentOrderRepository;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.PaymentDtos.CreateOrderRequest;
@@ -40,43 +39,30 @@ import static org.mockito.Mockito.*;
 class PaymentServiceTest {
     private final PaymentOrderRepository orders = mock(PaymentOrderRepository.class);
     private final BookingRepository bookings = mock(BookingRepository.class);
-    private final PartnerLinkRepository partnerLinks = mock(PartnerLinkRepository.class);
     private final PaymentConfigClient config = mock(PaymentConfigClient.class);
     private final RazorpayClient razorpay = mock(RazorpayClient.class);
     private final SubscriptionPlanService plans = mock(SubscriptionPlanService.class);
     private final LiveWorkSubscriptionPlanService liveWorkPlans = mock(LiveWorkSubscriptionPlanService.class);
     private final PartnerAccessService access = mock(PartnerAccessService.class);
     private final UserAccessService userAccess = mock(UserAccessService.class);
-    private final PaymentService service = new PaymentService(orders, bookings, partnerLinks, config, razorpay,
+    private final PaymentService service = new PaymentService(orders, bookings, config, razorpay,
             plans, liveWorkPlans, access, userAccess,
             Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), new ObjectMapper());
 
     @Test
-    void createsGatewayOrderUsingAmountFromOwnedBooking() {
-        UUID userId = UUID.randomUUID();
-        UUID bookingId = UUID.randomUUID();
-        Booking booking = mock(Booking.class);
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
-                "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "booking-key")).thenReturn(Optional.empty());
-        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId, PaymentOrder.Purpose.BOOKING,
-                PaymentOrder.Status.CREATED, bookingId.toString())).thenReturn(java.util.List.of());
-        when(bookings.findById(bookingId)).thenReturn(Optional.of(booking));
-        when(booking.getCustomerId()).thenReturn(userId);
-        when(booking.getStatus()).thenReturn(BookingStatus.PENDING);
-        when(booking.getPaymentStatus()).thenReturn(BookingPaymentStatus.PAYMENT_REQUIRED);
-        when(booking.getBaseAmount()).thenReturn(1350);
-        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
-        when(razorpay.createOrder(anyString(), anyString(), eq(1350), anyString()))
-                .thenReturn("order_gateway_1");
+    void regularBookingOrdersAreRejectedBeforeReachingTheGateway() {
+        assertThrows(ApiException.class, () -> service.createOrder(
+                new AuthUser(UUID.randomUUID(), "CUSTOMER"), "booking-key",
+                new CreateOrderRequest("BOOKING", UUID.randomUUID().toString())));
+        verifyNoInteractions(config, razorpay, bookings, orders);
+    }
 
-        var result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "booking-key",
-                new CreateOrderRequest("BOOKING", bookingId.toString()));
-
-        assertEquals(1350, result.amountInr());
-        assertEquals("order_gateway_1", result.orderId());
-        verify(razorpay).createOrder("rzp_test_public", "server-secret", 1350,
-                result.id().toString());
+    @Test
+    void commissionSettlementOrdersAreRejectedWithoutChangingSubscriptionPayments() {
+        assertThrows(ApiException.class, () -> service.createOrder(
+                new AuthUser(UUID.randomUUID(), "SAHAYAK"), "commission-key",
+                new CreateOrderRequest("COMMISSION_SETTLEMENT", null)));
+        verifyNoInteractions(config, razorpay, bookings, orders);
     }
 
     @Test
@@ -103,17 +89,6 @@ class PaymentServiceTest {
     }
 
     @Test
-    void nonOnlineModeFailsWithoutCallingGateway() {
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "PAY_AFTER_SERVICE",
-                "RAZORPAY", null, null, true));
-
-        assertThrows(ApiException.class, () -> service.createOrder(
-                new AuthUser(UUID.randomUUID(), "CUSTOMER"), "key",
-                new CreateOrderRequest("BOOKING", UUID.randomUUID().toString())));
-        verifyNoInteractions(razorpay, bookings, orders);
-    }
-
-    @Test
     void testAndLiveKeyModesCannotBeMixed() {
         when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
                 "rzp_test_public", "server-secret", false));
@@ -123,140 +98,6 @@ class PaymentServiceTest {
                 new CreateOrderRequest("SUBSCRIPTION", "WEEKLY")));
 
         verifyNoInteractions(razorpay, bookings, orders);
-    }
-
-    @Test
-    void idempotentRetryReturnsPersistedOrderWithoutCallingGatewayAgain() {
-        UUID userId = UUID.randomUUID();
-        UUID bookingId = UUID.randomUUID();
-        PaymentOrder saved = new PaymentOrder(UUID.randomUUID(), userId, "same-key",
-                PaymentOrder.Purpose.BOOKING, bookingId.toString(), 1350, "RAZORPAY", Instant.now());
-        saved.attachGatewayOrder("order_existing");
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
-                "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "same-key")).thenReturn(Optional.of(saved));
-
-        var result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "same-key",
-                new CreateOrderRequest("BOOKING", bookingId.toString()));
-
-        assertEquals(saved.getId(), result.id());
-        assertEquals("order_existing", result.orderId());
-        verifyNoInteractions(razorpay, bookings);
-    }
-
-    @Test
-    void retryAfterCancelledCheckoutReusesPendingGatewayOrder() {
-        UUID userId = UUID.randomUUID();
-        UUID bookingId = UUID.randomUUID();
-        PaymentOrder pending = new PaymentOrder(UUID.randomUUID(), userId, "first-key",
-                PaymentOrder.Purpose.BOOKING, bookingId.toString(), 1350, "RAZORPAY", Instant.now());
-        pending.attachGatewayOrder("order_existing");
-        Booking booking = mock(Booking.class);
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
-                "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "retry-key")).thenReturn(Optional.empty());
-        when(bookings.findById(bookingId)).thenReturn(Optional.of(booking));
-        when(booking.getCustomerId()).thenReturn(userId);
-        when(booking.getStatus()).thenReturn(BookingStatus.PENDING);
-        when(booking.getPaymentStatus()).thenReturn(BookingPaymentStatus.PAYMENT_REQUIRED);
-        when(booking.getBaseAmount()).thenReturn(1350);
-        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId, PaymentOrder.Purpose.BOOKING,
-                PaymentOrder.Status.CREATED, bookingId.toString())).thenReturn(java.util.List.of(pending));
-
-        PaymentDto result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "retry-key",
-                new CreateOrderRequest("BOOKING", bookingId.toString()));
-
-        assertEquals(pending.getId(), result.id());
-        assertEquals("order_existing", result.orderId());
-        assertEquals(1350, result.amountInr());
-        verify(razorpay, never()).createOrder(anyString(), anyString(), anyInt(), anyString());
-        verify(orders, never()).saveAndFlush(any(PaymentOrder.class));
-    }
-
-    @Test
-    void recoversProviderOrderAfterCreateResponseIsLost() {
-        UUID userId = UUID.randomUUID();
-        UUID bookingId = UUID.randomUUID();
-        Booking booking = mock(Booking.class);
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
-                "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "booking-key")).thenReturn(Optional.empty());
-        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId, PaymentOrder.Purpose.BOOKING,
-                PaymentOrder.Status.CREATED, bookingId.toString())).thenReturn(java.util.List.of());
-        when(bookings.findById(bookingId)).thenReturn(Optional.of(booking));
-        when(booking.getCustomerId()).thenReturn(userId);
-        when(booking.getStatus()).thenReturn(BookingStatus.PENDING);
-        when(booking.getPaymentStatus()).thenReturn(BookingPaymentStatus.PAYMENT_REQUIRED);
-        when(booking.getBaseAmount()).thenReturn(1350);
-        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
-        when(razorpay.createOrder(anyString(), anyString(), eq(1350), anyString()))
-                .thenThrow(new ApiException(HttpStatus.BAD_GATEWAY, "Could not create a payment order"));
-        when(razorpay.findOrderByReceipt(anyString(), anyString(), eq(1350), anyString()))
-                .thenReturn(Optional.of("order_recovered"));
-
-        PaymentDto result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "booking-key",
-                new CreateOrderRequest("BOOKING", bookingId.toString()));
-
-        assertEquals("order_recovered", result.orderId());
-        verify(razorpay).findOrderByReceipt("rzp_test_public", "server-secret", 1350,
-                result.id().toString());
-        verify(orders, times(2)).saveAndFlush(any(PaymentOrder.class));
-    }
-
-    @Test
-    void retryRecoversPreviouslyPersistedOrderBeforeCreatingAnother() {
-        UUID userId = UUID.randomUUID();
-        UUID bookingId = UUID.randomUUID();
-        PaymentOrder pending = new PaymentOrder(UUID.randomUUID(), userId, "first-key",
-                PaymentOrder.Purpose.BOOKING, bookingId.toString(), 1350, "RAZORPAY", Instant.now());
-        Booking booking = mock(Booking.class);
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
-                "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "retry-key")).thenReturn(Optional.empty());
-        when(bookings.findById(bookingId)).thenReturn(Optional.of(booking));
-        when(booking.getCustomerId()).thenReturn(userId);
-        when(booking.getStatus()).thenReturn(BookingStatus.PENDING);
-        when(booking.getPaymentStatus()).thenReturn(BookingPaymentStatus.PAYMENT_REQUIRED);
-        when(booking.getBaseAmount()).thenReturn(1350);
-        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId, PaymentOrder.Purpose.BOOKING,
-                PaymentOrder.Status.CREATED, bookingId.toString())).thenReturn(java.util.List.of(pending));
-        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
-        when(razorpay.findOrderByReceipt("rzp_test_public", "server-secret", 1350, pending.getId().toString()))
-                .thenReturn(Optional.of("order_recovered"));
-
-        PaymentDto result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "retry-key",
-                new CreateOrderRequest("BOOKING", bookingId.toString()));
-
-        assertEquals(pending.getId(), result.id());
-        assertEquals("order_recovered", result.orderId());
-        verify(razorpay, never()).createOrder(anyString(), anyString(), anyInt(), anyString());
-        verify(orders).saveAndFlush(pending);
-    }
-
-    @Test
-    void pendingOrderWithOutdatedAmountCannotBeRetried() {
-        UUID userId = UUID.randomUUID();
-        UUID bookingId = UUID.randomUUID();
-        PaymentOrder pending = new PaymentOrder(UUID.randomUUID(), userId, "first-key",
-                PaymentOrder.Purpose.BOOKING, bookingId.toString(), 1350, "RAZORPAY", Instant.now());
-        pending.attachGatewayOrder("order_existing");
-        Booking booking = mock(Booking.class);
-        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
-                "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "retry-key")).thenReturn(Optional.empty());
-        when(bookings.findById(bookingId)).thenReturn(Optional.of(booking));
-        when(booking.getCustomerId()).thenReturn(userId);
-        when(booking.getStatus()).thenReturn(BookingStatus.PENDING);
-        when(booking.getPaymentStatus()).thenReturn(BookingPaymentStatus.PAYMENT_REQUIRED);
-        when(booking.getBaseAmount()).thenReturn(1500);
-        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId, PaymentOrder.Purpose.BOOKING,
-                PaymentOrder.Status.CREATED, bookingId.toString())).thenReturn(java.util.List.of(pending));
-
-        assertThrows(ApiException.class, () -> service.createOrder(
-                new AuthUser(userId, "CUSTOMER"), "retry-key",
-                new CreateOrderRequest("BOOKING", bookingId.toString())));
-
-        verify(razorpay, never()).createOrder(anyString(), anyString(), anyInt(), anyString());
     }
 
     @Test
@@ -294,6 +135,66 @@ class PaymentServiceTest {
         assertEquals(249, result.amountInr());
         assertEquals("SUBSCRIPTION", result.purpose());
         verify(razorpay).createOrder("rzp_test_public", "server-secret", 249, result.id().toString());
+    }
+
+    @Test
+    void cancelsCreatedOrderWhenGatewayHasNoActivePayment() {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder order = new PaymentOrder(UUID.randomUUID(), userId, "plan-key",
+                PaymentOrder.Purpose.SUBSCRIPTION, "MONTHLY", 249, "RAZORPAY", Instant.now());
+        order.attachGatewayOrder("order_subscription_1");
+        when(orders.findForUpdate(order.getId(), userId)).thenReturn(Optional.of(order));
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
+                "rzp_test_public", "server-secret", true));
+        when(razorpay.hasActivePayments("rzp_test_public", "server-secret",
+                "order_subscription_1", 249)).thenReturn(false);
+
+        PaymentDto result = service.cancelOrder(new AuthUser(userId, "SAHAYAK"), order.getId());
+
+        assertEquals("CANCELLED", result.status());
+        assertEquals(PaymentOrder.Status.CANCELLED, order.getStatus());
+    }
+
+    @Test
+    void doesNotCancelOrderWhileGatewayPaymentIsActive() {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder order = new PaymentOrder(UUID.randomUUID(), userId, "plan-key",
+                PaymentOrder.Purpose.SUBSCRIPTION, "MONTHLY", 249, "RAZORPAY", Instant.now());
+        order.attachGatewayOrder("order_subscription_1");
+        when(orders.findForUpdate(order.getId(), userId)).thenReturn(Optional.of(order));
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
+                "rzp_test_public", "server-secret", true));
+        when(razorpay.hasActivePayments("rzp_test_public", "server-secret",
+                "order_subscription_1", 249)).thenReturn(true);
+
+        assertThrows(ApiException.class,
+                () -> service.cancelOrder(new AuthUser(userId, "SAHAYAK"), order.getId()));
+
+        assertEquals(PaymentOrder.Status.CREATED, order.getStatus());
+    }
+
+    @Test
+    void lateCaptureForCancelledOrderIsRefundedInsteadOfActivatingSubscription() throws Exception {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder order = new PaymentOrder(UUID.randomUUID(), userId, "plan-key",
+                PaymentOrder.Purpose.SUBSCRIPTION, "MONTHLY", 200, "RAZORPAY", Instant.now());
+        order.attachGatewayOrder("order_subscription_1");
+        order.cancel();
+        String payload = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{"
+                + "\"id\":\"pay_subscription_1\",\"order_id\":\"order_subscription_1\","
+                + "\"amount\":20000,\"currency\":\"INR\",\"status\":\"captured\"}}}}";
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(false, "PAY_AFTER_SERVICE",
+                "RAZORPAY", "rzp_test_public", "server-secret", true, "webhook-secret"));
+        when(orders.findByGatewayOrderIdForUpdate("order_subscription_1")).thenReturn(Optional.of(order));
+        when(razorpay.refundPayment("rzp_test_public", "server-secret", "pay_subscription_1", 200,
+                order.getId().toString(), order.getId().toString()))
+                .thenReturn(new RazorpayClient.RefundResponse(
+                        "refund_1", "pay_subscription_1", 20000, "INR", "pending"));
+
+        service.handleWebhook(payload, webhookSignature("webhook-secret", payload));
+
+        assertEquals(PaymentOrder.Status.REFUND_PENDING, order.getStatus());
+        verifyNoInteractions(access);
     }
 
     @Test

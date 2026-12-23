@@ -2,6 +2,8 @@ package com.sahayak.admin.security;
 
 import com.sahayak.admin.security.AdminJwtService.AdminPrincipal;
 import com.sahayak.common.error.ApiException;
+import com.sahayak.admin.domain.AdminUser;
+import com.sahayak.admin.repository.AdminUserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,9 +21,11 @@ public class AdminAuthFilter extends OncePerRequestFilter {
     private static final String BEARER = "Bearer ";
 
     private final AdminJwtService jwt;
+    private final AdminUserRepository admins;
 
-    public AdminAuthFilter(AdminJwtService jwt) {
+    public AdminAuthFilter(AdminJwtService jwt, AdminUserRepository admins) {
         this.jwt = jwt;
+        this.admins = admins;
     }
 
     @Override
@@ -31,8 +35,14 @@ public class AdminAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(BEARER)) {
             try {
                 AdminPrincipal principal = jwt.parse(header.substring(BEARER.length()).trim());
-                SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                        principal, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+                AdminUser account = admins.findById(principal.id())
+                        .filter(AdminUser::isActive)
+                        .filter(user -> user.getEmail().equalsIgnoreCase(principal.email()))
+                        .orElse(null);
+                if (account != null) {
+                    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                            principal, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+                }
             } catch (ApiException ignored) {
                 // Leave the context empty; the entry point returns 401.
             }

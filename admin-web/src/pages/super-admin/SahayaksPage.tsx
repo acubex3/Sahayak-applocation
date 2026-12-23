@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/FormControls';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
 import { httpClient } from '@/services/api/httpClient';
 import { API_ENDPOINTS } from '@/services/api/endpoints';
 import { PartnerDto } from '@/services/api/adminMappers';
@@ -105,6 +106,11 @@ export function SahayaksPage() {
   const [newPassword, setNewPassword] = useState('');
   const [accountError, setAccountError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    name: '', mobile: '', email: '', password: '', categoryId: '', shopName: '', address: '',
+  });
+  const [profileForm, setProfileForm] = useState({ name: '', email: '', shopName: '', address: '' });
 
   const load = async () => {
     setError('');
@@ -128,7 +134,13 @@ export function SahayaksPage() {
     setAccountMobile(selected?.mobile ?? '');
     setNewPassword('');
     setAccountError('');
-  }, [selectedId, selected?.mobile]);
+    setProfileForm({
+      name: selected?.name ?? '',
+      email: selected?.email ?? '',
+      shopName: selected?.shopName ?? '',
+      address: selected?.address ?? '',
+    });
+  }, [selectedId, selected?.mobile, selected?.name, selected?.email, selected?.shopName, selected?.address]);
   useEffect(() => {
     let active = true;
     setRates(null);
@@ -234,6 +246,36 @@ export function SahayaksPage() {
     }
   };
 
+  const updateProfile = async () => {
+    if (!selected) return;
+    setSaving(true);
+    setAccountError('');
+    try {
+      await httpClient.put(API_ENDPOINTS.SAHAYAKS.PROFILE(selected.id), profileForm);
+      await load();
+      setSelectedId(selected.id);
+    } catch (cause) {
+      setAccountError(cause instanceof Error ? cause.message : 'Unable to update Sahayak profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const createPartner = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await httpClient.post(API_ENDPOINTS.SAHAYAKS.CREATE, createForm);
+      setCreateForm({ name: '', mobile: '', email: '', password: '', categoryId: '', shopName: '', address: '' });
+      setShowCreate(false);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to create Sahayak');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const deleteSelected = async () => {
     if (!selected) return;
     setSaving(true);
@@ -251,7 +293,10 @@ export function SahayaksPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-bold">Sahayak Management &amp; Verification</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-bold">Sahayak Management &amp; Verification</h1>
+        {canManageAccounts && <Button onClick={() => setShowCreate(true)}>Create Sahayak</Button>}
+      </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {loading && <p className="text-sm text-gray-500">Loading partners...</p>}
       {!loading && !error && partners.length === 0 && <p className="text-sm text-gray-500">No partners found.</p>}
@@ -272,7 +317,7 @@ export function SahayaksPage() {
           <Card className="p-5 space-y-3 text-sm">
             <PartnerPhoto id={selected.id} name={selected.name} hasPhoto={selected.hasPhoto} size={96} />
             <h2 className="font-bold">{selected.name}</h2>
-            <p>ID: {selected.id}</p>
+            <p>Sahayak ID: {selected.displayId || selected.id}</p>
             <p>Email: {selected.email}</p>
             <p>Phone: {selected.mobile}</p>
             <p>Business: {selected.shopName || 'Not provided'}</p>
@@ -283,6 +328,14 @@ export function SahayaksPage() {
               <PartnerIdProof id={selected.id} reference={selected.idProofUrl} />
             </div>
             {selected.rejectionReason && <p>Rejection reason: {selected.rejectionReason}</p>}
+            {canManageAccounts && <div className="space-y-2 border-t pt-3">
+              <h3 className="font-bold">Edit profile</h3>
+              <label className="block">Name<Input value={profileForm.name} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} maxLength={120} /></label>
+              <label className="block">Email<Input type="email" value={profileForm.email} onChange={(event) => setProfileForm({ ...profileForm, email: event.target.value })} maxLength={255} /></label>
+              <label className="block">Business name<Input value={profileForm.shopName} onChange={(event) => setProfileForm({ ...profileForm, shopName: event.target.value })} maxLength={120} /></label>
+              <label className="block">Address<Input value={profileForm.address} onChange={(event) => setProfileForm({ ...profileForm, address: event.target.value })} maxLength={255} /></label>
+              <Button disabled={saving} onClick={() => void updateProfile()}>Save profile</Button>
+            </div>}
             {canManageAccounts && <div className="space-y-2 border-t pt-3">
               <h3 className="font-bold">Account access</h3>
               <p>Leave the password blank to keep it unchanged. A new mobile number must be verified by OTP.</p>
@@ -355,15 +408,31 @@ export function SahayaksPage() {
         )}
       </div>
       {canManageAccounts && (
-        <ConfirmDialog
-          open={confirmDelete}
-          onClose={() => setConfirmDelete(false)}
-          onConfirm={() => void deleteSelected()}
-          title="Delete Sahayak account?"
-          description="This immediately erases the Sahayak's personal account data, ID proof, and notification tokens. Booking and financial records are retained for audit."
-          confirmLabel="Delete Sahayak"
-          variant="danger"
-        />
+        <>
+          <ConfirmDialog
+            open={confirmDelete}
+            onClose={() => setConfirmDelete(false)}
+            onConfirm={() => void deleteSelected()}
+            title="Delete Sahayak account?"
+            description="This immediately erases the Sahayak's personal account data, ID proof, and notification tokens. Booking and financial records are retained for audit."
+            confirmLabel="Delete Sahayak"
+            variant="danger"
+          />
+          <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create Sahayak account">
+            <div className="space-y-3">
+              <p className="text-xs text-gray-500">The Sahayak will be created as pending and must verify their mobile and complete onboarding before approval.</p>
+              <Input value={createForm.name} onChange={(event) => setCreateForm({ ...createForm, name: event.target.value })} placeholder="Full name" maxLength={120} />
+              <Input value={createForm.mobile} onChange={(event) => setCreateForm({ ...createForm, mobile: event.target.value })} placeholder="Mobile number" inputMode="tel" />
+              <Input value={createForm.email} onChange={(event) => setCreateForm({ ...createForm, email: event.target.value })} placeholder="Email" type="email" />
+              <Input value={createForm.password} onChange={(event) => setCreateForm({ ...createForm, password: event.target.value })} placeholder="Temporary password" type="password" />
+              <Input value={createForm.categoryId} onChange={(event) => setCreateForm({ ...createForm, categoryId: event.target.value })} placeholder="Category ID" maxLength={64} />
+              <Input value={createForm.shopName} onChange={(event) => setCreateForm({ ...createForm, shopName: event.target.value })} placeholder="Business name (optional)" maxLength={120} />
+              <Input value={createForm.address} onChange={(event) => setCreateForm({ ...createForm, address: event.target.value })} placeholder="Address (optional)" maxLength={255} />
+              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+              <Button disabled={saving} onClick={() => void createPartner()}>{saving ? 'Creating...' : 'Create pending account'}</Button>
+            </div>
+          </Modal>
+        </>
       )}
     </div>
   );

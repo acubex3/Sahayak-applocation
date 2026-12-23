@@ -62,6 +62,7 @@ public class AuthService {
         requireVerifiedMobile(request.phoneToken(), mobile);
 
         User user = new User(UserRole.CUSTOMER, name, mobile, email, passwordEncoder.encode(request.password()));
+        assignDisplayId(user);
         user.markMobileVerified();
         user.recordConsent(dateOfBirth, Instant.now(), PrivacyRules.POLICY_VERSION);
         if (hasLocation) {
@@ -84,6 +85,7 @@ public class AuthService {
         requireVerifiedMobile(request.phoneToken(), mobile);
 
         User user = new User(UserRole.SAHAYAK, name, mobile, email, passwordEncoder.encode(request.password()));
+        assignDisplayId(user);
         user.markMobileVerified();
         user.recordConsent(dateOfBirth, Instant.now(), PrivacyRules.POLICY_VERSION);
         user.setPartnerDetails(request.categoryId().trim(), trimOrNull(request.shopName()),
@@ -140,6 +142,49 @@ public class AuthService {
         if (password != null) {
             user.changePasswordHash(passwordEncoder.encode(password));
         }
+    }
+
+    @Transactional
+    public User createAccountFromAdmin(UserRole role, String rawName, String rawMobile, String rawEmail,
+                                       String rawPassword, String categoryId, String shopName, String address) {
+        if (role != UserRole.CUSTOMER && role != UserRole.SAHAYAK) {
+            throw ApiException.badRequest("Only customer and Sahayak accounts can be created here");
+        }
+        String name = requireName(rawName);
+        String mobile = Validation.requireIndianMobile(rawMobile);
+        String email = Validation.requireEmail(rawEmail);
+        Validation.requirePassword(rawPassword);
+        ensureAvailable(mobile, email);
+        User user = new User(role, name, mobile, email, passwordEncoder.encode(rawPassword));
+        assignDisplayId(user);
+        user.markProfileIncomplete();
+        if (role == UserRole.CUSTOMER) {
+            user.setCustomerLocation(trimOrNull(address), null, null);
+        } else {
+            if (categoryId == null || categoryId.isBlank() || categoryId.trim().length() > 64) {
+                throw ApiException.badRequest("Choose a Sahayak category");
+            }
+            user.setPartnerDetails(categoryId.trim(), trimOrNull(shopName), trimOrNull(address),
+                    null, null, null);
+            user.awaitApproval();
+        }
+        return users.save(user);
+    }
+
+    @Transactional
+    public User updateProfileFromAdmin(UUID userId, UserRole role, String rawName, String rawEmail,
+                                       String shopName, String address) {
+        User user = users.findById(userId)
+                .filter(account -> !account.isErased() && account.getRole() == role)
+                .orElseThrow(() -> ApiException.notFound("Account not found"));
+        String name = rawName == null ? null : requireName(rawName);
+        String email = rawEmail == null || rawEmail.isBlank() ? null : Validation.requireEmail(rawEmail);
+        if (email != null && !email.equalsIgnoreCase(user.getEmail())
+                && users.existsByEmailAndIdNot(email, userId)) {
+            throw ApiException.conflict("This email is already linked to another account");
+        }
+        user.updateDetails(name, email, trimOrNull(shopName), trimOrNull(address), null, null);
+        return user;
     }
 
     private void requireVerifiedMobile(String phoneToken, String mobile) {
@@ -228,10 +273,24 @@ public class AuthService {
         String name = identity.name() == null || identity.name().isBlank()
                 ? identity.email() : requireName(identity.name());
         User user = User.fromGoogle(role, name, identity.email(), identity.sub());
+        assignDisplayId(user);
         if (role == UserRole.SAHAYAK) {
             user.awaitApproval();
         }
         return user;
+    }
+
+    private void assignDisplayId(User user) {
+        String prefix;
+        long sequence;
+        if (user.getRole() == UserRole.CUSTOMER) {
+            prefix = "C";
+            sequence = users.nextCustomerDisplayId();
+        } else {
+            prefix = "S";
+            sequence = users.nextSahayakDisplayId();
+        }
+        user.assignDisplayId(prefix + sequence);
     }
 
     @Transactional(readOnly = true)

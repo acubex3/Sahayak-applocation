@@ -10,6 +10,7 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import com.sahayak.common.error.ApiException;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -27,7 +28,7 @@ public class PaymentOrder {
         BOOKING, COMMISSION_SETTLEMENT, SUBSCRIPTION,
         LIVE_WORK_POST_SUBSCRIPTION, LIVE_WORK_ACCEPT_SUBSCRIPTION
     }
-    public enum Status { CREATED, PAID, REFUND_PENDING, REFUNDED, REFUND_FAILED, FAILED }
+    public enum Status { CREATED, PAID, REFUND_PENDING, REFUNDED, REFUND_FAILED, FAILED, CANCELLED }
 
     @Id
     private UUID id;
@@ -104,6 +105,14 @@ public class PaymentOrder {
         this.failureReason = reason == null ? "Payment verification failed"
                 : reason.substring(0, Math.min(reason.length(), 500));
         this.status = Status.FAILED;
+    }
+
+    public void cancel() {
+        if (status != Status.CREATED) {
+            throw ApiException.conflict("Only an unpaid payment order can be cancelled");
+        }
+        this.failureReason = "Cancelled by user";
+        this.status = Status.CANCELLED;
     }
 
     public void markRefund(String refundId, String providerStatus) {

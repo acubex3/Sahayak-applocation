@@ -68,7 +68,8 @@ Future<PaymentRecord?> showRazorpayCheckout(
     PaymentPurpose.commissionSettlement => 'COMMISSION_SETTLEMENT',
     PaymentPurpose.subscription => 'SUBSCRIPTION',
     PaymentPurpose.liveWorkPostSubscription => 'LIVE_WORK_POST_SUBSCRIPTION',
-    PaymentPurpose.liveWorkAcceptSubscription => 'LIVE_WORK_ACCEPT_SUBSCRIPTION',
+    PaymentPurpose.liveWorkAcceptSubscription =>
+      'LIVE_WORK_ACCEPT_SUBSCRIPTION',
   };
   var paymentSubmitted = false;
   String? localOrderId;
@@ -88,7 +89,8 @@ Future<PaymentRecord?> showRazorpayCheckout(
       );
       return record;
     }
-    final isSubscription = purpose == PaymentPurpose.subscription ||
+    final isSubscription =
+        purpose == PaymentPurpose.subscription ||
         purpose == PaymentPurpose.liveWorkPostSubscription ||
         purpose == PaymentPurpose.liveWorkAcceptSubscription;
     await showPaymentAlert(
@@ -116,14 +118,17 @@ Future<PaymentRecord?> showRazorpayCheckout(
       idempotencyKey: idempotencyKey,
     );
     final order = orderResponse['data'] as Map<String, dynamic>;
-    localOrderId = order['id'] as String;
+    final orderId = order['id'] as String;
+    localOrderId = orderId;
     final gatewayOrderId = order['orderId'] as String;
     final orderAmount = (order['amountInr'] as num).toInt();
     final publicKeyId = order['publicKeyId'] as String?;
     if (publicKeyId == null ||
         publicKeyId.isEmpty ||
         publicKeyId != AppConfig.runtimeRazorpayKeyId) {
-      throw StateError('The payment order key does not match the configured gateway.');
+      throw StateError(
+        'The payment order key does not match the configured gateway.',
+      );
     }
     fallbackRecord = PaymentRecord.fromJson(order);
     if (orderAmount <= 0 || gatewayOrderId.isEmpty) {
@@ -147,10 +152,23 @@ Future<PaymentRecord?> showRazorpayCheckout(
         }
       },
     );
-    if (result.status != PaymentStatus.paid) {
+    if (result.status == PaymentStatus.cancelled ||
+        result.status == PaymentStatus.failed) {
+      try {
+        await api.post(ApiEndpoints.paymentOrderCancel(orderId));
+        await ref.read(paymentHistoryProvider.notifier).refresh();
+      } on AppException catch (error) {
+        if (context.mounted) {
+          await showPaymentAlert(
+            'Could not close payment order',
+            error.message,
+          );
+        }
+        return null;
+      }
       if (context.mounted && result.status == PaymentStatus.cancelled) {
         showToast(context, 'Payment cancelled. No payment was recorded.');
-      } else if (result.status == PaymentStatus.failed) {
+      } else if (context.mounted) {
         await showPaymentAlert(
           'Payment failed',
           'Payment could not be completed. No subscription was activated.',
@@ -158,6 +176,7 @@ Future<PaymentRecord?> showRazorpayCheckout(
       }
       return null;
     }
+    if (result.status != PaymentStatus.paid) return null;
     paymentSubmitted = true;
     final paymentId = result.paymentId;
     final signature = result.signature;

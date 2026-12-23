@@ -55,6 +55,17 @@ public class AdminController {
                               @NotNull @Min(0) @Max(50000) Integer price) {}
     public record PartnerCredentialsRequest(@Size(max = 32) String mobile,
                                             @Size(max = 72) String password) {}
+    public record CreatePartnerRequest(@NotBlank @Size(max = 120) String name,
+                                       @NotBlank @Size(max = 32) String mobile,
+                                       @NotBlank @Size(max = 255) String email,
+                                       @NotBlank @Size(max = 72) String password,
+                                       @NotBlank @Size(max = 64) String categoryId,
+                                       @Size(max = 120) String shopName,
+                                       @Size(max = 255) String address) {}
+    public record PartnerProfileRequest(@NotBlank @Size(max = 120) String name,
+                                        @NotBlank @Size(max = 255) String email,
+                                        @Size(max = 120) String shopName,
+                                        @Size(max = 255) String address) {}
 
     public record NotificationBroadcastRequest(
             @NotNull NotificationAudience audience,
@@ -105,6 +116,24 @@ public class AdminController {
                                                   @RequestParam(required = false) String status) {
         access.require(admin, PARTNER_WORKSPACES);
         return ApiResponse.ok(service.list(status));
+    }
+
+    @PostMapping("/partners")
+    public ApiResponse<PartnerDto> createPartner(@AuthenticationPrincipal AdminPrincipal admin,
+                                                 @Valid @RequestBody CreatePartnerRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(service.create(admin, request.name(), request.mobile(), request.email(),
+                request.password(), request.categoryId(), request.shopName(), request.address()),
+                "Sahayak account created pending mobile verification and admin approval");
+    }
+
+    @PutMapping("/partners/{id}/profile")
+    public ApiResponse<PartnerDto> updatePartnerProfile(@AuthenticationPrincipal AdminPrincipal admin,
+                                                        @PathVariable UUID id,
+                                                        @Valid @RequestBody PartnerProfileRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(service.updateProfile(admin, id, request.name(), request.email(),
+                request.shopName(), request.address()), "Sahayak profile updated");
     }
 
     @GetMapping("/categories")

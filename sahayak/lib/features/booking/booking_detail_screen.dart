@@ -3,7 +3,6 @@ import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/errors/app_exceptions.dart';
 import '../../core/services/calling_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -17,7 +16,6 @@ import '../../data/booking_store.dart';
 import '../../data/providers.dart';
 import '../../data/models.dart';
 import '../search/result_filters.dart';
-import '../payments/razorpay_checkout_sheet.dart';
 import 'booking_widgets.dart';
 import 'invoice_button.dart';
 
@@ -241,51 +239,11 @@ class BookingDetailScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Online payment required', style: AppText.title),
+                  const Text('Pay your Sahayak directly', style: AppText.title),
                   const SizedBox(height: 4),
                   Text(
-                    'Pay ${rupees(b.finalAmount)} securely through SAHAYAK. The backend verifies payment before recording it.',
+                    'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} after the service, using cash or UPI. SAHAYAK does not collect regular booking charges.',
                     style: AppText.caption,
-                  ),
-                  const SizedBox(height: 12),
-                  AppButton(
-                    label: 'Pay securely',
-                    icon: Icons.lock_outline,
-                    onPressed: () async {
-                      final profile = ref.read(userProfileProvider).valueOrNull;
-                      if (profile == null) {
-                        showToast(context, 'Your profile is still loading.');
-                        return;
-                      }
-                      final record = await showRazorpayCheckout(
-                        context,
-                        ref,
-                        purpose: PaymentPurpose.booking,
-                        title: 'Booking ${b.reference}',
-                        amountInr: b.finalAmount,
-                        userName: profile.fullName,
-                        userEmail: profile.email,
-                        userPhone: profile.mobile,
-                        referenceLabel: b.id,
-                      );
-                      if (record?.status != PaymentStatus.paid ||
-                          !context.mounted) {
-                        return;
-                      }
-                      try {
-                        await store.refresh();
-                        if (context.mounted) {
-                          showToast(context, 'Payment verified successfully.');
-                        }
-                      } on AppException catch (error) {
-                        if (context.mounted) {
-                          showToast(
-                            context,
-                            'Payment was verified, but booking status could not refresh: ${error.message}',
-                          );
-                        }
-                      }
-                    },
                   ),
                 ],
               ),
@@ -348,38 +306,22 @@ class BookingDetailScreen extends ConsumerWidget {
             BillSummary(details: b.completion!, completedAt: b.completedAt),
             const SizedBox(height: 10),
             SoftCard(
-              color: paidOnline ||
-                      (b.status == BookingStatus.completed &&
-                          b.paymentStatus == 'PAY_AFTER_SERVICE')
-                  ? AppColors.successBg
-                  : AppColors.chip,
+              color: paidOnline ? AppColors.successBg : AppColors.chip,
               borderColor: null,
               child: Row(
                 children: [
                   Icon(
-                    paidOnline ||
-                            (b.status == BookingStatus.completed &&
-                                b.paymentStatus == 'PAY_AFTER_SERVICE')
+                    paidOnline
                         ? Icons.check_circle
-                        : paymentRequired
-                            ? Icons.lock_outline
-                            : Icons.handshake_outlined,
-                    color: paidOnline ||
-                            (b.status == BookingStatus.completed &&
-                                b.paymentStatus == 'PAY_AFTER_SERVICE')
-                        ? AppColors.success
-                        : AppColors.primary,
+                        : Icons.handshake_outlined,
+                    color: paidOnline ? AppColors.success : AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       paidOnline
                           ? 'Payment of ${rupees(b.finalAmount)} was verified by SAHAYAK.'
-                          : paymentRequired
-                              ? 'Payment of ${rupees(b.finalAmount)} is due through the SAHAYAK app.'
-                              : b.status == BookingStatus.completed
-                                  ? 'Paid ${rupees(b.finalAmount)} directly to ${b.sahayakName}'
-                                  : 'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} (cash or UPI)',
+                          : 'Settle ${rupees(b.finalAmount)} directly with ${b.sahayakName} using cash or UPI. SAHAYAK does not collect this payment.',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

@@ -1,31 +1,78 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/l10n/l10n.dart';
 
+import '../../core/errors/app_exceptions.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
+import '../../data/app_data_providers.dart';
 
-class LegalPoliciesScreen extends StatelessWidget {
+class LegalPoliciesScreen extends ConsumerWidget {
   const LegalPoliciesScreen({super.key, this.initialSection});
   final String? initialSection;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final publishedState = ref.watch(publishedPolicyContentProvider);
+    final published = publishedState.valueOrNull ?? const [];
+    final usedPublishedIds = <String>{};
+
+    PublishedPolicyContent? publishedSection(String key) {
+      for (final section in published) {
+        if (!usedPublishedIds.contains(section.id) &&
+            _policySectionKey(section) == key) {
+          usedPublishedIds.add(section.id);
+          return section;
+        }
+      }
+      return null;
+    }
+
+    final privacy = publishedSection('privacy');
+    final terms = publishedSection('terms');
+    final location = publishedSection('location');
+    final payment = publishedSection('payment');
+    final refund = publishedSection('refund');
+    final subscription = publishedSection('subscription');
+
     return Scaffold(
       body: ScrollPage(
+        onRefresh: () async {
+          await runUserAction(context, () async {
+            ref.invalidate(publishedPolicyContentProvider);
+            await ref.read(publishedPolicyContentProvider.future);
+          });
+        },
         children: [
           const PageHeader(
             title: 'Policies & Transparency',
             subtitle: 'How SAHAYAK handles data, payments & bookings',
           ),
           const SizedBox(height: 12),
+          if (publishedState.isLoading)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (publishedState.hasError)
+            _PublishedPolicyLoadNotice(
+              error: publishedState.error!,
+              onRetry: () async {
+                await runUserAction(context, () async {
+                  ref.invalidate(publishedPolicyContentProvider);
+                  await ref.read(publishedPolicyContentProvider.future);
+                });
+              },
+            ),
           _PolicySection(
             icon: Icons.policy_outlined,
-            title: 'Privacy Policy',
+            title: privacy?.title ?? 'Privacy Policy',
             initiallyExpanded:
                 initialSection == null || initialSection == 'privacy',
-            body: '''
+            body: privacy?.content ?? '''
 1. Information We Collect
 - Account details: Full name, date of birth, Indian mobile number, and email address for authentication, OTP verification, age check and booking communication. Only users aged 18 and above may use SAHAYAK.
 - Profile & verification media: Profile photos (cropped and compressed) and Sahayak identity documents stored securely in private storage.
@@ -52,9 +99,9 @@ class LegalPoliciesScreen extends StatelessWidget {
           ),
           _PolicySection(
             icon: Icons.gavel_outlined,
-            title: 'Terms & Conditions',
+            title: terms?.title ?? 'Terms & Conditions',
             initiallyExpanded: initialSection == 'terms',
-            body: '''
+            body: terms?.content ?? '''
 1. Marketplace Role
 - SAHAYAK connects customers with independent service professionals ("Sahayaks").
 - Bookings follow a verified lifecycle with Start OTP and Completion OTP confirmation at the doorstep.
@@ -66,9 +113,9 @@ class LegalPoliciesScreen extends StatelessWidget {
           ),
           _PolicySection(
             icon: Icons.my_location_outlined,
-            title: 'Location Permission & Usage',
+            title: location?.title ?? 'Location Permission & Usage',
             initiallyExpanded: initialSection == 'location',
-            body: '''
+            body: location?.content ?? '''
 - Location permission is requested only when you use location-dependent features (such as detecting your service address, finding nearby Sahayaks, or live travel tracking).
 - We explain why location access is needed before showing the system permission prompt.
 - Live Sahayak location sharing is active strictly while a booking is in the "On the way" stage and stops automatically upon arrival or cancellation.
@@ -76,28 +123,93 @@ class LegalPoliciesScreen extends StatelessWidget {
           ),
           _PolicySection(
             icon: Icons.payments_outlined,
-            title: 'Payment Policy',
+            title: payment?.title ?? 'Payment Policy',
             initiallyExpanded: initialSection == 'payment',
-            body: '''
-- Online payments are currently unavailable. Secure payment verification must be configured before payments can be enabled.''',
+            body: payment?.content ?? '''
+- Customers pay Sahayaks directly for regular bookings after service completion. SAHAYAK does not collect regular booking charges or commission.
+- Sahayak subscriptions and paid Live Work access are billed through the configured payment provider.
+- Each Sahayak gets three free regular booking acceptances and three free Live Work acceptances. A subscription is required for further acceptances in that service.''',
           ),
           _PolicySection(
             icon: Icons.assignment_return_outlined,
-            title: 'Cancellation & Refund Policy',
+            title: refund?.title ?? 'Cancellation & Refund Policy',
             initiallyExpanded: initialSection == 'refund',
-            body: '''
+            body: refund?.content ?? '''
 - Customers may cancel a booking before the service starts (Pending, Accepted, On the way, or Arrived stages).
 - Cancelled time slots are immediately released back into the Sahayak's availability calendar.
 - If an online booking payment was collected prior to cancellation, eligible refunds are processed back to the original payment method per Razorpay settlement timelines (typically 5-7 business days).''',
           ),
           _PolicySection(
             icon: Icons.percent_outlined,
-            title: 'Commission & Subscription Policy',
+            title: subscription?.title ?? 'Subscription Policy',
             initiallyExpanded: initialSection == 'commission',
-            body: '''
-- Subscription plans are currently unavailable. Pricing and access will be shown when the subscription service is available.''',
+            body: subscription?.content ?? '''
+- Sahayak subscription plans are billed separately from direct customer booking payments.
+- The first three regular booking acceptances and the first three Live Work acceptances are free separately per account. Their quotas are not shared; paid access is required after each free quota is used.''',
           ),
+          for (final section in published)
+            if (!usedPublishedIds.contains(section.id))
+              _PolicySection(
+                icon: Icons.policy_outlined,
+                title: section.title,
+                initiallyExpanded: initialSection == section.id,
+                body: section.content,
+              ),
         ],
+      ),
+    );
+  }
+}
+
+String? _policySectionKey(PublishedPolicyContent section) {
+  final key = '${section.id} ${section.title}'.toLowerCase();
+  if (key.contains('privacy')) return 'privacy';
+  if (key.contains('term') || key.contains('condition')) return 'terms';
+  if (key.contains('location')) return 'location';
+  if (key.contains('payment')) return 'payment';
+  if (key.contains('refund') || key.contains('cancel')) return 'refund';
+  if (key.contains('subscription') || key.contains('commission')) {
+    return 'subscription';
+  }
+  return null;
+}
+
+class _PublishedPolicyLoadNotice extends StatelessWidget {
+  const _PublishedPolicyLoadNotice({
+    required this.error,
+    required this.onRetry,
+  });
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final exception = error;
+    final message = exception is AppException
+        ? exception.message
+        : 'Please try again later.';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.errorBg,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline, color: AppColors.error, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Could not load published policy updates. $message Showing the built-in policy copy.',
+                style: AppText.caption,
+              ),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }
@@ -131,7 +243,10 @@ class _PolicySection extends StatelessWidget {
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
             initiallyExpanded: initiallyExpanded,
-            tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 2,
+            ),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             leading: Container(
@@ -145,10 +260,7 @@ class _PolicySection extends StatelessWidget {
             ),
             title: Text(title, style: AppText.title),
             children: [
-              Text(
-                body.trim(),
-                style: AppText.body.copyWith(height: 1.5),
-              ),
+              Text(body.trim(), style: AppText.body.copyWith(height: 1.5)),
             ],
           ),
         ),

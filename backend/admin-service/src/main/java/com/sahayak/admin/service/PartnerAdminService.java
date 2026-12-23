@@ -112,6 +112,22 @@ public class PartnerAdminService {
     }
 
     @Transactional
+    public PartnerDto create(AdminPrincipal admin, String name, String mobile, String email, String password,
+                             String categoryId, String shopName, String address) {
+        PartnerDto partner = partners.createFromAdmin(name, mobile, email, password, categoryId, shopName, address);
+        record(admin, "PARTNER_CREATED", partner.id(), "Created pending Sahayak account");
+        return partner;
+    }
+
+    @Transactional
+    public PartnerDto updateProfile(AdminPrincipal admin, UUID partnerId, String name, String email,
+                                    String shopName, String address) {
+        PartnerDto partner = partners.updateProfile(partnerId, name, email, shopName, address);
+        record(admin, "PARTNER_PROFILE_UPDATED", partnerId, "Updated profile details");
+        return partner;
+    }
+
+    @Transactional
     public void erase(AdminPrincipal admin, UUID partnerId) {
         partners.erase(partnerId);
         record(admin, "PARTNER_ERASED", partnerId, "Personal account data erased");

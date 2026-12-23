@@ -21,6 +21,8 @@ class ProfileHeaderCard extends StatelessWidget {
     this.verifiedBadge = false,
     this.photoPath,
     this.onEdit,
+    this.displayId,
+    this.displayIdLabel,
   });
 
   final String name;
@@ -30,6 +32,8 @@ class ProfileHeaderCard extends StatelessWidget {
   final bool verifiedBadge;
   final String? photoPath;
   final VoidCallback? onEdit;
+  final String? displayId;
+  final String? displayIdLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +111,19 @@ class ProfileHeaderCard extends StatelessWidget {
               ),
             ],
           ),
+          if (displayId?.isNotEmpty == true) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${displayIdLabel ?? 'ID'}: $displayId',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: Color(0xFFDDEFD8),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
           const SizedBox(height: 12),

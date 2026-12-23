@@ -39,9 +39,26 @@ public class CustomerAdminController {
 
     public record CredentialsRequest(@Size(max = 32) String mobile, @Size(max = 72) String password) {
     }
+    public record CreateRequest(@NotBlank @Size(max = 120) String name,
+                                @NotBlank @Size(max = 32) String mobile,
+                                @NotBlank @Size(max = 255) String email,
+                                @NotBlank @Size(max = 72) String password,
+                                @Size(max = 255) String address) {}
+    public record ProfileRequest(@NotBlank @Size(max = 120) String name,
+                                 @NotBlank @Size(max = 255) String email,
+                                 @Size(max = 255) String address) {}
 
     private final CustomerAdminService customers;
     private final AdminAccess access;
+
+    @PostMapping
+    public ApiResponse<CustomerView> create(@AuthenticationPrincipal AdminPrincipal admin,
+                                            @Valid @RequestBody CreateRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(customers.create(admin, new CustomerAdminService.CreateCustomerRequest(
+                request.name(), request.mobile(), request.email(), request.password(), request.address())),
+                "Customer account created; mobile verification is required");
+    }
 
     @GetMapping
     public ApiResponse<List<CustomerView>> list(@AuthenticationPrincipal AdminPrincipal admin) {
@@ -71,6 +88,15 @@ public class CustomerAdminController {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         return ApiResponse.ok(customers.updateCredentials(admin, id, request.mobile(), request.password()),
                 "Customer credentials updated");
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/profile")
+    public ApiResponse<CustomerView> updateProfile(@AuthenticationPrincipal AdminPrincipal admin,
+                                                   @PathVariable UUID id,
+                                                   @Valid @RequestBody ProfileRequest request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(customers.updateProfile(admin, id, request.name(), request.email(),
+                request.address()), "Customer profile updated");
     }
 
     @DeleteMapping("/{id}")

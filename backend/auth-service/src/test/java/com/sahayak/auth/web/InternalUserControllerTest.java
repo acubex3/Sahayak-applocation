@@ -41,6 +41,7 @@ class InternalUserControllerTest {
     void customerDirectoryRequiresInternalTokenAndReturnsVerifiedStatus() {
         UUID id = UUID.randomUUID();
         when(customer.getId()).thenReturn(id);
+        when(customer.getDisplayId()).thenReturn("C1");
         when(customer.getName()).thenReturn("Asha Kumar");
         when(customer.getMobile()).thenReturn("9876543210");
         when(customer.getEmail()).thenReturn("asha@example.com");
@@ -55,6 +56,7 @@ class InternalUserControllerTest {
 
         assertEquals(1, result.data().size());
         assertEquals(id, result.data().get(0).id());
+        assertEquals("C1", result.data().get(0).displayId());
         assertEquals(true, result.data().get(0).mobileVerified());
         verify(users).findByRoleAndErasedAtIsNullOrderByCreatedAtDesc(UserRole.CUSTOMER);
     }
@@ -102,6 +104,21 @@ class InternalUserControllerTest {
 
         assertEquals(activeIds, result.data());
         verify(users).findActiveIdsByRole(UserRole.CUSTOMER);
+    }
+
+    @Test
+    void displayIdDirectoryReturnsCodesForRequestedAccounts() {
+        UUID id = UUID.randomUUID();
+        when(customer.getId()).thenReturn(id);
+        when(customer.getDisplayId()).thenReturn("S1");
+        when(customer.getRole()).thenReturn(UserRole.SAHAYAK);
+        when(users.findAllById(List.of(id))).thenReturn(List.of(customer));
+
+        var result = controller().displayIds("internal-secret", List.of(id));
+
+        assertEquals(1, result.data().size());
+        assertEquals("S1", result.data().get(0).displayId());
+        assertEquals(UserRole.SAHAYAK, result.data().get(0).role());
     }
 
     @Test

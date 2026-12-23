@@ -13,6 +13,7 @@ public final class PartnerAdminDtos {
 
     public record PartnerView(
             UUID id,
+            String displayId,
             String name,
             String email,
             String mobile,
@@ -31,6 +32,7 @@ public final class PartnerAdminDtos {
         public static PartnerView from(User user) {
             return new PartnerView(
                     user.getId(),
+                    user.getDisplayId(),
                     user.getName(),
                     user.getEmail(),
                     user.getMobile(),

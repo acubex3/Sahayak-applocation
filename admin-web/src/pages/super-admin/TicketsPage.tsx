@@ -95,7 +95,8 @@ export function TicketsPage() {
         t.id.toLowerCase().includes(q) ||
         t.subject.toLowerCase().includes(q) ||
         (t.bookingId || '').toLowerCase().includes(q) ||
-        t.requesterName.toLowerCase().includes(q);
+        t.requesterName.toLowerCase().includes(q) ||
+        (t.requesterDisplayId ?? '').toLowerCase().includes(q);
       const mCat = categoryFilter === 'All' || t.category === categoryFilter;
       const mPri = priorityFilter === 'All' || t.priority === priorityFilter;
       const mStat = statusFilter === 'All' || t.status === statusFilter;
@@ -203,7 +204,9 @@ export function TicketsPage() {
                   </td>
                   <td className="py-3.5 px-3">
                     <p className="font-medium text-gray-800">{t.requesterName}</p>
-                    <p className="text-[11px] text-gray-500">{t.requesterType}</p>
+                    <p className="text-[11px] text-gray-500">
+                      {t.requesterType}{t.requesterDisplayId ? ` · ${t.requesterDisplayId}` : ''}
+                    </p>
                   </td>
                   <td className="py-3.5 px-3 font-medium text-gray-700">{t.bookingId || '—'}</td>
                   <td className="py-3.5 px-3">

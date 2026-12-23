@@ -31,6 +31,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/internal/v1/admin/live-job-categories/import").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/my-posted",
                                 "/api/v1/live-jobs/my-work", "/api/v1/live-jobs/*/applicants")
                         .hasAnyRole("CUSTOMER", "SAHAYAK")

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
@@ -12,8 +14,13 @@ import '../../data/providers.dart';
 import '../booking/booking_widgets.dart';
 
 class _Rate {
-  const _Rate(this.title, this.subtitle, this.price, this.id,
-      {this.isPending = false});
+  const _Rate(
+    this.title,
+    this.subtitle,
+    this.price,
+    this.id, {
+    this.isPending = false,
+  });
   factory _Rate.fromJson(Map<String, dynamic> json, {bool isPending = false}) =>
       _Rate(
         json['title'] as String,
@@ -52,12 +59,9 @@ final _ratesProvider = FutureProvider.autoDispose<_Rates>((ref) async {
   final response = await ref.read(apiClientProvider).get(ApiEndpoints.myRates);
   final data = response['data'] as Map<String, dynamic>;
   List<_Rate> parse(String key) => [
-        for (final item in data[key] as List)
-          _Rate.fromJson(
-            item as Map<String, dynamic>,
-            isPending: key == 'pending',
-          ),
-      ];
+    for (final item in data[key] as List)
+      _Rate.fromJson(item as Map<String, dynamic>, isPending: key == 'pending'),
+  ];
   return _Rates(parse('approved'), parse('pending'));
 });
 
@@ -123,31 +127,81 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
   Future<void> _editRate(_Rate? rate) async {
     if (_saving) return;
     final titleController = TextEditingController(text: rate?.title ?? '');
-    final subtitleController =
-        TextEditingController(text: rate?.subtitle ?? '');
-    final priceController =
-        TextEditingController(text: rate == null ? '' : '${rate.price}');
+    final subtitleController = TextEditingController(
+      text: rate?.subtitle ?? '',
+    );
+    final priceController = TextEditingController(
+      text: rate == null ? '' : '${rate.price}',
+    );
+    var error = '';
     final result = await showDialog<_RateDraft>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          var error = '';
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: Text(
-                rate == null ? 'Add your service' : 'Update service price'),
-            content: SingleChildScrollView(
+          return Dialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          color: AppColors.chip,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.home_repair_service_outlined,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              rate == null
+                                  ? 'Add your service'
+                                  : 'Update service price',
+                              style: AppText.h2,
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Customers pay you directly after the work.',
+                              style: AppText.caption,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
                   if (rate == null)
                     AppTextField(
                       hint: 'Service name',
                       controller: titleController,
                       icon: Icons.build_outlined,
+                      maxLength: 160,
                     ),
                   if (rate == null) const SizedBox(height: 10),
                   if (rate == null)
@@ -155,6 +209,7 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                       hint: 'Short description (optional)',
                       controller: subtitleController,
                       icon: Icons.notes_rounded,
+                      maxLength: 255,
                     ),
                   if (rate == null) const SizedBox(height: 10),
                   AppTextField(
@@ -162,6 +217,7 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                     controller: priceController,
                     icon: Icons.currency_rupee_rounded,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   ),
                   if (error.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -173,37 +229,92 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.chip,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Enter a clear price from ₹0 to ₹50,000. '
+                            'Sahayak does not charge commission on this work.',
+                            style: AppText.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Cancel',
+                          variant: AppButtonVariant.outline,
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppButton(
+                          label: rate == null ? 'Add service' : 'Save price',
+                          onPressed: () {
+                            final title =
+                                rate?.title ?? titleController.text.trim();
+                            final subtitle =
+                                rate?.subtitle ??
+                                subtitleController.text.trim();
+                            final price = int.tryParse(
+                              priceController.text.trim(),
+                            );
+                            if (title.isEmpty ||
+                                rate == null && title.length > 160) {
+                              setDialogState(
+                                () => error = 'Enter a valid service name.',
+                              );
+                              return;
+                            }
+                            if (rate == null && subtitle.length > 255) {
+                              setDialogState(
+                                () => error =
+                                    'Keep the description under 255 characters.',
+                              );
+                              return;
+                            }
+                            if (price == null || price < 0 || price > 50000) {
+                              setDialogState(
+                                () =>
+                                    error = 'Enter a price from ₹0 to ₹50,000.',
+                              );
+                              return;
+                            }
+                            Navigator.pop(
+                              ctx,
+                              _RateDraft(
+                                title: title,
+                                subtitle: subtitle,
+                                price: price,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              AppButton(
-                label: rate == null ? 'Add service' : 'Save price',
-                onPressed: () {
-                  final title = rate?.title ?? titleController.text.trim();
-                  final subtitle =
-                      rate?.subtitle ?? subtitleController.text.trim();
-                  final price = int.tryParse(priceController.text.trim());
-                  if (title.isEmpty) {
-                    setDialogState(() => error = 'Enter a service name.');
-                    return;
-                  }
-                  if (price == null || price < 0 || price > 50000) {
-                    setDialogState(
-                        () => error = 'Enter a price from ₹0 to ₹50,000.');
-                    return;
-                  }
-                  Navigator.pop(
-                    ctx,
-                    _RateDraft(title: title, subtitle: subtitle, price: price),
-                  );
-                },
-              ),
-            ],
           );
         },
       ),
@@ -213,17 +324,25 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
     priceController.dispose();
     if (result == null || !mounted) return;
     setState(() => _saving = true);
-    final success = await runBookingAction(context, () async {
-      await ref.read(apiClientProvider).post(ApiEndpoints.myRates, body: {
-        'title': result.title,
-        'subtitle': result.subtitle,
-        'price': result.price,
-      });
-      ref.invalidate(_ratesProvider);
-    },
-        success: rate == null
-            ? 'Service added and price saved.'
-            : 'Service price updated.');
+    final success = await runBookingAction(
+      context,
+      () async {
+        await ref
+            .read(apiClientProvider)
+            .post(
+              ApiEndpoints.myRates,
+              body: {
+                'title': result.title,
+                'subtitle': result.subtitle,
+                'price': result.price,
+              },
+            );
+        ref.invalidate(_ratesProvider);
+      },
+      success: rate == null
+          ? 'Service added and price saved.'
+          : 'Service price updated.',
+    );
     if (!mounted) return;
     setState(() => _saving = false);
     if (!success) ref.invalidate(_ratesProvider);
@@ -253,16 +372,20 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                           color: AppColors.chip,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.price_change_outlined,
-                            color: AppColors.primary),
+                        child: const Icon(
+                          Icons.price_change_outlined,
+                          color: AppColors.primary,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       const Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Your services & prices',
-                                style: AppText.title),
+                            Text(
+                              'Your services & prices',
+                              style: AppText.title,
+                            ),
                             SizedBox(height: 4),
                             Text(
                               'Set and update the prices customers will see.',
@@ -279,7 +402,14 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                   label: 'Add service',
                   icon: Icons.add_rounded,
                   variant: AppButtonVariant.outline,
-                  onPressed: _saving ? null : () => _editRate(null),
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          final added = await context.push<bool>(
+                            '/p/add-service',
+                          );
+                          if (added == true) ref.invalidate(_ratesProvider);
+                        },
                 ),
                 const SizedBox(height: 12),
                 if (data.approved.isEmpty && data.pending.isEmpty)
@@ -297,10 +427,7 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                       style: AppText.caption,
                     ),
                   ),
-                for (final rate in <_Rate>[
-                  ...data.approved,
-                  ...data.pending,
-                ])
+                for (final rate in <_Rate>[...data.approved, ...data.pending])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: SoftCard(
@@ -334,14 +461,13 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                             onPressed: _saving
                                 ? null
                                 : rate.isPending
-                                    ? () => _approveRate(rate)
-                                    : () => _editRate(rate),
+                                ? () => _approveRate(rate)
+                                : () => _editRate(rate),
                           );
                           final deleteButton = IconButton(
                             tooltip: 'Delete service',
                             visualDensity: VisualDensity.compact,
-                            onPressed:
-                                _saving ? null : () => _deleteRate(rate),
+                            onPressed: _saving ? null : () => _deleteRate(rate),
                             icon: const Icon(
                               Icons.delete_outline,
                               color: AppColors.error,

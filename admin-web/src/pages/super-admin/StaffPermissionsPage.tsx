@@ -71,6 +71,20 @@ export function StaffPermissionsPage() {
     }
   };
 
+  const remove = async (member: StaffDto) => {
+    if (!window.confirm(`Permanently delete staff account ${member.email}?`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      await httpClient.delete(`${API_ENDPOINTS.ADMIN.STAFF}/${member.id}`);
+      setStaff((previous) => previous.filter((item) => item.id !== member.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete staff');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -96,8 +110,11 @@ export function StaffPermissionsPage() {
                 </td>
                 <td className="p-3">{member.status}</td>
                 <td className="p-3">{member.lastLoginAt ? new Date(member.lastLoginAt).toLocaleString('en-IN') : 'Never'}</td>
-                <td className="p-3">
-                  {!member.primaryOwner && <Button size="sm" variant="outline" disabled={busy} onClick={() => void update(member, { status: member.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}>{member.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Button>}
+                <td className="p-3 flex gap-2">
+                  {!member.primaryOwner && <>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void update(member, { status: member.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}>{member.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Button>
+                    <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => void remove(member)}>Delete</Button>
+                  </>}
                 </td>
               </tr>
             ))}

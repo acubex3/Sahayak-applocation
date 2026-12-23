@@ -8,11 +8,10 @@ import com.sahayak.booking.client.RazorpayClient;
 import com.sahayak.booking.client.RazorpayClient.PaymentVerification;
 import com.sahayak.booking.client.RazorpayClient.RefundResponse;
 import com.sahayak.booking.domain.Booking;
-import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.BookingStatus;
+import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.PaymentOrder;
 import com.sahayak.booking.repository.BookingRepository;
-import com.sahayak.booking.repository.PartnerLinkRepository;
 import com.sahayak.booking.repository.PaymentOrderRepository;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.PaymentDtos.CreateOrderRequest;
@@ -35,12 +34,10 @@ import java.util.UUID;
 
 @Service
 public class PaymentService {
-    private static final double COMMISSION_RATE = 0.10;
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     private final PaymentOrderRepository orders;
     private final BookingRepository bookings;
-    private final PartnerLinkRepository partnerLinks;
     private final PaymentConfigClient paymentConfig;
     private final RazorpayClient razorpay;
     private final SubscriptionPlanService subscriptionPlans;
@@ -51,14 +48,13 @@ public class PaymentService {
     private final ObjectMapper objectMapper;
 
     public PaymentService(PaymentOrderRepository orders, BookingRepository bookings,
-                          PartnerLinkRepository partnerLinks, PaymentConfigClient paymentConfig,
+                          PaymentConfigClient paymentConfig,
                           RazorpayClient razorpay, SubscriptionPlanService subscriptionPlans,
                           LiveWorkSubscriptionPlanService liveWorkSubscriptionPlans,
                           PartnerAccessService partnerAccess, UserAccessService userAccess,
                           Clock clock, ObjectMapper objectMapper) {
         this.orders = orders;
         this.bookings = bookings;
-        this.partnerLinks = partnerLinks;
         this.paymentConfig = paymentConfig;
         this.razorpay = razorpay;
         this.subscriptionPlans = subscriptionPlans;
@@ -73,8 +69,14 @@ public class PaymentService {
         if (idempotencyKey == null || !idempotencyKey.matches("[A-Za-z0-9._:-]{1,128}")) {
             throw ApiException.badRequest("A valid Idempotency-Key header is required");
         }
-        PaymentSettings config = requireOnlineRazorpay();
         PaymentOrder.Purpose purpose = PaymentOrder.Purpose.valueOf(request.purpose());
+        if (purpose == PaymentOrder.Purpose.BOOKING) {
+            throw ApiException.badRequest("Customers pay Sahayaks directly for completed bookings");
+        }
+        if (purpose == PaymentOrder.Purpose.COMMISSION_SETTLEMENT) {
+            throw ApiException.badRequest("Platform commission is not charged on regular bookings");
+        }
+        PaymentSettings config = requireOnlineRazorpay();
         var existing = orders.findByUserIdAndIdempotencyKey(user.id(), idempotencyKey);
         if (existing.isPresent()) {
             PaymentOrder order = existing.get();
@@ -87,7 +89,7 @@ public class PaymentService {
             return PaymentDto.from(order, config.keyId());
         }
         validatePurposeAccess(user, purpose);
-        int amount = amountFor(user, purpose, request.referenceId());
+        int amount = amountFor(purpose, request.referenceId());
         if (amount <= 0 || amount > 500_000) {
             throw ApiException.badRequest("No payable balance is available");
         }
@@ -112,6 +114,34 @@ public class PaymentService {
         return ensureGatewayOrder(order, config, false);
     }
 
+    @Transactional
+    public PaymentDto cancelOrder(AuthUser user, UUID orderId) {
+        PaymentOrder order = orders.findForUpdate(orderId, user.id())
+                .orElseThrow(() -> ApiException.notFound("Payment order not found"));
+        if (order.getStatus() == PaymentOrder.Status.CANCELLED) {
+            return PaymentDto.from(order);
+        }
+        if (order.getStatus() != PaymentOrder.Status.CREATED) {
+            throw ApiException.conflict("Only a pending payment order can be cancelled");
+        }
+        if (order.getGatewayOrderId() != null) {
+            PaymentSettings config = paymentConfig.get();
+            if (config == null || config.keyId() == null || config.keyId().isBlank()
+                    || config.keySecret() == null || config.keySecret().isBlank()) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Payment cancellation is unavailable because gateway credentials are not configured");
+            }
+            requireMatchingKeyMode(config);
+            if (razorpay.hasActivePayments(config.keyId(), config.keySecret(),
+                    order.getGatewayOrderId(), order.getAmountInr())) {
+                throw ApiException.conflict(
+                        "A payment is still processing. Wait for its status to update before cancelling it");
+            }
+        }
+        order.cancel();
+        return PaymentDto.from(order);
+    }
+
     private PaymentDto ensureGatewayOrder(PaymentOrder order, PaymentSettings config, boolean recoverFirst) {
         String receipt = order.getId().toString();
         String gatewayOrderId = null;
@@ -134,10 +164,8 @@ public class PaymentService {
     }
 
     private PaymentOrder findPendingOrder(AuthUser user, PaymentOrder.Purpose purpose, String referenceId) {
-        List<PaymentOrder> pending = purpose == PaymentOrder.Purpose.COMMISSION_SETTLEMENT
-                ? orders.findByUserIdAndPurposeAndStatus(user.id(), purpose, PaymentOrder.Status.CREATED)
-                : orders.findByUserIdAndPurposeAndStatusAndReferenceId(
-                        user.id(), purpose, PaymentOrder.Status.CREATED, referenceId);
+        List<PaymentOrder> pending = orders.findByUserIdAndPurposeAndStatusAndReferenceId(
+                user.id(), purpose, PaymentOrder.Status.CREATED, referenceId);
         if (pending.size() > 1) {
             throw ApiException.conflict("Multiple payment orders are already pending for this item");
         }
@@ -159,6 +187,25 @@ public class PaymentService {
                 throw ApiException.conflict("Payment order has already been completed");
             }
             return PaymentDto.from(order, paymentConfig.get().keyId());
+        }
+        if (order.getStatus() == PaymentOrder.Status.CANCELLED) {
+            PaymentSettings config = paymentConfig.get();
+            if (!"RAZORPAY".equalsIgnoreCase(order.getGateway())
+                    || config == null || config.keyId() == null || config.keyId().isBlank()
+                    || config.keySecret() == null || config.keySecret().isBlank()
+                    || order.getGatewayOrderId() == null
+                    || !RazorpaySignatureVerifier.matches(config.keySecret(), order.getGatewayOrderId(),
+                    request.paymentId(), request.signature())) {
+                throw ApiException.badRequest("Payment signature could not be verified");
+            }
+            requireMatchingKeyMode(config);
+            PaymentVerification verification = razorpay.verifyPayment(config.keyId(), config.keySecret(),
+                    request.paymentId(), order.getGatewayOrderId(), order.getAmountInr());
+            if (verification == PaymentVerification.CONFIRMED) {
+                order.markPaid(request.paymentId(), clock.instant());
+                requestRefund(order, config);
+            }
+            return PaymentDto.from(order, config.keyId());
         }
         if (order.getStatus() == PaymentOrder.Status.FAILED) {
             return PaymentDto.from(order, paymentConfig.get().keyId());
@@ -272,6 +319,18 @@ public class PaymentService {
             }
             return;
         }
+        if (order.getStatus() == PaymentOrder.Status.CANCELLED) {
+            if (!"INR".equals(currency)
+                    || amountPaise != Math.multiplyExact((long) order.getAmountInr(), 100L)) {
+                order.markFailed("Razorpay webhook payment amount or currency did not match the order");
+                log.warn("Razorpay webhook payment mismatch: orderId={}", order.getId());
+                return;
+            }
+            order.markPaid(paymentId, clock.instant());
+            requestRefund(order, config);
+            log.info("Late payment for cancelled order refunded: orderId={}", order.getId());
+            return;
+        }
         if (order.getStatus() != PaymentOrder.Status.CREATED) {
             return;
         }
@@ -378,6 +437,26 @@ public class PaymentService {
                 order.getId(), refund.id(), refund.status());
     }
 
+    private void requestRefund(PaymentOrder order, PaymentSettings config) {
+        if (!"RAZORPAY".equalsIgnoreCase(order.getGateway())
+                || order.getGatewayPaymentId() == null || order.getGatewayPaymentId().isBlank()
+                || config.keyId() == null || config.keyId().isBlank()
+                || config.keySecret() == null || config.keySecret().isBlank()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Payment refund is unavailable because gateway credentials are not configured");
+        }
+        requireMatchingKeyMode(config);
+        RefundResponse refund = razorpay.refundPayment(config.keyId(), config.keySecret(),
+                order.getGatewayPaymentId(), order.getAmountInr(),
+                order.getId().toString(), order.getId().toString());
+        if ("failed".equalsIgnoreCase(refund.status())) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Razorpay could not issue the payment refund");
+        }
+        order.markRefund(refund.id(), refund.status());
+        log.info("Razorpay payment refund requested: orderId={} refundId={} status={}",
+                order.getId(), refund.id(), refund.status());
+    }
+
     private void updateRefundFromWebhook(JsonNode event, String eventType) {
         JsonNode entity = event.path("payload").path("refund").path("entity");
         String refundId = text(entity, "id");
@@ -403,9 +482,11 @@ public class PaymentService {
             throw ApiException.badRequest("Refund webhook amount or payment did not match the booking");
         }
         order.markRefund(refundId, normalizedStatus);
-        bookings.findForUpdate(UUID.fromString(order.getReferenceId())).ifPresent(booking ->
-                booking.setPaymentStatus(order.getStatus() == PaymentOrder.Status.REFUNDED
-                        ? BookingPaymentStatus.REFUNDED : BookingPaymentStatus.REFUND_FAILED));
+        if (order.getPurpose() == PaymentOrder.Purpose.BOOKING) {
+            bookings.findForUpdate(UUID.fromString(order.getReferenceId())).ifPresent(booking ->
+                    booking.setPaymentStatus(order.getStatus() == PaymentOrder.Status.REFUNDED
+                            ? BookingPaymentStatus.REFUNDED : BookingPaymentStatus.REFUND_FAILED));
+        }
     }
 
     private static String text(JsonNode node, String field) {
@@ -450,12 +531,6 @@ public class PaymentService {
     }
 
     private void validatePurposeAccess(AuthUser user, PaymentOrder.Purpose purpose) {
-        if (purpose == PaymentOrder.Purpose.BOOKING && !user.isCustomer()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can pay for bookings");
-        }
-        if (purpose == PaymentOrder.Purpose.COMMISSION_SETTLEMENT && !user.isPartner()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Only partners can settle commissions");
-        }
         if (purpose == PaymentOrder.Purpose.SUBSCRIPTION && !user.isPartner()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only partners can purchase subscriptions");
         }
@@ -469,7 +544,7 @@ public class PaymentService {
         }
     }
 
-    private int amountFor(AuthUser user, PaymentOrder.Purpose purpose, String referenceId) {
+    private int amountFor(PaymentOrder.Purpose purpose, String referenceId) {
         if (purpose == PaymentOrder.Purpose.SUBSCRIPTION) {
             return subscriptionPlans.requirePublished(referenceId).price();
         }
@@ -479,46 +554,6 @@ public class PaymentService {
         if (purpose == PaymentOrder.Purpose.LIVE_WORK_ACCEPT_SUBSCRIPTION) {
             return liveWorkSubscriptionPlans.requirePublished("ACCEPT", referenceId).price();
         }
-        if (purpose == PaymentOrder.Purpose.BOOKING) {
-            UUID bookingId;
-            try {
-                bookingId = UUID.fromString(referenceId);
-            } catch (RuntimeException ex) {
-                throw ApiException.badRequest("A valid booking reference is required");
-            }
-            Booking booking = bookings.findById(bookingId)
-                    .orElseThrow(() -> ApiException.notFound("Booking not found"));
-            if (!booking.getCustomerId().equals(user.id())) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "Booking does not belong to this customer");
-            }
-            if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.DECLINED) {
-                throw ApiException.conflict("This booking is no longer payable");
-            }
-            if (booking.getPaymentStatus() != BookingPaymentStatus.PAYMENT_REQUIRED) {
-                throw ApiException.conflict("Online payment is not required for this booking");
-            }
-            return booking.getCompletionSubmittedAt() == null
-                    ? booking.getBaseAmount() : Math.toIntExact(booking.completionTotal());
-        }
-        return commissionDue(user);
-    }
-
-    private int commissionDue(AuthUser user) {
-        String sahayakId = partnerLinks.findByUserId(user.id())
-                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Partner listing is unavailable"))
-                .getSahayakId();
-        List<Booking> completed = bookings.findBySahayakIdAndStatus(sahayakId, BookingStatus.COMPLETED);
-        int due = 0;
-        for (Booking booking : completed) {
-            int amount = booking.getCompletionServiceAmount() == null
-                    ? booking.getBaseAmount() : booking.getCompletionServiceAmount();
-            amount += booking.getCompletionAdditionalCharges() == null ? 0 : booking.getCompletionAdditionalCharges();
-            amount += booking.getMaterials().stream().mapToInt(line -> line.getAmount()).sum();
-            due += Math.round((float) (amount * COMMISSION_RATE));
-        }
-        int settled = orders.findByUserIdAndPurposeAndStatus(user.id(), PaymentOrder.Purpose.COMMISSION_SETTLEMENT,
-                        PaymentOrder.Status.PAID).stream()
-                .mapToInt(PaymentOrder::getAmountInr).sum();
-        return Math.max(0, due - settled);
+        throw ApiException.badRequest("Unsupported payment purpose");
     }
 }

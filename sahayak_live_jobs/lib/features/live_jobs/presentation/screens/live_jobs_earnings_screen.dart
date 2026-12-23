@@ -47,15 +47,25 @@ class LiveJobsEarningsScreen extends ConsumerWidget {
                     onTap: () => context.pop(),
                   ),
                   const SizedBox(width: 12),
-                  const Text(
-                    'Live Work Earnings',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: LiveJobsColors.textPrimary,
+                  const Expanded(
+                    child: Text(
+                      'Earnings',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: LiveJobsColors.textPrimary,
+                      ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 14),
+              LiveJobsFilterChipRow(
+                labels: const ['My Work', 'Earnings'],
+                selectedIndex: 1,
+                onSelected: (idx) {
+                  if (idx == 0) context.go('/live-jobs/my-work');
+                },
               ),
               const SizedBox(height: 14),
 

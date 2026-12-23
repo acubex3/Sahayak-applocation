@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,12 +25,14 @@ class RajuMessage {
   const RajuMessage({
     required this.text,
     required this.isUser,
+    this.imageBytes,
     this.actionLabel,
     this.actionRoute,
   });
 
   final String text;
   final bool isUser;
+  final Uint8List? imageBytes;
   final String? actionLabel;
   final String? actionRoute;
 }
@@ -218,10 +221,24 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
     final imageAttachment = _attachment != null && !_attachmentIsVideo
         ? _attachment
         : null;
+    Uint8List? imageBytes;
+    if (imageAttachment != null) {
+      try {
+        imageBytes = await imageAttachment.readAsBytes();
+      } on Exception catch (error) {
+        if (mounted) {
+          showToast(context, 'Could not load attached image: $error');
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     _accountActionRoute = null;
     _accountActionLabel = null;
     setState(() {
-      _messages.add(RajuMessage(text: userText, isUser: true));
+      _messages.add(
+        RajuMessage(text: userText, isUser: true, imageBytes: imageBytes),
+      );
       _controller.clear();
       _listening = false;
       _thinking = true;
@@ -2372,15 +2389,41 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
                               ? null
                               : Border.all(color: AppColors.border),
                         ),
-                        child: Text(
-                          message.text,
-                          style: TextStyle(
-                            color: message.isUser
-                                ? Colors.white
-                                : AppColors.text,
-                            fontSize: 13,
-                            height: 1.35,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (message.imageBytes != null) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.memory(
+                                  message.imageBytes!,
+                                  width: 250,
+                                  height: 180,
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, __, ___) => const SizedBox(
+                                    width: 250,
+                                    height: 180,
+                                    child: Center(
+                                      child: Text('Image preview unavailable'),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            Text(
+                              message.text,
+                              style: TextStyle(
+                                color: message.isUser
+                                    ? Colors.white
+                                    : AppColors.text,
+                                fontSize: 13,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       if (message.actionRoute != null &&

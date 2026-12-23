@@ -30,6 +30,16 @@ export const customerRepository = {
     return mockDb.customers.find((c) => c.id === id);
   },
 
+  async create(input: { name: string; mobile: string; email: string; password: string; address?: string }): Promise<Customer> {
+    if (!ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    return httpClient.post<Customer>(API_ENDPOINTS.CUSTOMERS.CREATE, input);
+  },
+
+  async updateProfile(id: string, input: { name: string; email: string; address?: string }): Promise<Customer> {
+    if (!ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    return httpClient.put<Customer>(API_ENDPOINTS.CUSTOMERS.PROFILE(id), input);
+  },
+
   async updateCredentials(id: string, mobile?: string, password?: string): Promise<Customer> {
     if (!ENV.USE_LIVE_ADMIN_API) {
       throw new Error(LIVE_UNSUPPORTED);

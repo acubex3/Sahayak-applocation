@@ -22,6 +22,16 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 class PartnerAccessServiceTest {
+
+    @Test
+    void defaultPolicyGrantsThreeFreeLiveWorkAcceptancesPerAccount() {
+        AccessPolicy policy = AccessPolicy.defaults();
+
+        assertThat(policy.isSahayakBookingFreeEnabled()).isTrue();
+        assertThat(policy.getSahayakBookingFreeLimit()).isEqualTo(3);
+        assertThat(policy.isLiveWorkAcceptFreeEnabled()).isTrue();
+        assertThat(policy.getLiveWorkAcceptFreeLimit()).isEqualTo(3);
+    }
     @Test
     void grantRequiresFutureExpiryAndCanBeRevoked() {
         Instant now = Instant.parse("2026-01-01T10:00:00Z");

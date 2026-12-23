@@ -114,7 +114,20 @@ export const adminRepository = {
   },
 
   async listPolicies(): Promise<PolicyDocument[]> {
-    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const rows = await httpClient.get<Array<{
+        id: string; title: string; content: string; status: string; version: number; publishedAt?: string;
+      }>>(API_ENDPOINTS.ADMIN.CONTENT);
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        content: row.content,
+        status: row.status === 'PUBLISHED' ? 'Published' : 'Draft',
+        version: `v${row.version.toFixed(1)}`,
+        publishedAt: row.publishedAt ? new Date(row.publishedAt).toLocaleDateString('en-IN') : undefined,
+        updatedBy: 'Admin',
+      }));
+    }
     await delay();
     return [...mockDb.policies];
   },
@@ -125,7 +138,22 @@ export const adminRepository = {
     actorName: string,
     actorRole: string
   ): Promise<PolicyDocument> {
-    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const current = (await this.listPolicies()).find((item) => item.id === id);
+      if (!current) throw new Error('Policy not found');
+      const row = await httpClient.put<{
+        id: string; title: string; content: string; status: string; version: number; publishedAt?: string;
+      }>(`${API_ENDPOINTS.ADMIN.CONTENT}/${encodeURIComponent(id)}`, {
+        title: current.title, content, publish,
+      });
+      return {
+        id: row.id, title: row.title, content: row.content,
+        status: row.status === 'PUBLISHED' ? 'Published' : 'Draft',
+        version: `v${row.version.toFixed(1)}`,
+        publishedAt: row.publishedAt ? new Date(row.publishedAt).toLocaleDateString('en-IN') : undefined,
+        updatedBy: actorName,
+      };
+    }
     await delay();
     const p = mockDb.policies.find((item) => item.id === id);
     if (!p) throw new Error('Policy not found');
@@ -148,6 +176,24 @@ export const adminRepository = {
       `${p.title} (${p.version})`
     );
     return { ...p };
+  },
+
+  async createPolicy(title: string): Promise<PolicyDocument> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const row = await httpClient.post<{
+        id: string; title: string; content: string; status: string; version: number;
+      }>(API_ENDPOINTS.ADMIN.CONTENT, { title, content: '', publish: false });
+      return {
+        id: row.id, title: row.title, content: row.content, status: 'Draft',
+        version: `v${row.version.toFixed(1)}`, updatedBy: 'Admin',
+      };
+    }
+    const id = `POL-${Date.now()}`;
+    const created: PolicyDocument = {
+      id, title, content: '', status: 'Draft', version: 'v1.0', updatedBy: 'Admin',
+    };
+    mockDb.policies.push(created);
+    return created;
   },
 
   async listStaff(): Promise<StaffMember[]> {

@@ -16,6 +16,7 @@ export interface SahayakDocument {
 
 export interface Sahayak {
   id: string;
+  displayId?: string;
   name: string;
   initials: string;
   phone: string;

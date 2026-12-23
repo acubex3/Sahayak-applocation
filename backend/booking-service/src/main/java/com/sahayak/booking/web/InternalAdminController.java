@@ -82,6 +82,14 @@ public class InternalAdminController {
                                @NotBlank @Size(max = 255) String performedBy) {}
     public record RevokeGrantRequest(@NotBlank @Size(max = 255) String performedBy) {}
     public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record TierRequest(@NotBlank @Size(max = 32) String type,
+                              @NotBlank @Size(max = 80) String label,
+                              @NotNull @Min(1) @Max(50000) Integer price,
+                              @NotNull @Min(1) @Max(36500) Integer durationDays,
+                              boolean enabled) {}
+    public record TierUpdateRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
+                                    @Size(max = 80) String label,
+                                    @Min(1) @Max(36500) Integer durationDays) {}
     public record LiveWorkPlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     @GetMapping("/access-policy")
@@ -161,9 +169,27 @@ public class InternalAdminController {
 
     @PostMapping("/subscription-plans/{type}")
     public ApiResponse<PlanDto> configurePlan(@RequestHeader(value = HEADER, required = false) String token,
-                                               @PathVariable String type, @Valid @RequestBody PlanRequest body) {
+                                               @PathVariable String type,
+                                               @Valid @RequestBody TierUpdateRequest body) {
         requireInternalToken(token);
-        return ApiResponse.ok(plans.configure(type, body.price(), body.enabled()));
+        return ApiResponse.ok(plans.configure(type, body.label(), body.durationDays(),
+                body.price(), body.enabled()));
+    }
+
+    @PostMapping("/subscription-plans")
+    public ApiResponse<PlanDto> createPlan(@RequestHeader(value = HEADER, required = false) String token,
+                                           @Valid @RequestBody TierRequest body) {
+        requireInternalToken(token);
+        return ApiResponse.ok(plans.create(body.type(), body.label(), body.price(),
+                body.durationDays(), body.enabled()));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/subscription-plans/{type}")
+    public ApiResponse<Void> deletePlan(@RequestHeader(value = HEADER, required = false) String token,
+                                        @PathVariable String type) {
+        requireInternalToken(token);
+        plans.delete(type);
+        return ApiResponse.ok(null, "Subscription tier unpublished");
     }
 
     @GetMapping("/partners/{id}/access")

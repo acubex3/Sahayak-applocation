@@ -44,6 +44,8 @@ sahayak:
     base-url: ${CATALOGUE_URL:http://localhost:8082}
   booking:
     base-url: ${BOOKING_URL:http://localhost:8083}
+  live-jobs:
+    base-url: ${LIVE_JOBS_URL:http://localhost:8086}
   notifications:
     base-url: ${NOTIFICATIONS_URL:http://localhost:8084}
   bootstrap:

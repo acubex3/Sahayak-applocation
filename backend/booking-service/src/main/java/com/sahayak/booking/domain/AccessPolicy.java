@@ -37,7 +37,10 @@ public class AccessPolicy {
         AccessPolicy policy = new AccessPolicy();
         policy.id = "default";
         policy.clientBookingFreeLimit = 3;
+        policy.sahayakBookingFreeEnabled = true;
         policy.sahayakBookingFreeLimit = 3;
+        policy.liveWorkAcceptFreeEnabled = true;
+        policy.liveWorkAcceptFreeLimit = 3;
         return policy;
     }
 

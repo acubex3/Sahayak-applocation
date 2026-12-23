@@ -34,7 +34,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
   static const _categories = [
     'Bookings & Schedule',
     'Complaint',
-    'Commission & Payouts',
+    'Payments & Subscriptions',
     'Subscriptions & Razorpay',
     'Account & Verification',
     'Technical Issue',

@@ -40,8 +40,8 @@ class FaqContent {
 
   static const List<FaqItem> partnerFaqs = [
     FaqItem(
-      'How does app commission work?',
-      'Sahayak charges a 10% app fee on direct customer payments. You can settle the total any time via UPI.',
+      'Who collects payment for a regular booking?',
+      'The customer pays you directly after the service. SAHAYAK does not collect a booking fee or commission; subscription plans are billed separately.',
     ),
     FaqItem(
       'How do I pause urgent requests?',

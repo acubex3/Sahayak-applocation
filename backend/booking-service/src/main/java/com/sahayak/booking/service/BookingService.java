@@ -4,8 +4,6 @@ import com.sahayak.booking.client.CatalogueClient;
 import com.sahayak.booking.client.CatalogueClient.Rate;
 import com.sahayak.booking.client.CatalogueClient.SahayakDetail;
 import com.sahayak.booking.client.NotificationClient.Kind;
-import com.sahayak.booking.client.PaymentConfigClient;
-import com.sahayak.booking.client.PaymentConfigClient.PaymentSettings;
 import com.sahayak.booking.config.BookingProperties;
 import com.sahayak.booking.domain.Booking;
 import com.sahayak.booking.domain.BookingPaymentStatus;
@@ -88,7 +86,6 @@ public class BookingService {
     private final PartnerAccessService access;
     private final UserAccessService userAccess;
     private final SubscriptionExpiryFollowUpScheduler expiryFollowUps;
-    private final PaymentConfigClient paymentConfig;
     private final PaymentService payments;
     private final SecureRandom random = new SecureRandom();
 
@@ -97,7 +94,7 @@ public class BookingService {
                           BookingProperties properties, Clock clock, BookingLocationRepository locations,
                           PartnerAccessService access, UserAccessService userAccess,
                           SubscriptionExpiryFollowUpScheduler expiryFollowUps,
-                          PaymentConfigClient paymentConfig, PaymentService payments) {
+                          PaymentService payments) {
         this.bookings = bookings;
         this.partnerLinks = partnerLinks;
         this.catalogue = catalogue;
@@ -108,7 +105,6 @@ public class BookingService {
         this.access = access;
         this.userAccess = userAccess;
         this.expiryFollowUps = expiryFollowUps;
-        this.paymentConfig = paymentConfig;
         this.payments = payments;
     }
 
@@ -161,23 +157,7 @@ public class BookingService {
     }
 
     private BookingPaymentStatus bookingPaymentStatus() {
-        try {
-            PaymentSettings config = paymentConfig.get();
-            if (config == null || !config.enabled()
-                    || "FREE".equalsIgnoreCase(config.mode())) {
-                return BookingPaymentStatus.FREE;
-            }
-            if ("PAY_AFTER_SERVICE".equalsIgnoreCase(config.mode())) {
-                return BookingPaymentStatus.PAY_AFTER_SERVICE;
-            }
-            if ("ONLINE".equalsIgnoreCase(config.mode())) {
-                return BookingPaymentStatus.PAYMENT_REQUIRED;
-            }
-            return BookingPaymentStatus.PAY_AFTER_SERVICE;
-        } catch (RuntimeException ex) {
-            log.warn("Runtime payment config unavailable; using legacy pay-after-service behavior", ex);
-            return BookingPaymentStatus.PAY_AFTER_SERVICE;
-        }
+        return BookingPaymentStatus.PAY_AFTER_SERVICE;
     }
 
     @Transactional(readOnly = true)
@@ -257,7 +237,7 @@ public class BookingService {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
         booking.checkPriceForAcceptance(expectedVersion);
-        if (booking.isPriceAgreementEnabled()) access.requireAccess(user.id());
+        access.requireAccess(user.id());
         if (userAccess.consumeClientBookingFreeAccess(booking.getCustomerId())) {
             booking.markClientFreeBookingAccessUsed();
         }

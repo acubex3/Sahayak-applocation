@@ -13,6 +13,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -135,6 +137,30 @@ public class AuthPartnerClient {
                 .body(new CredentialsBody(mobile, password))
                 .retrieve()
                 .body(ITEM_TYPE));
+    }
+
+    public PartnerDto createFromAdmin(String name, String mobile, String email, String password,
+                                      String categoryId, String shopName, String address) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("mobile", mobile);
+        body.put("email", email);
+        body.put("password", password);
+        body.put("categoryId", categoryId);
+        body.put("shopName", shopName);
+        body.put("address", address);
+        return call(() -> rest.post().uri("/internal/v1/partners/admin-create")
+                .header(TOKEN_HEADER, internalToken).body(body).retrieve().body(ITEM_TYPE));
+    }
+
+    public PartnerDto updateProfile(UUID partnerId, String name, String email, String shopName, String address) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("email", email);
+        body.put("shopName", shopName);
+        body.put("address", address);
+        return call(() -> rest.put().uri("/internal/v1/partners/{id}/profile", partnerId)
+                .header(TOKEN_HEADER, internalToken).body(body).retrieve().body(ITEM_TYPE));
     }
 
     public void erase(UUID partnerId) {

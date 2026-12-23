@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,11 +39,18 @@ public class InternalUserController {
     public record UserSummary(long customers, long sahayaks) {
     }
 
-    public record CustomerAccount(UUID id, String name, String mobile, String email,
+    public record CustomerAccount(UUID id, String displayId, String name, String mobile, String email,
                                   boolean mobileVerified, String address, Instant createdAt, Instant updatedAt) {
         static CustomerAccount from(User user) {
-            return new CustomerAccount(user.getId(), user.getName(), user.getMobile(), user.getEmail(),
+            return new CustomerAccount(user.getId(), user.getDisplayId(), user.getName(), user.getMobile(),
+                    user.getEmail(),
                     user.isMobileVerified(), user.getAddress(), user.getCreatedAt(), user.getUpdatedAt());
+        }
+    }
+
+    public record UserIdentity(UUID id, String displayId, UserRole role) {
+        static UserIdentity from(User user) {
+            return new UserIdentity(user.getId(), user.getDisplayId(), user.getRole());
         }
     }
 
@@ -53,6 +61,32 @@ public class InternalUserController {
                     user.isMobileVerified(), user.isProfileComplete(), user.getLatitude(), user.getLongitude());
         }
     }
+
+    public record AdminAccount(UUID id, String displayId, String role, String name, String mobile, String email,
+                                   boolean mobileVerified, String address, String shopName, String categoryId,
+                                   String approvalStatus, boolean profileComplete, Instant createdAt, Instant updatedAt) {
+            static AdminAccount from(User user) {
+                return new AdminAccount(user.getId(), user.getDisplayId(), user.getRole().name(), user.getName(),
+                        user.getMobile(), user.getEmail(), user.isMobileVerified(), user.getAddress(),
+                        user.getShopName(), user.getCategoryId(), user.getApprovalStatus().name(),
+                        user.isProfileComplete(), user.getCreatedAt(), user.getUpdatedAt());
+            }
+    }
+
+    public record AdminCreateAccountRequest(@jakarta.validation.constraints.NotNull UserRole role,
+                                                @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 120) String name,
+                                                @jakarta.validation.constraints.NotBlank String mobile,
+                                                @jakarta.validation.constraints.NotBlank String email,
+                                                @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 72) String password,
+                                                @jakarta.validation.constraints.Size(max = 64) String categoryId,
+                                                @jakarta.validation.constraints.Size(max = 120) String shopName,
+            @jakarta.validation.constraints.Size(max = 255) String address) {}
+
+    public record AdminProfileRequest(@jakarta.validation.constraints.NotNull UserRole role,
+                                          @jakarta.validation.constraints.Size(max = 120) String name,
+                                          @jakarta.validation.constraints.Size(max = 255) String email,
+                                          @jakarta.validation.constraints.Size(max = 120) String shopName,
+        @jakarta.validation.constraints.Size(max = 255) String address) {}
 
     private final UserRepository users;
     private final AuthService auth;
@@ -80,6 +114,17 @@ public class InternalUserController {
                                              @RequestParam UserRole role) {
         requireInternalToken(token);
         return ApiResponse.ok(users.findActiveIdsByRole(role));
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping("/display-ids")
+    public ApiResponse<List<UserIdentity>> displayIds(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @RequestBody List<UUID> ids) {
+        requireInternalToken(token);
+        if (ids == null || ids.size() > 500) {
+            throw ApiException.badRequest("At most 500 user IDs may be looked up at once");
+        }
+        return ApiResponse.ok(users.findAllById(ids).stream().map(UserIdentity::from).toList());
     }
 
     @GetMapping("/customers")
@@ -138,5 +183,26 @@ public class InternalUserController {
                         provided.getBytes(StandardCharsets.UTF_8))) {
             throw ApiException.unauthorized("Invalid internal token");
         }
+    }
+
+    @PostMapping("/admin")
+    public ApiResponse<AdminAccount> createAccountFromAdmin(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @jakarta.validation.Valid @RequestBody AdminCreateAccountRequest request) {
+        requireInternalToken(token);
+        User user = auth.createAccountFromAdmin(request.role(), request.name(), request.mobile(), request.email(),
+                request.password(), request.categoryId(), request.shopName(), request.address());
+        return ApiResponse.ok(AdminAccount.from(user));
+    }
+
+    @PutMapping("/{id}/admin-profile")
+    public ApiResponse<AdminAccount> updateProfileFromAdmin(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID id,
+            @jakarta.validation.Valid @RequestBody AdminProfileRequest request) {
+        requireInternalToken(token);
+        User user = auth.updateProfileFromAdmin(id, request.role(), request.name(), request.email(),
+                request.shopName(), request.address());
+        return ApiResponse.ok(AdminAccount.from(user));
     }
 }

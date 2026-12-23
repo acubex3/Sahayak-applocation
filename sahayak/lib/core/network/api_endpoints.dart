@@ -84,6 +84,7 @@ class ApiEndpoints {
 
   // Payments & Subscriptions
   static const String paymentOrders = '/payments/orders';
+  static String paymentOrderCancel(String id) => '$paymentOrders/$id/cancel';
   static const String paymentVerify = '/payments/verify';
   static const String paymentHistory = '/payments/history';
   static const String liveWorkSubscriptionPlans =
@@ -94,6 +95,7 @@ class ApiEndpoints {
   static const String subscriptionCheckout = '/subscriptions/checkout';
   static const String homeBanners = '/home-banners';
   static const String advertisements = '/advertisements';
+  static const String contentPolicies = '/content-policies';
 
   // Notifications & Support
   static const String notifications = '/notifications';

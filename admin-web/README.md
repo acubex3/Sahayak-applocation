@@ -16,6 +16,12 @@ npm run dev
 
 The dashboard, partner verification, bookings, support tickets, staff, audit log and notification broadcast use the admin API. Screens without backend support are marked unavailable; demo roles and simulated records are not shown. Custom role policies and notification history are not supported. Use HTTPS for deployed portals and APIs.
 
+The Super Admin APIs also support customer and Sahayak account creation/profile editing/deletion, configurable subscription tiers, policy drafts/publications, Home Banner management, notification delivery history, and Live Work category imports (PDF, TXT, CSV, TSV, or JSON; 5 MB maximum).
+
+### Published content and plan contract
+
+`GET /api/v1/content-policies` returns only published documents as `{ id, title, content, version, publishedAt }`. Draft edits are stored separately and remain hidden until explicitly published. `GET /api/v1/partner/subscription-plans` preserves the existing `type` and `price` fields and adds `label` and `durationDays`; only enabled published tiers are returned. The Flutter legal/help content currently uses local static sources, so the mobile client must consume these APIs to replace its static copy; no mobile screens were changed in this admin/backend scope.
+
 For production, copy `production.env.example` to `.env.production` before building. It points the portal at the existing HTTPS API host. The CloudFront distribution, TLS certificate, DNS-only Cloudflare CNAME, and API CORS are configured for `https://admin.sahayakservice.com`.
 
 ### Razorpay configuration

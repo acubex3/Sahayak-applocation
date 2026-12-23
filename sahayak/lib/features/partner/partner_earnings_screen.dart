@@ -11,16 +11,10 @@ import '../../core/widgets/ad_banner.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
-import '../../core/widgets/app_dialogs.dart';
-import '../../data/app_data_providers.dart';
-import '../../data/free_quota.dart';
 import '../../data/models.dart';
-import '../payments/razorpay_checkout_sheet.dart';
 import '../booking/booking_widgets.dart';
 import 'partner_widgets.dart';
 
-/// Earnings computed from completed bookings. The 10% app fee comes from the
-/// design; confirm the real commission rule with the backend.
 class PartnerEarningsScreen extends ConsumerStatefulWidget {
   const PartnerEarningsScreen({super.key});
 
@@ -37,16 +31,6 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
     'Last 30 Days Earnings',
   ];
   int _tab = 0;
-
-  double get _feeRate {
-    final sub = ref.watch(activeSubscriptionProvider);
-    if (sub != null &&
-        sub.isActive &&
-        sub.plan.commissionRateOverride != null) {
-      return sub.plan.commissionRateOverride!;
-    }
-    return 0.10;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +55,6 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
 
     final period = done.where(inPeriod).toList();
     final earnings = period.fold<int>(0, (a, b) => a + b.finalAmount);
-    final quota = FreeQuota.of(all);
-    final commission =
-        period.fold<int>(0, (a, b) => a + quota.fee(b, _feeRate));
 
     // Last 7 days, oldest -> today.
     final days = List.generate(
@@ -93,7 +74,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
         const Text('Earnings', style: AppText.h1),
         const SizedBox(height: 2),
         const Text(
-          'Track direct customer payments and app commission due',
+          'Customers pay you directly for completed bookings. SAHAYAK does not collect a commission.',
           style: AppText.caption,
         ),
         const SizedBox(height: 14),
@@ -141,88 +122,15 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                       ],
                     ),
                   ),
-                  if (commission > 0)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Text(
-                          'Commission Due',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          rupees(commission),
-                          style: AppText.mono(
-                            size: 18,
-                            color: AppColors.accent,
-                            weight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      commission > 0
-                          ? '${(_feeRate * 100).round()}% app fee · Net earnings ${rupees(earnings - commission)}'
-                          : quota.exhausted
-                              ? 'No commission due for this period'
-                              : 'Free clients: ${quota.used} of $freeClientLimit used · no commission',
-                      maxLines: 2,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: Color(0xFFDDEFD8),
-                      ),
-                    ),
-                  ),
-                  if (commission > 0) ...[
-                    const SizedBox(width: 10),
-                    AppButton(
-                      label: 'Pay Commission',
-                      icon: Icons.payments_outlined,
-                      variant: AppButtonVariant.amber,
-                      expand: false,
-                      height: 40,
-                      fontSize: 12,
-                      onPressed: () async {
-                        final profile =
-                            ref.read(sahayakProfileProvider).valueOrNull;
-                        if (profile == null) {
-                          showToast(context, 'Your profile is still loading.');
-                          return;
-                        }
-                        final rec = await showRazorpayCheckout(
-                          context,
-                          ref,
-                          purpose: PaymentPurpose.commissionSettlement,
-                          title: 'Platform Commission Settlement',
-                          amountInr: commission,
-                          userName: profile.fullName,
-                          userEmail: profile.email,
-                          userPhone: profile.mobile,
-                        );
-                        if (rec != null &&
-                            rec.status == PaymentStatus.paid &&
-                            context.mounted) {
-                          await showSuccessDialog(
-                            context,
-                            title: 'Commission Settled',
-                            message:
-                                'Paid ${rupees(rec.amountInr)}. Transaction ID: ${rec.paymentId ?? rec.orderId}.',
-                          );
-                        }
-                      },
-                    ),
-                  ],
-                ],
+              const Text(
+                'Keep the full service amount. Subscription plans are billed separately.',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: Color(0xFFDDEFD8),
+                ),
               ),
             ],
           ),
@@ -288,7 +196,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
           ),
         ),
         const AdBanner(position: 'EARNINGS'),
-        SectionHeader('Bookings & Commission',
+        SectionHeader('Completed Bookings',
             action: 'Payment History',
             onAction: () => context.push('/payments')),
         if (done.isEmpty)
@@ -350,15 +258,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                                   : AppColors.text,
                         ),
                       ),
-                      Text(
-                        quota.isFree(b)
-                            ? 'Free client'
-                            : '${rupees(quota.fee(b, _feeRate))} fee',
-                        style: AppText.caption.copyWith(
-                          fontSize: 9.5,
-                          color: quota.isFree(b) ? null : AppColors.error,
-                        ),
-                      ),
+                      const Text('Direct payment', style: AppText.caption),
                     ],
                   ),
                 ],

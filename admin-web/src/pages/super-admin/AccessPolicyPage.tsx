@@ -25,13 +25,13 @@ const ACCESS_TYPES: Array<{
     enabled: 'clientBookingFreeEnabled',
     limit: 'clientBookingFreeLimit',
     title: 'Customer bookings',
-    description: 'Free booking access for customers. This does not waive the service charge.',
+    description: 'Customers can use booking features for free and pay the Sahayak directly for completed work.',
   },
   {
     enabled: 'sahayakBookingFreeEnabled',
     limit: 'sahayakBookingFreeLimit',
     title: 'Sahayak booking acceptance',
-    description: 'Free access for Sahayaks accepting regular bookings.',
+    description: 'The first 3 regular bookings accepted by each Sahayak are free; a subscription is required after that.',
   },
   {
     enabled: 'liveWorkPostFreeEnabled',
@@ -43,19 +43,19 @@ const ACCESS_TYPES: Array<{
     enabled: 'liveWorkAcceptFreeEnabled',
     limit: 'liveWorkAcceptFreeLimit',
     title: 'Live Work acceptance',
-    description: 'Free Live Work acceptances allowed per account.',
+    description: 'The first 3 Live Work jobs accepted by each Sahayak are free; a subscription is required after that.',
   },
 ];
 
 const EMPTY_POLICY: AccessPolicy = {
   clientBookingFreeEnabled: false,
   clientBookingFreeLimit: 3,
-  sahayakBookingFreeEnabled: false,
+  sahayakBookingFreeEnabled: true,
   sahayakBookingFreeLimit: 3,
   liveWorkPostFreeEnabled: false,
   liveWorkPostFreeLimit: 0,
-  liveWorkAcceptFreeEnabled: false,
-  liveWorkAcceptFreeLimit: 0,
+  liveWorkAcceptFreeEnabled: true,
+  liveWorkAcceptFreeLimit: 3,
 };
 
 export function AccessPolicyPage() {
@@ -110,7 +110,7 @@ export function AccessPolicyPage() {
       <div>
         <h1 className="text-xl font-bold">Free access controls</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Free access is disabled unless an Admin enables it. Limits apply separately to each account and service.
+          Limits apply separately to each account and service. Live Work posting rules are independent from acceptance.
         </p>
       </div>
       {loading && <p>Loading access policy...</p>}

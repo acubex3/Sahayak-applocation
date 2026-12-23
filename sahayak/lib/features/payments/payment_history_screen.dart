@@ -8,6 +8,8 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
+import '../../core/errors/app_exceptions.dart';
+import '../../core/network/api_endpoints.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/providers.dart';
@@ -27,65 +29,62 @@ class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !ref.read(sessionProvider).isGuest) {
-        ref.read(paymentHistoryProvider.notifier).refresh().then(
-              (_) {},
-              onError: (_) {},
-            );
+        ref
+            .read(paymentHistoryProvider.notifier)
+            .refresh()
+            .then((_) {}, onError: (_) {});
       }
     });
   }
 
-  (Color bg, Color fg, String label) _statusStyle(PaymentStatus s) =>
-      switch (s) {
-        PaymentStatus.paid => (AppColors.successBg, AppColors.success, 'Paid'),
-        PaymentStatus.pending || PaymentStatus.created => (
-            AppColors.infoBg,
-            AppColors.info,
-            'Pending'
-          ),
-        PaymentStatus.failed => (AppColors.errorBg, AppColors.error, 'Failed'),
-        PaymentStatus.cancelled => (
-            AppColors.chip,
-            AppColors.muted,
-            'Cancelled',
-          ),
-        PaymentStatus.refunded => (
-            AppColors.infoBg,
-            AppColors.info,
-            'Refunded',
-          ),
-        PaymentStatus.refundPending => (
-            AppColors.infoBg,
-            AppColors.info,
-            'Refund pending',
-          ),
-        PaymentStatus.refundFailed => (
-            AppColors.errorBg,
-            AppColors.error,
-            'Refund failed',
-          ),
-      };
+  (Color bg, Color fg, String label) _statusStyle(
+    PaymentStatus s,
+  ) => switch (s) {
+    PaymentStatus.paid => (AppColors.successBg, AppColors.success, 'Paid'),
+    PaymentStatus.pending ||
+    PaymentStatus.created => (AppColors.infoBg, AppColors.info, 'Pending'),
+    PaymentStatus.failed => (AppColors.errorBg, AppColors.error, 'Failed'),
+    PaymentStatus.cancelled => (AppColors.chip, AppColors.muted, 'Cancelled'),
+    PaymentStatus.refunded => (AppColors.infoBg, AppColors.info, 'Refunded'),
+    PaymentStatus.refundPending => (
+      AppColors.infoBg,
+      AppColors.info,
+      'Refund pending',
+    ),
+    PaymentStatus.refundFailed => (
+      AppColors.errorBg,
+      AppColors.error,
+      'Refund failed',
+    ),
+  };
 
   String _purposeLabel(PaymentPurpose p) => switch (p) {
-        PaymentPurpose.booking => 'Service Booking Payment',
-        PaymentPurpose.subscription => 'Sahayak Subscription',
-        PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
-        PaymentPurpose.liveWorkPostSubscription => 'Live Work Posting Subscription',
-        PaymentPurpose.liveWorkAcceptSubscription => 'Live Work Acceptance Subscription',
-      };
+    PaymentPurpose.booking => 'Service Booking Payment',
+    PaymentPurpose.subscription => 'Sahayak Subscription',
+    PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
+    PaymentPurpose.liveWorkPostSubscription => 'Live Work Posting Subscription',
+    PaymentPurpose.liveWorkAcceptSubscription =>
+      'Live Work Acceptance Subscription',
+  };
 
   @override
   Widget build(BuildContext context) {
     final history = ref.watch(paymentHistoryProvider);
     final isPartner = ref.watch(sessionProvider).role == UserRole.partner;
-    final jobs = (isPartner
-            ? ref.watch(partnerBookingsProvider)
-            : ref.watch(bookingStoreProvider))
-        .where(
-            (b) => b.status == BookingStatus.completed && b.completion != null)
-        .toList()
-      ..sort((a, b) => (b.completedAt ?? b.createdAt)
-          .compareTo(a.completedAt ?? a.createdAt));
+    final jobs =
+        (isPartner
+                ? ref.watch(partnerBookingsProvider)
+                : ref.watch(bookingStoreProvider))
+            .where(
+              (b) =>
+                  b.status == BookingStatus.completed && b.completion != null,
+            )
+            .toList()
+          ..sort(
+            (a, b) => (b.completedAt ?? b.createdAt).compareTo(
+              a.completedAt ?? a.createdAt,
+            ),
+          );
     final totalPaid = jobs.fold<int>(0, (a, b) => a + b.finalAmount);
 
     return Scaffold(
@@ -179,8 +178,11 @@ class _JobPaymentCard extends StatelessWidget {
                     style: AppText.title.copyWith(fontSize: 13.5),
                   ),
                 ),
-                const Tag('Paid',
-                    bg: AppColors.successBg, fg: AppColors.success),
+                const Tag(
+                  'Paid',
+                  bg: AppColors.successBg,
+                  fg: AppColors.success,
+                ),
               ],
             ),
             const SizedBox(height: 4),
@@ -220,31 +222,33 @@ class _JobPaymentCard extends StatelessWidget {
   }
 
   Widget _row(String label, String val, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.only(bottom: 3),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: bold
-                    ? AppText.caption.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.text,
-                      )
-                    : AppText.caption,
-              ),
-            ),
-            Text(
-              val,
-              style: AppText.mono(
-                  size: 11.5, weight: bold ? FontWeight.w800 : FontWeight.w500),
-            ),
-          ],
+    padding: const EdgeInsets.only(bottom: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: bold
+                ? AppText.caption.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  )
+                : AppText.caption,
+          ),
         ),
-      );
+        Text(
+          val,
+          style: AppText.mono(
+            size: 11.5,
+            weight: bold ? FontWeight.w800 : FontWeight.w500,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
-class _TransactionCard extends StatelessWidget {
+class _TransactionCard extends ConsumerWidget {
   const _TransactionCard({
     required this.tx,
     required this.statusStyle,
@@ -256,7 +260,7 @@ class _TransactionCard extends StatelessWidget {
   final String purposeLabel;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final (bg, fg, label) = statusStyle;
     final c = tx.commission;
 
@@ -300,7 +304,8 @@ class _TransactionCard extends StatelessWidget {
             ],
             Text('Order ID: ${tx.orderId}', style: AppText.caption),
             if (tx.failureReason != null &&
-                tx.status != PaymentStatus.paid) ...[
+                tx.status != PaymentStatus.paid &&
+                tx.status != PaymentStatus.cancelled) ...[
               const SizedBox(height: 6),
               Text(
                 tx.failureReason!,
@@ -321,6 +326,49 @@ class _TransactionCard extends StatelessWidget {
               if (c.refundAmountInr > 0)
                 _splitRow('Refunded', rupees(c.refundAmountInr)),
             ],
+            if (tx.status == PaymentStatus.created) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Cancel pending payment?'),
+                        content: const Text(
+                          'This abandons the current payment order so you can choose another plan.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('Keep payment'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Cancel payment'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    try {
+                      await ref
+                          .read(apiClientProvider)
+                          .post(ApiEndpoints.paymentOrderCancel(tx.id));
+                      await ref.read(paymentHistoryProvider.notifier).refresh();
+                      if (context.mounted) {
+                        showToast(context, 'Payment order cancelled.');
+                      }
+                    } on AppException catch (error) {
+                      if (context.mounted) showToast(context, error.message);
+                    }
+                  },
+                  child: const Text('Cancel payment'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -328,12 +376,12 @@ class _TransactionCard extends StatelessWidget {
   }
 
   Widget _splitRow(String label, String val) => Padding(
-        padding: const EdgeInsets.only(bottom: 3),
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: AppText.caption)),
-            Text(val, style: AppText.mono(size: 11.5)),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 3),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: AppText.caption)),
+        Text(val, style: AppText.mono(size: 11.5)),
+      ],
+    ),
+  );
 }

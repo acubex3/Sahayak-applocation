@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Search } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Select } from '@/components/ui/FormControls';
+import { Input, Select } from '@/components/ui/FormControls';
+import { Modal } from '@/components/ui/Modal';
 import { KpiCard } from '@/components/shared/KpiCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { DataTablePagination } from '@/components/shared/DataTablePagination';
@@ -27,6 +28,10 @@ export function CustomersPage() {
   const [confirmTarget, setConfirmTarget] = useState<Customer | null>(null);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [newCustomer, setNewCustomer] = useState({ name: '', mobile: '', email: '', password: '', address: '' });
   const pageSize = 5;
 
   const load = async () => {
@@ -52,6 +57,7 @@ export function CustomersPage() {
           !q ||
           c.name.toLowerCase().includes(q) ||
           c.id.toLowerCase().includes(q) ||
+          (c.displayId ?? '').toLowerCase().includes(q) ||
           c.phone.includes(q) ||
           c.email.toLowerCase().includes(q);
         const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
@@ -101,14 +107,14 @@ export function CustomersPage() {
             Search, filter, and manage registered SAHAYAK customers, account status, and support history
           </p>
         </div>
-        <Button
-          variant="outline"
-          disabled={loading}
-          onClick={() => void load()}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Sync Directory
-        </Button>
+        <div className="flex gap-2">
+          {user?.assignedWorkspaces.includes('super_admin') && ENV.USE_LIVE_ADMIN_API &&
+            <Button onClick={() => setShowCreate(true)}>Create Customer</Button>}
+          <Button variant="outline" disabled={loading} onClick={() => void load()}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Sync Directory
+          </Button>
+        </div>
       </div>
       {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
 
@@ -188,7 +194,7 @@ export function CustomersPage() {
                       </div>
                       <div>
                         <p className="font-semibold text-gray-900 text-xs sm:text-sm">{c.name}</p>
-                        <p className="text-[11px] text-gray-500">{c.id}</p>
+                        <p className="text-[11px] text-gray-500">{c.displayId || c.id}</p>
                       </div>
                     </div>
                   </td>
@@ -256,6 +262,27 @@ export function CustomersPage() {
         confirmLabel={confirmTarget?.status === 'Active' ? 'Deactivate' : 'Activate'}
         variant={confirmTarget?.status === 'Active' ? 'danger' : 'primary'}
       />
+      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create customer account">
+        <div className="space-y-3">
+          <p className="text-xs text-gray-500">The new account must verify its mobile number and complete consent/profile onboarding before use.</p>
+          <Input value={newCustomer.name} onChange={(event) => setNewCustomer({ ...newCustomer, name: event.target.value })} placeholder="Full name" maxLength={120} />
+          <Input value={newCustomer.mobile} onChange={(event) => setNewCustomer({ ...newCustomer, mobile: event.target.value })} placeholder="Mobile number" inputMode="tel" />
+          <Input value={newCustomer.email} onChange={(event) => setNewCustomer({ ...newCustomer, email: event.target.value })} placeholder="Email" type="email" />
+          <Input value={newCustomer.password} onChange={(event) => setNewCustomer({ ...newCustomer, password: event.target.value })} placeholder="Temporary password" type="password" autoComplete="new-password" />
+          <Input value={newCustomer.address} onChange={(event) => setNewCustomer({ ...newCustomer, address: event.target.value })} placeholder="Address (optional)" maxLength={255} />
+          {createError && <p role="alert" className="text-sm text-red-700">{createError}</p>}
+          <Button disabled={creating} onClick={() => {
+            setCreating(true);
+            setCreateError('');
+            void customerRepository.create(newCustomer).then(async () => {
+              setShowCreate(false);
+              setNewCustomer({ name: '', mobile: '', email: '', password: '', address: '' });
+              await load();
+            }).catch((error: unknown) => setCreateError(error instanceof Error ? error.message : 'Unable to create customer'))
+              .finally(() => setCreating(false));
+          }}>{creating ? 'Creating...' : 'Create account'}</Button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -7,12 +7,99 @@ the requirements PDF before making further changes:
 
 ## Latest continuation findings
 
-- **Razorpay checkout blocker (2026-12-21):** The subscription error occurs
-  before Razorpay opens. Production config reports payments enabled,
+- **Raju UI update — 2026-12-23:** Replaced the green floating chatbot icon
+  with a full-body animated Raju button at the bottom-right and removed the
+  static robot card from Home. Tapping the robot opens Raju chat. `flutter
+  analyze` passed, and the focused robot-button and small-screen shell tests
+  passed. No new APK was built; the verified `1.0.0+16` APK below predates
+  this UI update.
+- **Admin connection error fix — 2026-12-23:** Rebuilt Admin with HTTPS
+  backend base URL `https://54-253-204-153.sslip.io/api/v1/admin`; the
+  deployed HTTP backend URL was blocked as mixed content by browsers. New
+  bundle `index-CVnV_sAr.js` is live after CloudFront invalidation
+  `ICPKR1478WPI3OEXYVVKJNA1T4`. Verified HTTPS login API CORS preflight and
+  normal request validation; Admin root and login routes return HTTP 200.
+- **Admin domain deployment — 2026-12-23:** Built Admin assets uploaded to S3
+  origin `sahayak-admin-web-268489081807` and served by CloudFront distribution
+  `E1XFBPQK0GMQJJ`. Public DNS `admin.sahayakservice.com` resolves to
+  `d1u1pjyhmo2bti.cloudfront.net`. `/`, `/login`, favicon, and JS bundle
+  verified HTTP 200; invalidation `I16XC9CI8U6BRPOISMVH0GYD13` completed.
+
+- **AWS backend and APK release — 2026-12-23:** Verified backend source archive
+  download and checksum on EC2 `i-0d1aa0daa2ff92d44`; created pre-deployment
+  dump `/var/backups/sahayak/20261222T183130Z-predeploy.sql.gz` and removed
+  temporary exact-object S3 read permissions. Rebuilt/restarted Core services
+  and Live Jobs, and confirmed `https://54-253-204-153.sslip.io/actuator/health`
+  returns HTTP 200 `{"status":"UP"}`.
+- Built and verified the arm64 release APK at
+  `sahayak/build/app/outputs/flutter-apk/app-release.apk`. It is
+  36,646,100 bytes, version `1.0.0+16`, package `com.acubex.sahayak`, native
+  ABI `arm64-v8a`, and signed; SHA-256:
+  `413FF0C22740215435548A698CB4CFE06A777918ACD0AF4E497D78E54292BE91`.
+
+- **Pre-deployment feature updates (2026-12-22):** Admin changes in the
+  current worktree add customer/Sahayak CRUD, subscription-plan
+  draft/publish controls, policy drafts and publishing, staff deletion with
+  token invalidation, and category imports from PDF, TXT, CSV, TSV, and JSON.
+  Admin-web production build passed. The user ran
+  `mvn -pl admin-service -am test` from `backend`; PDFBox 2.0.31 downloaded,
+  all 33 Admin service tests and 4 common tests passed, and main/test sources
+  compiled. The public policy endpoint is
+  `GET /api/v1/content-policies`, returns published snapshots only, and needs
+  no authentication; the Flutter Policies & Transparency screen now consumes
+  it with built-in copy as the offline/error fallback.
+- The previous Raju home-card treatment was replaced by the bottom-right
+  full-body animated Raju button described above, linking to `/raju`.
+- Live Work now links to My Work, shows accepted-work rate/duration/estimated
+  earnings, and filters full-capacity jobs. A chart regression test was added
+  for direct customer payments, but the earnings screen was not changed and
+  that test was not run. Live Jobs compilation with tests skipped passed;
+  Surefire stalled with a JVM attach-pipe error. Flutter tests were not run
+  because the runner stalled or did not discover the focused tests. The two
+  focused tests for the latest Raju UI and small-screen shell now pass; the
+  full Flutter test suite has not been rerun.
+- Notification publishing and home-banner workflows were retained but not
+  re-tested. These latest feature changes are **not deployed** and no APK was
+  built; keep both on hold until remaining validation is resolved and the
+  owner confirms release readiness.
+- **Admin deployment and public health verified (2026-12-22):** All 8 files
+  from the current `admin-web/dist` build were uploaded to
+  `sahayak-admin-web-268489081807`; CloudFront distribution `E1XFBPQK0GMQJJ`
+  invalidation `ID0HI2IOQT8KO03W94TE8813SM` completed. The public root and
+  `/login` load the new `index-DWXQxIgO.js` bundle and render the Admin login
+  page. Public `/actuator/health` returns `{"status":"UP"}`. Authenticated Admin
+  operations were not tested.
+- **Fresh APK build reported successful (2026-12-22):** The user copied the
+  Flutter app and its sibling `sahayak_live_jobs` package outside OneDrive and
+  reports that the arm64 release build completed, producing a 34.8 MB APK at
+  `C:\src\Sahayak\build\app\outputs\flutter-apk\app-release.apk`. Earlier
+  OneDrive builds failed because Gradle found
+  `sahayak/build/app/intermediates/incremental/packageRelease/tmp/arm64-v8aRelease/dex-renamer-state.txt`
+  as a Microsoft OneDrive reparse-point entry instead of a regular file. After
+  that exact ignored intermediate was removed, the next run failed on
+  `sahayak/build/app/outputs/apk/release/baselineProfiles/0/app-arm64-v8a-release.dm`;
+  inspection confirmed it has the same OneDrive reparse-point tag. This proves
+  the issue affects generated outputs throughout this OneDrive workspace, so
+  deleting individual files is not a durable fix. The agent sandbox denied
+  read access to `C:\src`, so the new APK's version, signature, and checksum
+  have not been independently verified. The previous signed `1.0.0+15` APK
+  must not be substituted for this new build.
+- **Razorpay status (updated 2026-12-22):** The subscription error previously
+  occurred before Razorpay opened. Production config reports payments enabled,
   `ONLINE/RAZORPAY`, Test Mode off, and the fixed live Key ID matches the
-  configured public ID. The Admin read-only Test connection failed with
-  “Razorpay rejected the saved credentials or key mode.” The live Key Secret
-  currently saved on the backend is not validated; no charge was attempted.
+  configured public ID. The owner has now reported that Admin's read-only
+  Test connection succeeded after saving the live Key Secret. This outcome was
+  not independently observed in this session; no live charge was attempted.
+- **Recurring Booking payment 503 fixed persistently (2026-12-23):** The
+  running Booking container again lacked `ADMIN_URL` and defaulted to
+  unreachable `http://localhost:8085`; the earlier one-off fix was not in the
+  persistent Compose override. Added `ADMIN_URL: http://admin:8080` to
+  `/home/ubuntu/Sahayak-applocation/docker-compose.override.yml`, recreated
+  only Booking, and verified its live environment. The authenticated
+  Booking-to-Admin `/internal/v1/app-config/payment` request now returns HTTP
+  200 (`success=true`, Razorpay selected, payments enabled, Test Mode off).
+  Gateway health is UP. No payment order or charge was initiated; ask the user
+  to retry and report if checkout still fails.
 - **Admin secret rotation UI is deployed:** The password-only replacement
   Key Secret control is live at
   `https://admin.sahayakservice.com/admin/settings`. The new JS bundle and
@@ -21,24 +108,25 @@ the requirements PDF before making further changes:
   `ICGAKJMNBJYPKKKHO1RIAKERA9` for `/index.html` and the new asset. The domain
   requested earlier, `admin.sahayak.com`, does not resolve in public DNS; the
   current production hostname is `admin.sahayakservice.com`.
-- **Required owner action before provider test:** Enter the correct live
-  Razorpay Key Secret directly in the Admin password field and save it there;
-  never send it in chat. The running Admin image still has
-  `RAZORPAY_KEY_SECRET` set from `/opt/sahayak-admin-secrets.env` (confirmed
-  present without reading its value; file mode `600`, owner `root`). That
-  deployed image gives the environment secret precedence over the encrypted
-  Admin-saved value. After the owner saves the new secret, remove only that
-  environment entry, recreate only the Admin container using its existing
-  Compose configuration, then run Test connection. Do not claim payment
-  readiness until the provider test succeeds.
-- **Local payment code and mobile release:** The current source prefers an
-  encrypted Admin-saved secret, with the environment value as fallback;
-  focused admin backend tests passed. This backend code change is not deployed.
-  The Flutter checkout message now distinguishes a pre-checkout server error
-  from a failed charge, but Flutter test/build could not be verified because
-  the sandbox denied writes to
-  `C:\Users\abdul\AppData\Roaming\.flutter_tool_state`. The existing
-  `1.0.0+15` APK is unchanged; do not present it as a new payment-fix build.
+- **Provider verification:** The owner confirmed the live
+  Razorpay Key Secret was saved through Admin Settings. A read-only SSM check
+  confirmed the environment override remains present in
+  `/opt/sahayak-admin-secrets.env` (mode `600`, owner `root`) and that the
+  running Admin container is tagged `sahayak-admin:deploy-bf841cb`. Commit
+  `bf841cb` prioritizes and decrypts an encrypted Admin-saved Key Secret before
+  falling back to the environment value. This contradicts the earlier
+  assumption that the environment value always wins; do not remove the
+  production override or recreate the container based on that assumption.
+  The owner reports Admin's read-only Test connection succeeded after the
+  save; this result was not independently observed in this session. No live
+  charge was attempted, so end-to-end live payment remains unverified.
+- **Payment code and mobile release:** Focused admin backend tests passed. The
+  Flutter checkout message distinguishes a pre-checkout server error from a
+  failed charge. The user reports that the arm64 release APK built successfully
+  outside OneDrive; the agent sandbox denied read access to its `C:\src` output,
+  so artifact version, signature, and checksum remain unverified. Flutter
+  regression tests were not run in this build. The prior signed `1.0.0+15` APK
+  is unchanged and must not be substituted for the reported new artifact.
 
 - **Admin web deployment (2026-12-21):** `npm.cmd run build` passed with
   `VITE_API_BASE_URL=https://54-253-204-153.sslip.io/api/v1/admin`. The latest
@@ -195,7 +283,7 @@ the requirements PDF before making further changes:
 
 ## Remaining work
 
-1. **Payments: external verification remains**
+1. **Payments: live transaction not verified**
    - Booking payment-status compatibility, server-derived subscription pricing,
      payment verification, and retry handling have been reviewed and covered
      by backend tests. Pending orders are saved before the Razorpay call and
@@ -206,14 +294,17 @@ the requirements PDF before making further changes:
      including `V14__prevent_duplicate_pending_payments.sql`, have not been
      applied to a live database. Check for duplicate pending rows before
      applying V14.
-   - Owner must enter and save a valid live Key Secret directly in the
-     password-only Admin Settings field; never request it in chat. Then remove
-     only the stale `RAZORPAY_KEY_SECRET` entry from the root-owned
-     `/opt/sahayak-admin-secrets.env` and recreate only the Admin container
-     using its existing Compose configuration. Verify Admin's Test connection
-     succeeds before any live checkout. `RAZORPAY_WEBHOOK_SECRET` remains
-     optional for checkout and required to verify incoming webhooks. The SSM
-     parameter remains inaccessible and unused.
+   - Owner confirmed saving the live Key Secret in password-only Admin
+     Settings and reports that the read-only Test connection succeeded; never
+     request the secret in chat. The running container is tagged
+     `sahayak-admin:deploy-bf841cb`, whose source prioritizes encrypted
+     Admin-saved secrets. Leave the existing root-owned
+     `/opt/sahayak-admin-secrets.env` unchanged unless a failed provider test
+     proves the environment fallback is the cause. No live transaction has
+     been authorized or verified.
+     `RAZORPAY_WEBHOOK_SECRET` remains optional for checkout and required to
+     verify incoming webhooks. The SSM parameter remains inaccessible and
+     unused.
    - Cashfree, PhonePe, and Stripe are not implemented; keep them fail-closed
      and do not claim they work.
 2. **Mobile ads removed**
@@ -304,7 +395,7 @@ agent needs them for the requested setup.
 | Purpose | Required configuration | Where/how to provide it |
 |---|---|---|
 | Payment-secret encryption | `APP_CONFIG_ENCRYPTION_KEY` (Base64-encoded 32-byte key) | AWS secret manager/environment for the admin service; retained for encrypted legacy DB values |
-| Razorpay test/live checkout | `RazorpayKeyId.VALUE`, encrypted Admin-saved Key Secret, optional `RAZORPAY_WEBHOOK_SECRET`, `testMode` | Key ID is fixed in admin-service source. Owner enters a replacement Key Secret directly in Admin Settings. Production must remove the stale `RAZORPAY_KEY_SECRET` environment override from root-owned `/opt/sahayak-admin-secrets.env` (mode 600) and recreate only Admin before testing; the service does not fetch SSM values directly |
+| Razorpay test/live checkout | `RazorpayKeyId.VALUE`, encrypted Admin-saved Key Secret, optional `RAZORPAY_WEBHOOK_SECRET`, `testMode` | Key ID is fixed in admin-service source. Owner saved the replacement Key Secret directly in Admin Settings. The running `deploy-bf841cb` source prioritizes encrypted saved values, with the environment value as fallback; run Admin's Test connection before changing the root-owned `/opt/sahayak-admin-secrets.env` |
 | Internal service calls | `INTERNAL_TOKEN`, `ADMIN_URL`, `BOOKING_URL` | Deployment secret/environment; use one shared internal token and correct private service URLs |
 | AWS deployment | Approved AWS role/SSM access for the target account and region | Use the existing authorized AWS identity; do not create or store static access keys in the repository |
 | Mobile ads | None in Flutter/Android app | Admin/backend legacy ads fields are retained for app-config API compatibility; no ad SDK or placements are included in the mobile client |

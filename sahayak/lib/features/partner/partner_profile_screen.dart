@@ -44,6 +44,8 @@ class PartnerProfileScreen extends ConsumerWidget {
           verifiedBadge: true,
           photoPath: profile.photoPath,
           onEdit: () => context.push('/p/edit-profile'),
+          displayId: profile.displayId,
+          displayIdLabel: 'Sahayak ID',
           stats: const [],
         ),
         const SectionHeader('Active Subscription'),
@@ -127,7 +129,7 @@ class PartnerProfileScreen extends ConsumerWidget {
             ),
             MenuRow(
               icon: Icons.receipt_long_outlined,
-              title: 'Payment & Commission History',
+              title: 'Payment History',
               subtitle: 'View transactions',
               onTap: () => context.push('/payments'),
             ),
@@ -152,7 +154,7 @@ class PartnerProfileScreen extends ConsumerWidget {
             ),
             MenuRow(
               icon: Icons.policy_outlined,
-              title: 'Privacy, Terms & Commission Policy',
+              title: 'Privacy, Terms & Policies',
               subtitle: 'Transparent rules & policies',
               showDivider: false,
               onTap: () => context.push('/legal'),

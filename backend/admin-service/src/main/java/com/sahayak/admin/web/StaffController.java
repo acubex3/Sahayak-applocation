@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,6 +64,13 @@ public class StaffController {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         return ApiResponse.ok(staff.update(admin, id, new UpdateStaffRequest(body.workspace(), body.status())),
                 "Staff account updated");
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@AuthenticationPrincipal AdminPrincipal admin, @PathVariable UUID id) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        staff.delete(admin, id);
+        return ApiResponse.ok(null, "Staff account deleted");
     }
 
     @PostMapping("/{id}/reset-password")

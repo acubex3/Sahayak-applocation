@@ -270,7 +270,7 @@ export function SettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5 space-y-3">
-          <h3 className="text-sm font-semibold">Payment Configuration</h3>
+          <h3 className="text-sm font-semibold">Subscription Payment Configuration</h3>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={paymentEnabled} onChange={(e) => setPaymentEnabled(e.target.checked)} /> Enable Payments</label>
           <select className="w-full h-10 px-3 border rounded-xl text-sm" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
             <option>FREE</option><option>ONLINE</option><option>PAY_AFTER_SERVICE</option>
@@ -278,6 +278,9 @@ export function SettingsPage() {
           <select className="w-full h-10 px-3 border rounded-xl text-sm" value={paymentGateway} onChange={(e) => setPaymentGateway(e.target.value)}>
             <option>RAZORPAY</option><option>CASHFREE</option><option>PHONEPE</option><option>STRIPE</option>
           </select>
+          <p className="text-xs text-gray-500">
+            This gateway configuration is for Sahayak and Live Work subscriptions. Customers pay Sahayaks directly for regular bookings; SAHAYAK does not collect those booking charges.
+          </p>
           <p className="text-xs text-gray-500">
             The Razorpay Key ID is fixed in backend code. Enter a replacement Key Secret here to rotate it; it is encrypted in the backend and never sent to the mobile app. Leave blank to keep the current secret.
           </p>

@@ -26,7 +26,7 @@ class AdBanner extends ConsumerStatefulWidget {
 class _AdBannerState extends ConsumerState<AdBanner>
     with WidgetsBindingObserver {
   final PageController _controller = PageController();
-  final Set<String> _failedImages = {};
+  final Map<String, String> _failedImages = {};
   final Set<String> _trackedImpressions = {};
   Timer? _timer;
   int _index = 0;
@@ -40,9 +40,8 @@ class _AdBannerState extends ConsumerState<AdBanner>
       final ads =
           ref.read(advertisementsProvider(widget.position)).valueOrNull ??
               const <AdvertisementConfig>[];
-      final visible = ads.where(_isRenderable).toList();
-      if (visible.length < 2) return;
-      final next = (_index + 1) % visible.length;
+      if (ads.length < 2) return;
+      final next = (_index + 1) % ads.length;
       _controller.animateToPage(
         next,
         duration: const Duration(milliseconds: 350),
@@ -71,7 +70,7 @@ class _AdBannerState extends ConsumerState<AdBanner>
     final loaded =
         ref.watch(advertisementsProvider(widget.position)).valueOrNull ??
             const <AdvertisementConfig>[];
-    final ads = loaded.where(_isRenderable).toList();
+    final ads = loaded;
     if (ads.isEmpty) return const SizedBox.shrink();
     if (_index >= ads.length) {
       _index = 0;
@@ -94,13 +93,12 @@ class _AdBannerState extends ConsumerState<AdBanner>
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Material(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openAd(context, ad),
-                child:
-                    ad.imageUrl == null ? _promotionalCard(ad) : _imageCard(ad),
+                child: _promotionalCard(ad),
               ),
             ),
           );
@@ -109,77 +107,58 @@ class _AdBannerState extends ConsumerState<AdBanner>
     );
   }
 
-  bool _isRenderable(AdvertisementConfig ad) =>
-      ad.imageUrl == null ||
-      (_resolveImageUrl(ad.imageUrl!).isNotEmpty &&
-          !_failedImages.contains(ad.id));
-
   Widget _promotionalCard(AdvertisementConfig ad) => Container(
         decoration: BoxDecoration(
-          color: AppColors.panel,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: _adText(ad, dark: true),
-      );
-
-  Widget _imageCard(AdvertisementConfig ad) => Stack(
-        fit: StackFit.expand,
-        children: [
-          CachedNetworkImage(
-            imageUrl: _resolveImageUrl(ad.imageUrl!),
-            fit: BoxFit.cover,
-            placeholder: (context, url) {
-              return const ColoredBox(
-                color: AppColors.panel,
-                child: Center(
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              );
-            },
-            errorWidget: (context, url, error) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _failedImages.add(ad.id)) setState(() {});
-              });
-              return const SizedBox.shrink();
-            },
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Color(0xB8000000), Color(0x00000000)],
-              ),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: const Color(0xFFD8DED5)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0A173B32),
+              blurRadius: 10,
+              offset: Offset(0, 3),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: _adText(ad, dark: false),
-          ),
-        ],
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+        child: Row(
+          children: [
+            Expanded(child: _adText(ad)),
+            const SizedBox(width: 10),
+            _adImage(ad),
+          ],
+        ),
       );
 
-  Widget _adText(AdvertisementConfig ad, {required bool dark}) => Column(
+  Widget _adText(AdvertisementConfig ad) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text(
-            'Advertisement',
-            style: TextStyle(fontSize: 10, color: AppColors.muted),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2F5EF),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            child: const Text(
+              'ADVERTISEMENT',
+              style: TextStyle(
+                fontSize: 9,
+                letterSpacing: 0.4,
+                color: AppColors.muted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             ad.title,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: dark ? AppColors.text : Colors.white,
+            style: const TextStyle(
+              color: AppColors.text,
               fontSize: 16,
+              height: 1.15,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -189,24 +168,77 @@ class _AdBannerState extends ConsumerState<AdBanner>
               ad.subtitle!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: dark ? AppColors.muted : Colors.white,
-                fontSize: 12,
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                height: 1.25,
               ),
             ),
           ],
-          if (ad.buttonText != null) ...[
+          if (ad.buttonText != null || ad.targetType != 'NONE') ...[
             const SizedBox(height: 8),
-            Text(
-              ad.buttonText!,
-              style: TextStyle(
-                color: dark ? AppColors.primary : Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF064B20),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(
+                ad.buttonText ?? 'Explore Now',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
         ],
+      );
+
+  Widget _adImage(AdvertisementConfig ad) {
+    final url = _resolveImageUrl(ad.imageUrl ?? '');
+    if (url.isEmpty || _failedImages[ad.id] == url) {
+      return _imagePlaceholder();
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: SizedBox(
+        width: 104,
+        height: 112,
+        child: CachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => _imagePlaceholder(),
+          errorWidget: (_, _, error) {
+            debugPrint('Could not load advertisement image: $error');
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              if (_failedImages[ad.id] != url) {
+                setState(() => _failedImages[ad.id] = url);
+              }
+            });
+            return _imagePlaceholder();
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _imagePlaceholder() => Container(
+        width: 104,
+        height: 112,
+        decoration: BoxDecoration(
+          color: const Color(0xFFE9EFE7),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: const Icon(
+          Icons.local_offer_outlined,
+          color: AppColors.primary,
+          size: 34,
+        ),
       );
 
   String _resolveImageUrl(String value) {

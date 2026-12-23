@@ -1,5 +1,6 @@
 package com.sahayak.auth.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,6 +28,9 @@ public class User {
     private UserRole role;
 
     private String name;
+
+    @Column(name = "display_id", nullable = false, unique = true, length = 24)
+    private String displayId;
 
     private String mobile;
 
@@ -104,12 +108,16 @@ public class User {
         return googleSub != null;
     }
 
+    public void assignDisplayId(String displayId) {
+        this.displayId = displayId;
+    }
+
     public void linkGoogle(String googleSub) {
         this.googleSub = googleSub;
     }
 
-    public void setPartnerDetails(String categoryId, String shopName, String address, double latitude,
-                                  double longitude, String idProofUrl) {
+    public void setPartnerDetails(String categoryId, String shopName, String address, Double latitude,
+                                  Double longitude, String idProofUrl) {
         this.categoryId = categoryId;
         this.shopName = shopName;
         this.address = address;
@@ -181,6 +189,10 @@ public class User {
     /** Marks onboarding done for a Google-created account after its details and mobile are saved. */
     public void markProfileComplete() {
         this.profileComplete = true;
+    }
+
+    public void markProfileIncomplete() {
+        this.profileComplete = false;
     }
 
     public void changePhoto(String photoUrl) {
