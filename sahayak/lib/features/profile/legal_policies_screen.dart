@@ -78,11 +78,13 @@ class LegalPoliciesScreen extends ConsumerWidget {
 - Profile & verification media: Profile photos (cropped and compressed) and Sahayak identity documents stored securely in private storage.
 - Service & booking records: Service addresses, booking history, completion bills, and support requests.
 - Device & notification tokens: Used solely to deliver booking status alerts and OTP notifications.
+- Raju AI: When you use Raju AI, your submitted messages, included conversation context, and attached images are sent to Google Gemini to generate a response. Avoid sharing sensitive or confidential information in AI chats.
 - We collect only what we need for these purposes. Consent and the policy version you accepted are recorded with your account.
 
 2. How We Share Data
 - Customer name, service address, and masked/stage-gated phone number are shared with the assigned Sahayak only after booking acceptance.
 - Sahayak name, verified badge, business profile, ratings, and stage-gated contact details are shown to customers.
+- Raju AI requests are processed by Google Gemini to generate responses.
 - We do not sell your personal information to third parties. Service providers (hosting, SMS, email, payments) process data only on our instructions.
 
 3. Your Rights
