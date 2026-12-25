@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,14 +13,19 @@ import 'core/l10n/l10n.dart';
 import 'data/app_data_providers.dart' show userProfileProvider;
 import 'data/models.dart' show UserRole;
 import 'data/live_jobs_api_adapter.dart';
-import 'data/providers.dart'
-    show apiClientProvider, sessionProvider, viewerLocationProvider;
+import 'data/providers.dart' show apiClientProvider, sessionProvider, viewerLocationProvider;
 import 'core/utils/city_label.dart';
 import 'app/config/app_config.dart';
 import 'core/network/api_client.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Device orientation
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
+
   await _loadCachedRuntimeConfig();
   try {
     await L10n.instance.load();
