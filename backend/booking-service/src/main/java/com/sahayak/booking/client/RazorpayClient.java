@@ -10,6 +10,7 @@ import org.springframework.web.client.ResourceAccessException;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 public class RazorpayClient {
@@ -111,6 +112,40 @@ public class RazorpayClient {
         }
     }
 
+    public boolean hasActivePayments(String keyId, String keySecret, String orderId, int amountInr) {
+        try {
+            PaymentsResponse response = rest.get()
+                    .uri(uriBuilder -> uriBuilder.path("/orders/{orderId}/payments")
+                            .queryParam("count", 100)
+                            .build(orderId))
+                    .headers(headers -> headers.setBasicAuth(keyId, keySecret))
+                    .retrieve().body(PaymentsResponse.class);
+            if (response == null || response.items() == null) {
+                throw new ApiException(HttpStatus.BAD_GATEWAY,
+                        "Payment provider returned an invalid order payment list");
+            }
+            for (PaymentResponse payment : response.items()) {
+                if (payment == null || payment.status() == null
+                        || !orderId.equals(payment.orderId())
+                        || !"INR".equals(payment.currency())
+                        || payment.amount() != amountInPaise(amountInr)) {
+                    throw new ApiException(HttpStatus.BAD_GATEWAY,
+                            "Payment provider returned invalid order payment details");
+                }
+                if (!Set.of("created", "failed", "refunded")
+                        .contains(payment.status().toLowerCase(java.util.Locale.ROOT))) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (RestClientResponseException | ResourceAccessException ex) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY,
+                    "Could not check the payment status with the provider");
+        } catch (ArithmeticException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Payment amount is out of range");
+        }
+    }
+
     public RefundResponse refundPayment(String keyId, String keySecret, String paymentId,
                                         int amountInr, String idempotencyKey, String receipt) {
         try {
@@ -149,6 +184,9 @@ public class RazorpayClient {
     }
 
     private record OrdersResponse(java.util.List<OrderResponse> items) {
+    }
+
+    private record PaymentsResponse(java.util.List<PaymentResponse> items) {
     }
 
     private record OrderResponse(String id, String currency, int amount, String receipt) {

@@ -52,6 +52,66 @@ class PaymentServiceTest {
             Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), new ObjectMapper());
 
     @Test
+    void cancelsCreatedOrderWhenGatewayHasNoActivePayment() {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder order = new PaymentOrder(UUID.randomUUID(), userId, "plan-key",
+                PaymentOrder.Purpose.SUBSCRIPTION, "MONTHLY", 249, "RAZORPAY", Instant.now());
+        order.attachGatewayOrder("order_subscription_1");
+        when(orders.findForUpdate(order.getId(), userId)).thenReturn(Optional.of(order));
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
+                "rzp_test_public", "server-secret", true));
+        when(razorpay.hasActivePayments("rzp_test_public", "server-secret",
+                "order_subscription_1", 249)).thenReturn(false);
+
+        PaymentDto result = service.cancelOrder(new AuthUser(userId, "SAHAYAK"), order.getId());
+
+        assertEquals("CANCELLED", result.status());
+        assertEquals(PaymentOrder.Status.CANCELLED, order.getStatus());
+    }
+
+    @Test
+    void doesNotCancelOrderWhileGatewayPaymentIsActive() {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder order = new PaymentOrder(UUID.randomUUID(), userId, "plan-key",
+                PaymentOrder.Purpose.SUBSCRIPTION, "MONTHLY", 249, "RAZORPAY", Instant.now());
+        order.attachGatewayOrder("order_subscription_1");
+        when(orders.findForUpdate(order.getId(), userId)).thenReturn(Optional.of(order));
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
+                "rzp_test_public", "server-secret", true));
+        when(razorpay.hasActivePayments("rzp_test_public", "server-secret",
+                "order_subscription_1", 249)).thenReturn(true);
+
+        assertThrows(ApiException.class,
+                () -> service.cancelOrder(new AuthUser(userId, "SAHAYAK"), order.getId()));
+
+        assertEquals(PaymentOrder.Status.CREATED, order.getStatus());
+    }
+
+    @Test
+    void lateCaptureForCancelledSubscriptionIsRefundedInsteadOfGrantingAccess() throws Exception {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder order = new PaymentOrder(UUID.randomUUID(), userId, "plan-key",
+                PaymentOrder.Purpose.SUBSCRIPTION, "MONTHLY", 200, "RAZORPAY", Instant.now());
+        order.attachGatewayOrder("order_subscription_1");
+        order.cancel();
+        String payload = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{"
+                + "\"id\":\"pay_subscription_1\",\"order_id\":\"order_subscription_1\","
+                + "\"amount\":20000,\"currency\":\"INR\",\"status\":\"captured\"}}}}";
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
+                "rzp_test_public", "server-secret", true, "webhook-secret"));
+        when(orders.findByGatewayOrderIdForUpdate("order_subscription_1")).thenReturn(Optional.of(order));
+        when(razorpay.refundPayment("rzp_test_public", "server-secret", "pay_subscription_1",
+                200, order.getId().toString(), order.getId().toString()))
+                .thenReturn(new RazorpayClient.RefundResponse(
+                        "rfnd_subscription_1", "pay_subscription_1", 20000, "INR", "pending"));
+
+        service.handleWebhook(payload, webhookSignature("webhook-secret", payload));
+
+        assertEquals(PaymentOrder.Status.REFUND_PENDING, order.getStatus());
+        verifyNoInteractions(access);
+    }
+
+    @Test
     void createsGatewayOrderUsingAmountFromOwnedBooking() {
         UUID userId = UUID.randomUUID();
         UUID bookingId = UUID.randomUUID();

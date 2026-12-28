@@ -112,6 +112,34 @@ public class PaymentService {
         return ensureGatewayOrder(order, config, false);
     }
 
+    @Transactional
+    public PaymentDto cancelOrder(AuthUser user, UUID orderId) {
+        PaymentOrder order = orders.findForUpdate(orderId, user.id())
+                .orElseThrow(() -> ApiException.notFound("Payment order not found"));
+        if (order.getStatus() == PaymentOrder.Status.CANCELLED) {
+            return PaymentDto.from(order);
+        }
+        if (order.getStatus() != PaymentOrder.Status.CREATED) {
+            throw ApiException.conflict("Only a pending payment order can be cancelled");
+        }
+        if (order.getGatewayOrderId() != null) {
+            PaymentSettings config = paymentConfig.get();
+            if (config == null || config.keyId() == null || config.keyId().isBlank()
+                    || config.keySecret() == null || config.keySecret().isBlank()) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Payment cancellation is unavailable because gateway credentials are not configured");
+            }
+            requireMatchingKeyMode(config);
+            if (razorpay.hasActivePayments(config.keyId(), config.keySecret(),
+                    order.getGatewayOrderId(), order.getAmountInr())) {
+                throw ApiException.conflict(
+                        "A payment is still processing. Wait for its status to update before cancelling it");
+            }
+        }
+        order.cancel();
+        return PaymentDto.from(order);
+    }
+
     private PaymentDto ensureGatewayOrder(PaymentOrder order, PaymentSettings config, boolean recoverFirst) {
         String receipt = order.getId().toString();
         String gatewayOrderId = null;
@@ -159,6 +187,25 @@ public class PaymentService {
                 throw ApiException.conflict("Payment order has already been completed");
             }
             return PaymentDto.from(order, paymentConfig.get().keyId());
+        }
+        if (order.getStatus() == PaymentOrder.Status.CANCELLED) {
+            PaymentSettings config = paymentConfig.get();
+            if (!"RAZORPAY".equalsIgnoreCase(order.getGateway())
+                    || config == null || config.keyId() == null || config.keyId().isBlank()
+                    || config.keySecret() == null || config.keySecret().isBlank()
+                    || order.getGatewayOrderId() == null
+                    || !RazorpaySignatureVerifier.matches(config.keySecret(), order.getGatewayOrderId(),
+                    request.paymentId(), request.signature())) {
+                throw ApiException.badRequest("Payment signature could not be verified");
+            }
+            requireMatchingKeyMode(config);
+            PaymentVerification verification = razorpay.verifyPayment(config.keyId(), config.keySecret(),
+                    request.paymentId(), order.getGatewayOrderId(), order.getAmountInr());
+            if (verification == PaymentVerification.CONFIRMED) {
+                order.markPaid(request.paymentId(), clock.instant());
+                requestRefund(order, config);
+            }
+            return PaymentDto.from(order, config.keyId());
         }
         if (order.getStatus() == PaymentOrder.Status.FAILED) {
             return PaymentDto.from(order, paymentConfig.get().keyId());
@@ -272,6 +319,18 @@ public class PaymentService {
             }
             return;
         }
+        if (order.getStatus() == PaymentOrder.Status.CANCELLED) {
+            if (!"INR".equals(currency)
+                    || amountPaise != Math.multiplyExact((long) order.getAmountInr(), 100L)) {
+                order.markFailed("Razorpay webhook payment amount or currency did not match the order");
+                log.warn("Razorpay webhook payment mismatch: orderId={}", order.getId());
+                return;
+            }
+            order.markPaid(paymentId, clock.instant());
+            requestRefund(order, config);
+            log.info("Late payment for cancelled order refunded: orderId={}", order.getId());
+            return;
+        }
         if (order.getStatus() != PaymentOrder.Status.CREATED) {
             return;
         }
@@ -378,6 +437,26 @@ public class PaymentService {
                 order.getId(), refund.id(), refund.status());
     }
 
+    private void requestRefund(PaymentOrder order, PaymentSettings config) {
+        if (!"RAZORPAY".equalsIgnoreCase(order.getGateway())
+                || order.getGatewayPaymentId() == null || order.getGatewayPaymentId().isBlank()
+                || config.keyId() == null || config.keyId().isBlank()
+                || config.keySecret() == null || config.keySecret().isBlank()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Payment refund is unavailable because gateway credentials are not configured");
+        }
+        requireMatchingKeyMode(config);
+        RefundResponse refund = razorpay.refundPayment(config.keyId(), config.keySecret(),
+                order.getGatewayPaymentId(), order.getAmountInr(),
+                order.getId().toString(), order.getId().toString());
+        if ("failed".equalsIgnoreCase(refund.status())) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Razorpay could not issue the payment refund");
+        }
+        order.markRefund(refund.id(), refund.status());
+        log.info("Razorpay payment refund requested: orderId={} refundId={} status={}",
+                order.getId(), refund.id(), refund.status());
+    }
+
     private void updateRefundFromWebhook(JsonNode event, String eventType) {
         JsonNode entity = event.path("payload").path("refund").path("entity");
         String refundId = text(entity, "id");
@@ -403,9 +482,11 @@ public class PaymentService {
             throw ApiException.badRequest("Refund webhook amount or payment did not match the booking");
         }
         order.markRefund(refundId, normalizedStatus);
-        bookings.findForUpdate(UUID.fromString(order.getReferenceId())).ifPresent(booking ->
-                booking.setPaymentStatus(order.getStatus() == PaymentOrder.Status.REFUNDED
-                        ? BookingPaymentStatus.REFUNDED : BookingPaymentStatus.REFUND_FAILED));
+        if (order.getPurpose() == PaymentOrder.Purpose.BOOKING) {
+            bookings.findForUpdate(UUID.fromString(order.getReferenceId())).ifPresent(booking ->
+                    booking.setPaymentStatus(order.getStatus() == PaymentOrder.Status.REFUNDED
+                            ? BookingPaymentStatus.REFUNDED : BookingPaymentStatus.REFUND_FAILED));
+        }
     }
 
     private static String text(JsonNode node, String field) {
