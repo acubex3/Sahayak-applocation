@@ -11,7 +11,7 @@ import 'package:sahayak_live_jobs/features/live_jobs/presentation/screens/post_j
 import 'package:sahayak_live_jobs/features/live_jobs/presentation/widgets/live_jobs_widgets.dart';
 
 void main() {
-  testWidgets('Find Work shows an explicit error without a backend', (
+  testWidgets('Find Jobs shows an explicit error without a backend', (
     tester,
   ) async {
     final router = GoRouter(
@@ -31,13 +31,13 @@ void main() {
       ProviderScope(child: MaterialApp.router(routerConfig: router)),
     );
 
-    await tester.tap(find.text('Find Work'));
+    await tester.tap(find.text('Find Jobs'));
     await tester.pumpAndSettle();
 
     expect(find.text('Live Work data could not be loaded.'), findsOneWidget);
   });
 
-  testWidgets('Post Work opens the posting form', (tester) async {
+  testWidgets('Post a Job opens the posting form', (tester) async {
     final router = GoRouter(
       initialLocation: '/home',
       routes: [
@@ -55,7 +55,7 @@ void main() {
       ProviderScope(child: MaterialApp.router(routerConfig: router)),
     );
 
-    await tester.tap(find.text('Post Work'));
+    await tester.tap(find.text('Post a Job'));
     await tester.pumpAndSettle();
 
     expect(
@@ -65,6 +65,31 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('View posting plans'), findsOneWidget);
+  });
+
+  testWidgets('Live Work plans opens subscription plans', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (_, __) => const Scaffold(body: LiveJobsBanner()),
+        ),
+        GoRoute(
+          path: '/live-jobs/subscriptions',
+          builder: (_, __) =>
+              const Scaffold(body: Text('Subscription plans destination')),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    );
+
+    await tester.tap(find.text('Live Work plans'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Subscription plans destination'), findsOneWidget);
   });
 
   testWidgets('My Work opens accepted work and estimated earnings', (
