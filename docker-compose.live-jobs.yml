@@ -28,3 +28,4 @@ services:
       dockerfile: api-gateway/Dockerfile
     environment:
       LIVE_JOBS_URL: http://live-jobs:8080
+      BOOKING_URL: ${BOOKING_URL:?BOOKING_URL must be set}
