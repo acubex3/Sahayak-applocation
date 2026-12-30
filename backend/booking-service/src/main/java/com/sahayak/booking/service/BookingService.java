@@ -90,6 +90,7 @@ public class BookingService {
     private final SubscriptionExpiryFollowUpScheduler expiryFollowUps;
     private final PaymentConfigClient paymentConfig;
     private final PaymentService payments;
+    private final AvailabilityService availability;
     private final SecureRandom random = new SecureRandom();
 
     public BookingService(BookingRepository bookings, PartnerLinkRepository partnerLinks,
@@ -97,7 +98,8 @@ public class BookingService {
                           BookingProperties properties, Clock clock, BookingLocationRepository locations,
                           PartnerAccessService access, UserAccessService userAccess,
                           SubscriptionExpiryFollowUpScheduler expiryFollowUps,
-                          PaymentConfigClient paymentConfig, PaymentService payments) {
+                          PaymentConfigClient paymentConfig, PaymentService payments,
+                          AvailabilityService availability) {
         this.bookings = bookings;
         this.partnerLinks = partnerLinks;
         this.catalogue = catalogue;
@@ -110,6 +112,7 @@ public class BookingService {
         this.expiryFollowUps = expiryFollowUps;
         this.paymentConfig = paymentConfig;
         this.payments = payments;
+        this.availability = availability;
     }
 
     public BookingDto create(AuthUser user, CreateBookingRequest req) {
@@ -130,6 +133,7 @@ public class BookingService {
         if (req.scheduledAt().isBefore(now.minus(SCHEDULE_GRACE))) {
             throw ApiException.badRequest("Scheduled time is in the past");
         }
+        availability.requireBookable(req.sahayakId(), req.scheduledAt());
 
         SahayakDetail detail = catalogue.findSahayak(req.sahayakId())
                 .orElseThrow(() -> ApiException.notFound("Sahayak not found"));
@@ -256,6 +260,7 @@ public class BookingService {
     public BookingDto accept(AuthUser user, UUID id, Long expectedVersion, String sahayakPhone) {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
+        availability.requireBookable(booking.getSahayakId(), booking.getScheduledAt());
         booking.checkPriceForAcceptance(expectedVersion);
         if (booking.isPriceAgreementEnabled()) access.requireAccess(user.id());
         if (userAccess.consumeClientBookingFreeAccess(booking.getCustomerId())) {
@@ -329,6 +334,7 @@ public class BookingService {
         if (newTime.isBefore(now.plus(RESCHEDULE_LEAD))) {
             throw ApiException.badRequest("New time must be at least 15 minutes from now");
         }
+        availability.requireBookable(booking.getSahayakId(), newTime);
         long clashes = bookings.countOverlapping(booking.getSahayakId(), booking.getId(),
                 newTime.minus(SLOT_SPACING), newTime.plus(SLOT_SPACING), SLOT_EXCLUDED);
         if (clashes > 0) {
@@ -349,6 +355,7 @@ public class BookingService {
         if (newTime.isBefore(now.plus(RESCHEDULE_LEAD))) {
             throw ApiException.badRequest("New time must be at least 15 minutes from now");
         }
+        availability.requireBookable(booking.getSahayakId(), newTime);
         long clashes = bookings.countOverlapping(booking.getSahayakId(), booking.getId(),
                 newTime.minus(SLOT_SPACING), newTime.plus(SLOT_SPACING), SLOT_EXCLUDED);
         if (clashes > 0) {
@@ -378,8 +385,9 @@ public class BookingService {
     }
 
     private BookingDto toDto(Booking booking, AuthUser user) {
-        boolean maskAddress = user.isPartner() && !booking.addressVisibleToSahayak();
-        return BookingDto.from(booking, maskAddress);
+        Instant now = clock.instant();
+        boolean maskAddress = user.isPartner() && !booking.addressVisibleToSahayak(now);
+        return BookingDto.from(booking, maskAddress, now);
     }
 
     public BookingDto travel(AuthUser user, UUID id, int etaMinutes) {

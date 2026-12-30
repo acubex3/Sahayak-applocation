@@ -23,10 +23,14 @@ class SubscriptionPlanServiceTest {
         when(repository.findById("SINGLE")).thenReturn(Optional.of(plan));
         var now = Instant.parse("2026-01-01T10:00:00Z");
         var service = new SubscriptionPlanService(repository, Clock.fixed(now, ZoneOffset.UTC));
-        assertThatThrownBy(() -> service.configure("OTHER", 100, true)).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> service.configure("SINGLE", 0, true)).isInstanceOf(ApiException.class);
-        service.configure("SINGLE", 300, true);
-        verify(plan).configure(300, true, now);
+        assertThatThrownBy(() -> service.configure("OTHER", 100, true, "Benefits"))
+                .isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.configure("SINGLE", 0, true, "Benefits"))
+                .isInstanceOf(ApiException.class);
+        service.configure("SINGLE", 300, true, "  Great benefits  ");
+        verify(plan).configure(300, true, "Great benefits", now);
+        assertThatThrownBy(() -> service.configure("SINGLE", 300, true, "x".repeat(1001)))
+                .isInstanceOf(ApiException.class);
     }
 
     @Test
@@ -66,11 +70,13 @@ class SubscriptionPlanServiceTest {
         when(draft.getPublishedPrice()).thenReturn(null);
         when(published.getPlanType()).thenReturn("WEEKLY");
         when(published.getPublishedPrice()).thenReturn(100);
+        when(published.getPublishedDescription()).thenReturn("Flexible weekly access");
         when(repository.findAll()).thenReturn(List.of(draft, published));
         var service = new SubscriptionPlanService(repository, Clock.systemUTC());
 
         assertThat(service.published())
-                .containsExactly(new SubscriptionPlanService.PublishedPlanDto("WEEKLY", 100));
+                .containsExactly(new SubscriptionPlanService.PublishedPlanDto(
+                        "WEEKLY", 100, "Flexible weekly access"));
     }
 
     @Test

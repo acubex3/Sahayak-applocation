@@ -23,6 +23,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +35,9 @@ import java.util.UUID;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Booking {
+
+    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
+    private static final LocalTime CUSTOMER_DETAILS_UNLOCK_TIME = LocalTime.of(6, 0);
 
     public enum OtpKind { START, COMPLETION }
     public enum CancellationRequestStatus { NONE, REQUESTED, APPROVED, REJECTED }
@@ -75,6 +81,9 @@ public class Booking {
 
     @Column(name = "scheduled_at", nullable = false)
     private Instant scheduledAt;
+
+    @Column(name = "customer_reminder_sent_at")
+    private Instant customerReminderSentAt;
 
     @Column(name = "base_amount", nullable = false)
     private int baseAmount;
@@ -241,26 +250,32 @@ public class Booking {
         }
     }
 
-    /** Phone numbers are shared while the job is under way; far-ahead bookings reveal them 2 hours before the slot. */
-    public boolean contactVisible() {
+    public boolean customerDetailsVisibleToSahayak(Instant now) {
+        LocalDate serviceDate = scheduledAt.atZone(IST).toLocalDate();
+        Instant unlockAt = serviceDate.atTime(CUSTOMER_DETAILS_UNLOCK_TIME).atZone(IST).toInstant();
+        return !now.isBefore(unlockAt);
+    }
+
+    /** Contact details are shared for active bookings from 6 AM on the service date. */
+    public boolean contactVisible(Instant now) {
         boolean live = switch (status) {
             case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS, COMPLETION_SUBMITTED -> true;
             default -> false;
         };
-        if (!live) return false;
-        if (status == BookingStatus.ACCEPTED && acceptedAt != null
-                && !scheduledAt.isBefore(acceptedAt.plus(java.time.Duration.ofDays(2)))) {
-            return !Instant.now().isBefore(scheduledAt.minus(java.time.Duration.ofHours(2)));
-        }
-        return true;
+        return live && customerDetailsVisibleToSahayak(now);
     }
 
-    public boolean addressVisibleToSahayak() {
-        return switch (status) {
+    public boolean addressVisibleToSahayak(Instant now) {
+        boolean active = switch (status) {
             case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS,
                     COMPLETION_SUBMITTED, COMPLETION_OTP_VERIFIED, COMPLETED -> true;
             default -> false;
         };
+        return active && customerDetailsVisibleToSahayak(now);
+    }
+
+    public void markCustomerReminderSent(Instant now) {
+        customerReminderSentAt = now;
     }
 
     public boolean isRated() {
@@ -404,6 +419,7 @@ public class Booking {
 
     public void reschedule(Instant newScheduledAt, Instant now) {
         scheduledAt = newScheduledAt;
+        customerReminderSentAt = null;
         updatedAt = now;
         events.add(new BookingEvent(this, status, "Rescheduled to " + newScheduledAt, now));
     }

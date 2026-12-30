@@ -20,19 +20,25 @@ public class SubscriptionPlanPrice {
     private String planType;
     private Integer price;
     private boolean enabled;
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String description = "";
     @Column(name = "published_price")
     private Integer publishedPrice;
+    @Column(name = "published_description", nullable = false, columnDefinition = "TEXT")
+    private String publishedDescription = "";
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    public void configure(int price, boolean enabled, Instant now) {
+    public void configure(int price, boolean enabled, String description, Instant now) {
         this.price = price;
         this.enabled = enabled;
+        this.description = description;
         this.updatedAt = now;
     }
 
     public void publish(Instant now) {
         this.publishedPrice = this.price;
+        this.publishedDescription = this.description;
         this.updatedAt = now;
     }
 }

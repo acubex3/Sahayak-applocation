@@ -449,7 +449,6 @@
 //   );
 // }
 
-
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -474,16 +473,15 @@ class _AccessGrant {
     this.usageCount,
   );
 
-  factory _AccessGrant.fromJson(Map<String, dynamic> json) =>
-      _AccessGrant(
-        DateTime.parse(json['expiresAt'] as String).toLocal(),
-        json['revokedAt'] == null
-            ? null
-            : DateTime.parse(json['revokedAt'] as String),
-        json['reason'] as String?,
-        json['usageLimit'] as int?,
-        (json['usageCount'] as int?) ?? 0,
-      );
+  factory _AccessGrant.fromJson(Map<String, dynamic> json) => _AccessGrant(
+    DateTime.parse(json['expiresAt'] as String).toLocal(),
+    json['revokedAt'] == null
+        ? null
+        : DateTime.parse(json['revokedAt'] as String),
+    json['reason'] as String?,
+    json['usageLimit'] as int?,
+    (json['usageCount'] as int?) ?? 0,
+  );
 
   final DateTime expiresAt;
   final DateTime? revokedAt;
@@ -493,13 +491,12 @@ class _AccessGrant {
 
   int get remainingUsage => usageLimit == null
       ? 0
-      : (usageLimit! - usageCount)
-          .clamp(0, usageLimit!)
-          .toInt();
+      : (usageLimit! - usageCount).clamp(0, usageLimit!).toInt();
 }
 
-final _accessProvider =
-    FutureProvider.autoDispose<List<_AccessGrant>>((ref) async {
+final _accessProvider = FutureProvider.autoDispose<List<_AccessGrant>>((
+  ref,
+) async {
   ref.watch(sessionProvider.select((session) => session.id));
 
   final response = await ref
@@ -513,40 +510,42 @@ final _accessProvider =
 });
 
 class _PublishedPlan {
-  const _PublishedPlan(this.type, this.price);
+  const _PublishedPlan(this.type, this.price, this.description);
 
-  factory _PublishedPlan.fromJson(Map<String, dynamic> json) =>
-      _PublishedPlan(
-        json['type'] as String,
-        json['price'] as int,
-      );
+  factory _PublishedPlan.fromJson(Map<String, dynamic> json) => _PublishedPlan(
+    json['type'] as String,
+    json['price'] as int,
+    json['description'] as String? ?? '',
+  );
 
   final String type;
   final int price;
+  final String description;
 
   String get label => switch (type) {
-        'WEEKLY' => 'Weekly',
-        'MONTHLY' => 'Monthly',
-        'SINGLE' => 'Single Booking',
-        _ => type,
-      };
+    'WEEKLY' => 'Weekly',
+    'MONTHLY' => 'Monthly',
+    'SINGLE' => 'Single Booking',
+    _ => type,
+  };
 
   String get validity => switch (type) {
-        'WEEKLY' => '7 days validity',
-        'MONTHLY' => '30 days validity',
-        'SINGLE' => '1 booking credit',
-        _ => 'Subscription access',
-      };
+    'WEEKLY' => '7 days validity',
+    'MONTHLY' => '30 days validity',
+    'SINGLE' => '1 booking credit',
+    _ => 'Subscription access',
+  };
 
   IconData get icon => switch (type) {
-        'WEEKLY' => Icons.date_range_rounded,
-        'MONTHLY' => Icons.calendar_month_rounded,
-        _ => Icons.bolt_rounded,
-      };
+    'WEEKLY' => Icons.date_range_rounded,
+    'MONTHLY' => Icons.calendar_month_rounded,
+    _ => Icons.bolt_rounded,
+  };
 }
 
-final _plansProvider =
-    FutureProvider.autoDispose<List<_PublishedPlan>>((ref) async {
+final _plansProvider = FutureProvider.autoDispose<List<_PublishedPlan>>((
+  ref,
+) async {
   ref.watch(sessionProvider.select((session) => session.id));
 
   final response = await ref
@@ -558,7 +557,6 @@ final _plansProvider =
       _PublishedPlan.fromJson(item as Map<String, dynamic>),
   ];
 });
-
 
 // --------------------------------------------------
 // SWIPEABLE SUBSCRIPTION CAROUSEL
@@ -600,7 +598,7 @@ class _PlanCarouselState extends State<_PlanCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 264,
+          height: 350,
           child: PageView.builder(
             controller: _controller,
             itemCount: widget.plans.length,
@@ -627,32 +625,26 @@ class _PlanCarouselState extends State<_PlanCarousel> {
         // Carousel page indicators
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            widget.plans.length,
-            (index) {
-              final selected = index == _currentIndex;
+          children: List.generate(widget.plans.length, (index) {
+            final selected = index == _currentIndex;
 
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOut,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: selected ? 22 : 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.primary
-                      : AppColors.border,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              );
-            },
-          ),
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOut,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: selected ? 22 : 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: selected ? AppColors.primary : AppColors.border,
+                borderRadius: BorderRadius.circular(20),
+              ),
+            );
+          }),
         ),
       ],
     );
   }
 }
-
 
 // --------------------------------------------------
 // SUBSCRIPTION PLAN CARD
@@ -674,14 +666,10 @@ class _PlanCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isCurrent
-            ? AppColors.successBg
-            : Colors.white,
+        color: isCurrent ? AppColors.successBg : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: isCurrent
-              ? AppColors.primary
-              : AppColors.border,
+          color: isCurrent ? AppColors.primary : AppColors.border,
           width: isCurrent ? 1.5 : 1,
         ),
       ),
@@ -694,17 +682,10 @@ class _PlanCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isCurrent
-                      ? Colors.white
-                      : AppColors.chip,
-                  borderRadius:
-                      BorderRadius.circular(AppRadius.md),
+                  color: isCurrent ? Colors.white : AppColors.chip,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Icon(
-                  plan.icon,
-                  color: AppColors.primary,
-                  size: 23,
-                ),
+                child: Icon(plan.icon, color: AppColors.primary, size: 23),
               ),
 
               const SizedBox(width: 12),
@@ -712,9 +693,7 @@ class _PlanCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   plan.label,
-                  style: AppText.title.copyWith(
-                    fontSize: 18,
-                  ),
+                  style: AppText.title.copyWith(fontSize: 18),
                 ),
               ),
 
@@ -731,10 +710,7 @@ class _PlanCard extends StatelessWidget {
 
           Text(
             '₹${plan.price}',
-            style: AppText.mono(
-              size: 32,
-              color: AppColors.text,
-            ),
+            style: AppText.mono(size: 32, color: AppColors.text),
           ),
 
           const SizedBox(height: 5),
@@ -749,14 +725,25 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 plan.validity,
-                style: AppText.body.copyWith(
-                  color: AppColors.muted,
-                ),
+                style: AppText.body.copyWith(color: AppColors.muted),
               ),
             ],
           ),
 
-          const Spacer(),
+          if (plan.description.isEmpty)
+            const Spacer()
+          else
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 8),
+                child: SingleChildScrollView(
+                  child: Text(
+                    plan.description,
+                    style: AppText.body.copyWith(color: AppColors.text),
+                  ),
+                ),
+              ),
+            ),
 
           AppButton(
             label: isCurrent ? 'Renew Plan' : 'Purchase Plan',
@@ -770,7 +757,6 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-
 // --------------------------------------------------
 // MAIN SUBSCRIPTION SCREEN
 // --------------------------------------------------
@@ -783,79 +769,54 @@ class SubscriptionPlansScreen extends ConsumerWidget {
     final accessAsync = ref.watch(_accessProvider);
     final plansAsync = ref.watch(_plansProvider);
 
-    final accessGrants =
-        accessAsync.valueOrNull ?? const <_AccessGrant>[];
+    final accessGrants = accessAsync.valueOrNull ?? const <_AccessGrant>[];
 
     final now = DateTime.now();
 
     final unexpiredGrants = accessGrants
-        .where(
-          (g) =>
-              g.revokedAt == null &&
-              g.expiresAt.isAfter(now),
-        )
+        .where((g) => g.revokedAt == null && g.expiresAt.isAfter(now))
         .toList();
 
     final activeGrants = unexpiredGrants
-        .where(
-          (g) =>
-              g.usageLimit == null ||
-              g.usageCount < g.usageLimit!,
-        )
+        .where((g) => g.usageLimit == null || g.usageCount < g.usageLimit!)
         .toList();
 
     final trialGrant = unexpiredGrants
         .where((g) => g.reason == 'FREE_TRIAL')
         .firstOrNull;
 
-    final trialRemaining =
-        trialGrant?.remainingUsage ?? 0;
+    final trialRemaining = trialGrant?.remainingUsage ?? 0;
 
-    final subscriptionGrants = activeGrants
-        .where((g) => g.reason != 'FREE_TRIAL');
-
-    final activeGrant =
-        subscriptionGrants.fold<_AccessGrant?>(
-      null,
-      (latest, grant) {
-        if (latest == null ||
-            (grant.usageLimit == null &&
-                latest.usageLimit != null)) {
-          return grant;
-        }
-
-        if (grant.usageLimit != null &&
-            latest.usageLimit == null) {
-          return latest;
-        }
-
-        return grant.expiresAt.isAfter(latest.expiresAt)
-            ? grant
-            : latest;
-      },
+    final subscriptionGrants = activeGrants.where(
+      (g) => g.reason != 'FREE_TRIAL',
     );
+
+    final activeGrant = subscriptionGrants.fold<_AccessGrant?>(null, (
+      latest,
+      grant,
+    ) {
+      if (latest == null ||
+          (grant.usageLimit == null && latest.usageLimit != null)) {
+        return grant;
+      }
+
+      if (grant.usageLimit != null && latest.usageLimit == null) {
+        return latest;
+      }
+
+      return grant.expiresAt.isAfter(latest.expiresAt) ? grant : latest;
+    });
 
     final currentPlanType =
         activeGrant?.reason?.startsWith('SUBSCRIPTION:') == true
-            ? activeGrant!.reason!.split(':')[1]
-            : null;
+        ? activeGrant!.reason!.split(':')[1]
+        : null;
 
     final singleCreditsRemaining = subscriptionGrants
-        .where(
-          (g) =>
-              g.reason?.startsWith(
-                'SUBSCRIPTION:SINGLE:',
-              ) ==
-              true,
-        )
-        .fold(
-          0,
-          (remaining, grant) =>
-              remaining + grant.remainingUsage,
-        );
+        .where((g) => g.reason?.startsWith('SUBSCRIPTION:SINGLE:') == true)
+        .fold(0, (remaining, grant) => remaining + grant.remainingUsage);
 
-    final isActive =
-        activeGrant != null || trialRemaining > 0;
+    final isActive = activeGrant != null || trialRemaining > 0;
 
     return Scaffold(
       body: ScrollPage(
@@ -903,20 +864,14 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                 plans: plans,
                 currentPlanType: currentPlanType,
                 onPurchase: (plan) async {
-                  final profile = ref
-                      .read(sahayakProfileProvider)
-                      .valueOrNull;
+                  final profile = ref.read(sahayakProfileProvider).valueOrNull;
 
                   if (profile == null) {
-                    showToast(
-                      context,
-                      'Your profile is still loading.',
-                    );
+                    showToast(context, 'Your profile is still loading.');
                     return;
                   }
 
-                  final result =
-                      await showRazorpayCheckout(
+                  final result = await showRazorpayCheckout(
                     context,
                     ref,
                     purpose: PaymentPurpose.subscription,
@@ -928,30 +883,20 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                     referenceLabel: plan.type,
                   );
 
-                  if (result?.status == PaymentStatus.paid &&
+                  if (result?.status == PaymentStatus.paid && context.mounted) {
+                    ref.invalidate(_accessProvider);
+
+                    showToast(context, 'Subscription access activated.');
+                  } else if ((result?.status == PaymentStatus.created ||
+                          result?.status == PaymentStatus.pending) &&
                       context.mounted) {
                     ref.invalidate(_accessProvider);
 
-                    showToast(
-                      context,
-                      'Subscription access activated.',
-                    );
-                  } else if (
-                      (result?.status ==
-                              PaymentStatus.created ||
-                          result?.status ==
-                              PaymentStatus.pending) &&
-                      context.mounted) {
-                    ref.invalidate(_accessProvider);
-
-                    Future<void>.delayed(
-                      const Duration(seconds: 5),
-                      () {
-                        if (context.mounted) {
-                          ref.invalidate(_accessProvider);
-                        }
-                      },
-                    );
+                    Future<void>.delayed(const Duration(seconds: 5), () {
+                      if (context.mounted) {
+                        ref.invalidate(_accessProvider);
+                      }
+                    });
                   }
                 },
               );
@@ -978,7 +923,6 @@ class SubscriptionPlansScreen extends ConsumerWidget {
     );
   }
 
-
   // --------------------------------------------------
   // SUBSCRIPTION STATUS CARD
   // --------------------------------------------------
@@ -993,29 +937,26 @@ class SubscriptionPlansScreen extends ConsumerWidget {
   }) {
     final planName = activeGrant != null
         ? currentPlanType == 'SINGLE'
-            ? 'Single Booking'
-            : currentPlanType ?? 'Active Access'
+              ? 'Single Booking'
+              : currentPlanType ?? 'Active Access'
         : trialRemaining > 0
-            ? 'Free Trial'
-            : 'No Active Plan';
+        ? 'Free Trial'
+        : 'No Active Plan';
 
     final detail = activeGrant != null
-        ? currentPlanType == 'SINGLE' &&
-                activeGrant.usageLimit != null
-            ? '$singleCreditsRemaining credits remaining'
-            : 'Expires ${MaterialLocalizations.of(context).formatShortDate(activeGrant.expiresAt)}'
+        ? currentPlanType == 'SINGLE' && activeGrant.usageLimit != null
+              ? '$singleCreditsRemaining credits remaining'
+              : 'Expires ${MaterialLocalizations.of(context).formatShortDate(activeGrant.expiresAt)}'
         : trialRemaining > 0
-            ? '$trialRemaining free bookings remaining'
-            : 'Choose a plan to get started';
+        ? '$trialRemaining free bookings remaining'
+        : 'Choose a plan to get started';
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.successBg,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(
-          color: AppColors.border,
-        ),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -1024,9 +965,7 @@ class SubscriptionPlansScreen extends ConsumerWidget {
             height: 48,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(
-                AppRadius.md,
-              ),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: const Icon(
               Icons.workspace_premium_rounded,
@@ -1043,27 +982,18 @@ class SubscriptionPlansScreen extends ConsumerWidget {
               children: [
                 Text(
                   'CURRENT SUBSCRIPTION',
-                  style: AppText.caption.copyWith(
-                    color: AppColors.muted,
-                  ),
+                  style: AppText.caption.copyWith(color: AppColors.muted),
                 ),
 
                 const SizedBox(height: 4),
 
-                Text(
-                  planName,
-                  style: AppText.title.copyWith(
-                    fontSize: 17,
-                  ),
-                ),
+                Text(planName, style: AppText.title.copyWith(fontSize: 17)),
 
                 const SizedBox(height: 3),
 
                 Text(
                   detail,
-                  style: AppText.caption.copyWith(
-                    color: AppColors.muted,
-                  ),
+                  style: AppText.caption.copyWith(color: AppColors.muted),
                 ),
               ],
             ),
@@ -1074,15 +1004,12 @@ class SubscriptionPlansScreen extends ConsumerWidget {
           Tag(
             isActive ? 'Active' : 'Inactive',
             bg: Colors.white,
-            fg: isActive
-                ? AppColors.success
-                : AppColors.muted,
+            fg: isActive ? AppColors.success : AppColors.muted,
           ),
         ],
       ),
     );
   }
-
 
   // --------------------------------------------------
   // COMPLIMENTARY ACCESS
@@ -1109,12 +1036,8 @@ class SubscriptionPlansScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(
-              AppRadius.lg,
-            ),
-            border: Border.all(
-              color: AppColors.border,
-            ),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
@@ -1128,14 +1051,11 @@ class SubscriptionPlansScreen extends ConsumerWidget {
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Free booking trial',
-                      style: AppText.title.copyWith(
-                        fontSize: 14,
-                      ),
+                      style: AppText.title.copyWith(fontSize: 14),
                     ),
 
                     const SizedBox(height: 3),
@@ -1144,9 +1064,7 @@ class SubscriptionPlansScreen extends ConsumerWidget {
                       trialGrant == null
                           ? 'No free trial available'
                           : '$trialRemaining of ${trialGrant.usageLimit ?? 0} bookings remaining',
-                      style: AppText.caption.copyWith(
-                        color: AppColors.muted,
-                      ),
+                      style: AppText.caption.copyWith(color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -1168,28 +1086,19 @@ class SubscriptionPlansScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(
-                  AppRadius.lg,
-                ),
-                border: Border.all(
-                  color: AppColors.border,
-                ),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.verified_rounded,
-                    color: AppColors.success,
-                  ),
+                  const Icon(Icons.verified_rounded, color: AppColors.success),
 
                   const SizedBox(width: 10),
 
                   Expanded(
                     child: Text(
                       'Active until ${MaterialLocalizations.of(context).formatShortDate(grant.expiresAt)}',
-                      style: AppText.body.copyWith(
-                        color: AppColors.text,
-                      ),
+                      style: AppText.body.copyWith(color: AppColors.text),
                     ),
                   ),
                 ],

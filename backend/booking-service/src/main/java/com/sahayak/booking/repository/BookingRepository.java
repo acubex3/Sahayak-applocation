@@ -47,6 +47,23 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     List<Booking> findBySahayakIdAndStatus(String sahayakId, BookingStatus status);
 
+    List<Booking> findBySahayakIdAndScheduledAtGreaterThanEqualAndScheduledAtLessThanAndStatusNotIn(
+            String sahayakId, Instant start, Instant end, Collection<BookingStatus> excludedStatuses);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select b from Booking b
+            where b.status = :status
+              and b.customerReminderSentAt is null
+              and b.scheduledAt > :now
+              and b.scheduledAt <= :windowEnd
+            order by b.scheduledAt
+            """)
+    List<Booking> findDueCustomerReminders(@Param("status") BookingStatus status,
+                                           @Param("now") Instant now,
+                                           @Param("windowEnd") Instant windowEnd,
+                                           Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findForUpdate(@Param("id") UUID id);

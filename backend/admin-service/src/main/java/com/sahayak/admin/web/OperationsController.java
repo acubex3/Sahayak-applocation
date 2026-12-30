@@ -45,7 +45,8 @@ public class OperationsController {
     public record RescheduleBody(@NotNull Instant scheduledAt) {
     }
     public record GrantAccessBody(@NotNull Instant expiresAt, @Size(max = 500) String reason) {}
-    public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
+                           @Size(max = 1000) String description) {}
     public record LiveWorkPlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     public record CancelBody(@Size(max = 1000) String note) {
@@ -122,7 +123,8 @@ public class OperationsController {
                                                @PathVariable String type, @Valid @RequestBody PlanBody body) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         JsonNode result = ops.post("/subscription-plans/" + type,
-                Map.of("price", body.price(), "enabled", body.enabled()));
+                Map.of("price", body.price(), "enabled", body.enabled(),
+                        "description", body.description() == null ? "" : body.description()));
         record(admin, "SUBSCRIPTION_PLAN_CONFIGURED", "SUBSCRIPTION_PLAN", type,
                 "price=" + body.price() + ", enabled=" + body.enabled());
         return ApiResponse.ok(result);

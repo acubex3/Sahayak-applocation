@@ -63,6 +63,27 @@ class _SingleCreditApi extends _FakeApi {
   }
 }
 
+class _PlanDescriptionApi extends _FakeApi {
+  @override
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String>? queryParams,
+  }) async {
+    if (path == '/partner/subscription-plans') {
+      return {
+        'data': [
+          {
+            'type': 'MONTHLY',
+            'price': 499,
+            'description': 'Priority support and unlimited booking access.',
+          },
+        ],
+      };
+    }
+    return super.get(path, queryParams: queryParams);
+  }
+}
+
 class _OrderFailureApi extends _FakeApi {
   @override
   Future<Map<String, dynamic>> post(
@@ -126,6 +147,25 @@ void main() {
     expect(find.text('Credits remaining'), findsOneWidget);
     expect(find.text('1 booking'), findsOneWidget);
     expect(find.text('One booking credit'), findsOneWidget);
+  });
+
+  testWidgets('subscription plans display their admin-managed description', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWith((ref) => _PlanDescriptionApi()),
+        ],
+        child: const MaterialApp(home: SubscriptionPlansScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Priority support and unlimited booking access.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('checkout does not simulate or confirm payment', (tester) async {

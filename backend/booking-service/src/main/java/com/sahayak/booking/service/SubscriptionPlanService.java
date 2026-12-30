@@ -15,9 +15,10 @@ import java.util.Set;
 public class SubscriptionPlanService {
     private static final Set<String> TYPES = Set.of("WEEKLY", "MONTHLY", "SINGLE");
     private static final int SINGLE_CREDIT_VALIDITY_DAYS = 36_500;
-    public record PlanDto(String type, Integer price, boolean enabled, Instant updatedAt) {
+    public record PlanDto(String type, Integer price, boolean enabled, String description, Instant updatedAt) {
         static PlanDto from(SubscriptionPlanPrice plan) {
-            return new PlanDto(plan.getPlanType(), plan.getPrice(), plan.isEnabled(), plan.getUpdatedAt());
+            return new PlanDto(plan.getPlanType(), plan.getPrice(), plan.isEnabled(),
+                    plan.getDescription(), plan.getUpdatedAt());
         }
     }
     private final SubscriptionPlanPriceRepository plans;
@@ -34,17 +35,21 @@ public class SubscriptionPlanService {
     }
 
     @Transactional
-    public PlanDto configure(String type, int price, boolean enabled) {
+    public PlanDto configure(String type, int price, boolean enabled, String description) {
         if (!TYPES.contains(type) || price < 1 || price > 50000) {
             throw ApiException.badRequest("Invalid subscription plan or price");
         }
+        String cleanDescription = description == null ? "" : description.trim();
+        if (cleanDescription.length() > 1000) {
+            throw ApiException.badRequest("Plan description must be 1000 characters or fewer");
+        }
         SubscriptionPlanPrice plan = plans.findById(type)
                 .orElseThrow(() -> ApiException.notFound("Subscription plan not found"));
-        plan.configure(price, enabled, clock.instant());
+        plan.configure(price, enabled, cleanDescription, clock.instant());
         return PlanDto.from(plan);
     }
 
-    public record PublishedPlanDto(String type, int price) {}
+    public record PublishedPlanDto(String type, int price, String description) {}
 
     public record PaymentPlan(String type, int price, int durationDays) {}
 
@@ -72,7 +77,8 @@ public class SubscriptionPlanService {
     public List<PublishedPlanDto> published() {
         return plans.findAll().stream()
                 .filter(p -> p.getPublishedPrice() != null)
-                .map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice()))
+                .map(p -> new PublishedPlanDto(
+                        p.getPlanType(), p.getPublishedPrice(), p.getPublishedDescription()))
                 .toList();
     }
 
@@ -86,6 +92,9 @@ public class SubscriptionPlanService {
         }
         Instant now = clock.instant();
         all.forEach(p -> p.publish(now));
-        return all.stream().map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice())).toList();
+        return all.stream()
+                .map(p -> new PublishedPlanDto(
+                        p.getPlanType(), p.getPublishedPrice(), p.getPublishedDescription()))
+                .toList();
     }
 }

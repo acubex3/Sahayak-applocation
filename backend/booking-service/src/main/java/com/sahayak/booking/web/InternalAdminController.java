@@ -81,7 +81,8 @@ public class InternalAdminController {
     public record GrantRequest(@NotNull Instant expiresAt, @Size(max = 500) String reason,
                                @NotBlank @Size(max = 255) String performedBy) {}
     public record RevokeGrantRequest(@NotBlank @Size(max = 255) String performedBy) {}
-    public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
+                              @Size(max = 1000) String description) {}
     public record LiveWorkPlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     @GetMapping("/access-policy")
@@ -163,7 +164,7 @@ public class InternalAdminController {
     public ApiResponse<PlanDto> configurePlan(@RequestHeader(value = HEADER, required = false) String token,
                                                @PathVariable String type, @Valid @RequestBody PlanRequest body) {
         requireInternalToken(token);
-        return ApiResponse.ok(plans.configure(type, body.price(), body.enabled()));
+        return ApiResponse.ok(plans.configure(type, body.price(), body.enabled(), body.description()));
     }
 
     @GetMapping("/partners/{id}/access")

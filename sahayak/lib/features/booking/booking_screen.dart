@@ -57,9 +57,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
 
   /// Selected common problems plus any typed details; empty when neither is given.
   String get _requirementsText => [
-        ..._problems,
-        if (_requirements.text.trim().isNotEmpty) _requirements.text.trim(),
-      ].join('. ');
+    ..._problems,
+    if (_requirements.text.trim().isNotEmpty) _requirements.text.trim(),
+  ].join('. ');
 
   @override
   void dispose() {
@@ -77,7 +77,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     if (pos != null) {
       final addr = await MediaService.addressFromPosition(pos);
       if (!mounted) return;
-      _address.text = addr ??
+      _address.text =
+          addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     }
   }
@@ -267,7 +268,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     Booking? created;
     final okay = await runBookingAction(context, () async {
       try {
-        created = await ref.read(bookingStoreProvider.notifier).create(
+        created = await ref
+            .read(bookingStoreProvider.notifier)
+            .create(
               sahayak: s,
               rate: rate,
               requirements: _requirementsText,
@@ -352,6 +355,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     final availability = availabilityState.requireValue;
     final weekly = availability.weeklyHours;
     final blocks = availability.blocks;
+    final isFullDayHoliday = blocks.any(
+      (block) =>
+          block.isFullDay &&
+          block.date.year == _selectedDate.year &&
+          block.date.month == _selectedDate.month &&
+          block.date.day == _selectedDate.day,
+    );
     final bookings = ref.watch(bookingStoreProvider);
     final slots = computeAvailableSlots(
       date: _selectedDate,
@@ -369,11 +379,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           SoftCard(
             child: Row(
               children: [
-                AvatarCircle(
-                  name: s.name,
-                  size: 46,
-                  photoPath: s.photoPath,
-                ),
+                AvatarCircle(name: s.name, size: 46, photoPath: s.photoPath),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -541,7 +547,47 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             ),
           ),
           const SectionHeader('Available Time Slots (IST)'),
-          if (slots.isEmpty)
+          if (isFullDayHoliday)
+            SoftCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'This Sahayak is on holiday on this date.',
+                    style: AppText.title,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Choose another available day or find another Sahayak. No booking can be made for this holiday.',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Choose another day',
+                          variant: AppButtonVariant.outline,
+                          expand: true,
+                          onPressed: () => _pickCalendarDate(weekly, blocks),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: AppButton(
+                          label: 'Find another Sahayak',
+                          variant: AppButtonVariant.tonal,
+                          expand: true,
+                          onPressed: () =>
+                              context.go('/search/category/${s.categoryId}'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            )
+          else if (slots.isEmpty)
             const SoftCard(
               child: Text(
                 'Sahayak is unavailable on this date. Please choose another date from the calendar.',

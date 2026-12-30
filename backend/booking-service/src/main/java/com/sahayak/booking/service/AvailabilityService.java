@@ -1,8 +1,12 @@
 package com.sahayak.booking.service;
 
+import com.sahayak.booking.client.NotificationClient.Kind;
+import com.sahayak.booking.domain.Booking;
+import com.sahayak.booking.domain.BookingStatus;
 import com.sahayak.booking.domain.PartnerBlock;
 import com.sahayak.booking.domain.PartnerLink;
 import com.sahayak.booking.domain.PartnerWorkingHours;
+import com.sahayak.booking.repository.BookingRepository;
 import com.sahayak.booking.repository.PartnerBlockRepository;
 import com.sahayak.booking.repository.PartnerLinkRepository;
 import com.sahayak.booking.repository.PartnerWorkingHoursRepository;
@@ -18,9 +22,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -39,13 +45,18 @@ public class AvailabilityService {
     private final PartnerLinkRepository partnerLinks;
     private final PartnerWorkingHoursRepository workingHours;
     private final PartnerBlockRepository blocks;
+    private final BookingRepository bookings;
+    private final OutboxService outbox;
     private final Clock clock;
 
     public AvailabilityService(PartnerLinkRepository partnerLinks, PartnerWorkingHoursRepository workingHours,
-                               PartnerBlockRepository blocks, Clock clock) {
+                               PartnerBlockRepository blocks, BookingRepository bookings,
+                               OutboxService outbox, Clock clock) {
         this.partnerLinks = partnerLinks;
         this.workingHours = workingHours;
         this.blocks = blocks;
+        this.bookings = bookings;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -111,10 +122,25 @@ public class AvailabilityService {
         if (request.startMinute() != null && request.endMinute() <= request.startMinute()) {
             throw ApiException.badRequest("End time must be after start time");
         }
+        boolean holidayAlreadySet = request.startMinute() == null
+                && blocks.findBySahayakIdAndBlockDateBetween(sahayakId, request.date(), request.date())
+                        .stream().anyMatch(PartnerBlock::isFullDay);
         PartnerBlock block = blocks.save(new PartnerBlock(UUID.randomUUID(), sahayakId, request.date(),
                 request.startMinute(), request.endMinute(),
                 request.reason() == null ? "" : request.reason().trim(), clock.instant()));
+        if (block.isFullDay() && !holidayAlreadySet) {
+            notifyBookingsAffectedByHoliday(user, sahayakId, request.date());
+        }
         return BlockDto.from(block);
+    }
+
+    public void requireBookable(String sahayakId, Instant scheduledAt) {
+        LocalDate date = scheduledAt.atZone(IST).toLocalDate();
+        boolean holiday = blocks.findBySahayakIdAndBlockDateBetween(sahayakId, date, date)
+                .stream().anyMatch(PartnerBlock::isFullDay);
+        if (holiday) {
+            throw ApiException.conflict("Sahayak is on holiday on this date. Please choose another Sahayak or date.");
+        }
     }
 
     @Transactional
@@ -132,6 +158,25 @@ public class AvailabilityService {
                     9 * 60, 19 * 60, 13 * 60, 14 * 60, 60, 15));
         }
         return workingHours.findBySahayakIdOrderByWeekdayAsc(sahayakId);
+    }
+
+    private void notifyBookingsAffectedByHoliday(AuthUser user, String sahayakId, LocalDate date) {
+        Instant start = date.atStartOfDay(IST).toInstant();
+        Instant end = date.plusDays(1).atStartOfDay(IST).toInstant();
+        List<Booking> affected = bookings
+                .findBySahayakIdAndScheduledAtGreaterThanEqualAndScheduledAtLessThanAndStatusNotIn(
+                        sahayakId, start, end,
+                        EnumSet.of(BookingStatus.CANCELLED, BookingStatus.DECLINED, BookingStatus.COMPLETED));
+        for (Booking booking : affected) {
+            String details = booking.getReference() + " on " + date + " remains scheduled.";
+            outbox.enqueue(user.id(), Kind.JOB_ALERT, "Holiday conflicts with a booking",
+                    "You marked a holiday for " + details + " Please contact the customer to confirm or reschedule.",
+                    booking.getId());
+            outbox.enqueue(booking.getCustomerId(), Kind.UPDATE, "Sahayak holiday notice",
+                    booking.getSahayakName() + " marked " + date
+                            + " as a holiday. Your booking has not been cancelled. Please contact the Sahayak to confirm or reschedule.",
+                    booking.getId());
+        }
     }
 
     private static PartnerWorkingHours toEntity(String sahayakId, WorkingHoursDto day) {
