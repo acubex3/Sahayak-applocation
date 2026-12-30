@@ -11,7 +11,6 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
-import '../../core/services/app_info_service.dart';
 import '../../core/services/permission_service.dart';
 import '../../core/validators/validators.dart';
 import '../../data/providers.dart';
@@ -42,7 +41,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshLocationAccess();
+    if (state == AppLifecycleState.resumed) {
+      _refreshLocationAccess();
+    }
   }
 
   Future<void> _refreshLocationAccess() async {
@@ -94,6 +95,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
             PasswordStrength.good => AppColors.info,
             PasswordStrength.strong => AppColors.success,
           };
+
           return Dialog(
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
@@ -144,7 +146,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
                     PasswordField(
                       hint: 'Confirm new password',
                       controller: confirmPw,
-                      validator: Validators.confirmPassword(() => newPw.text),
+                      validator:
+                          Validators.confirmPassword(() => newPw.text),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -180,16 +183,21 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
         },
       ),
     );
+
     currentPw.dispose();
     newPw.dispose();
     confirmPw.dispose();
+
     if (values == null || !mounted) return;
+
     try {
       await ref.read(authRepositoryProvider).changePassword(
             currentPassword: values.$1,
             newPassword: values.$2,
           );
+
       if (!mounted) return;
+
       await showSuccessDialog(
         context,
         title: 'Password Updated',
@@ -211,14 +219,18 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       context: context,
       builder: (_) => const _NomineeDialog(),
     );
+
     if (result == null || !mounted) return;
+
     try {
       await ref.read(authRepositoryProvider).updateNominee(
             name: result.$1,
             relation: result.$2,
             mobile: result.$3,
           );
+
       if (!mounted) return;
+
       await showSuccessDialog(
         context,
         title: 'Nominee saved',
@@ -234,12 +246,16 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       context: context,
       builder: (_) => const _PrivacyRequestDialog(),
     );
+
     if (result == null || !mounted) return;
+
     try {
       await ref
           .read(authRepositoryProvider)
           .submitPrivacyRequest(type: result.$1, message: result.$2);
+
       if (!mounted) return;
+
       await showSuccessDialog(
         context,
         title: 'Request received',
@@ -255,14 +271,20 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       context: context,
       builder: (_) => const _DeleteAccountDialog(),
     );
+
     if (confirmed != true || !mounted) return;
+
     final auth = ref.read(authRepositoryProvider);
+
     try {
       final scheduledFor = await auth.requestAccountDeletion();
+
       if (!mounted) return;
+
       final when = scheduledFor == null
           ? 'after processing'
           : 'on ${DateTime.parse(scheduledFor).toLocal().toString().split(' ').first}';
+
       await showSuccessDialog(
         context,
         title: 'Deletion requested',
@@ -273,8 +295,11 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       _showError(e.message);
       return;
     }
+
     if (!mounted) return;
+
     await ref.read(sessionProvider.notifier).signOut();
+
     if (mounted) context.go('/g/home');
   }
 
@@ -286,8 +311,11 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       confirmLabel: 'Log out',
       destructive: true,
     );
+
     if (!confirmed || !mounted) return;
+
     await ref.read(sessionProvider.notifier).signOut();
+
     if (mounted) context.go('/g/home');
   }
 
@@ -298,6 +326,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
         children: [
           const PageHeader(title: 'Security & Privacy'),
           const SizedBox(height: 14),
+
+          // Security
           const SectionHeader('Security'),
           MenuCard(
             children: [
@@ -327,6 +357,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ],
           ),
+
+          // Legal & Policies
           const SectionHeader('Legal & Policies'),
           Container(
             decoration: BoxDecoration(
@@ -336,8 +368,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
             ),
             clipBehavior: Clip.antiAlias,
             child: Theme(
-              data:
-                  Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
               child: Column(
                 children: [
                   MenuRow(
@@ -352,10 +384,11 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ),
           ),
+
+          // Your Data Rights
           const SectionHeader('Your Data Rights'),
           MenuCard(
             children: [
-              // Updated nominee details card.
               Container(
                 margin: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -377,7 +410,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
                           height: 44,
                           width: 44,
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.09),
+                            color:
+                                AppColors.primary.withValues(alpha: 0.09),
                             borderRadius: BorderRadius.circular(13),
                           ),
                           child: const Icon(
@@ -430,7 +464,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ],
           ),
-          // Deliberately low-key: lives under Account Settings, not on Profile.
+
+          // Account Settings
           const SectionHeader('Account Settings'),
           MenuCard(
             children: [
@@ -443,19 +478,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ],
           ),
+
           const SizedBox(height: 16),
-          Consumer(
-            builder: (context, ref, _) {
-              final v = ref.watch(appVersionProvider).valueOrNull;
-              return Center(
-                child: Text(
-                  v?.formatted ?? 'Version 1.0.0 (Build 1)',
-                  style: AppText.caption,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
+
+          // Log Out
           AppButton(
             label: 'Log Out',
             icon: Icons.logout,
@@ -567,7 +593,8 @@ class _PrivacyRequestDialog extends StatefulWidget {
   const _PrivacyRequestDialog();
 
   @override
-  State<_PrivacyRequestDialog> createState() => _PrivacyRequestDialogState();
+  State<_PrivacyRequestDialog> createState() =>
+      _PrivacyRequestDialogState();
 }
 
 class _PrivacyRequestDialogState extends State<_PrivacyRequestDialog> {
@@ -620,7 +647,10 @@ class _PrivacyRequestDialogState extends State<_PrivacyRequestDialog> {
                 ),
                 items: [
                   for (final e in _types.entries)
-                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    DropdownMenuItem(
+                      value: e.key,
+                      child: Text(e.value),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _type = v ?? _type),
               ),
@@ -647,7 +677,10 @@ class _PrivacyRequestDialogState extends State<_PrivacyRequestDialog> {
                       label: 'Submit',
                       onPressed: () {
                         if (_formKey.currentState!.validate()) {
-                          Navigator.pop(context, (_type, _message.text.trim()));
+                          Navigator.pop(
+                            context,
+                            (_type, _message.text.trim()),
+                          );
                         }
                       },
                     ),
@@ -666,7 +699,8 @@ class _DeleteAccountDialog extends StatefulWidget {
   const _DeleteAccountDialog();
 
   @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+  State<_DeleteAccountDialog> createState() =>
+      _DeleteAccountDialogState();
 }
 
 class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
@@ -698,11 +732,17 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           children: [
             const Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: AppColors.error),
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.error,
+                ),
                 SizedBox(width: 8),
                 Text(
                   'Delete your account?',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
@@ -717,7 +757,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
               controlAffinity: ListTileControlAffinity.leading,
               activeColor: AppColors.error,
               value: _understood,
-              onChanged: (v) => setState(() => _understood = v ?? false),
+              onChanged: (v) =>
+                  setState(() => _understood = v ?? false),
               title: const Text(
                 'I understand this is permanent',
                 style: TextStyle(fontSize: 12),
@@ -736,7 +777,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   child: AppButton(
                     label: 'Cancel',
                     variant: AppButtonVariant.tonal,
-                    onPressed: () => Navigator.of(context).pop(false),
+                    onPressed: () =>
+                        Navigator.of(context).pop(false),
                   ),
                 ),
                 const SizedBox(width: 10),
