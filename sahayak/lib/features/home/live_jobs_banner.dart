@@ -13,39 +13,29 @@ class LiveJobsBanner extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.18),
-          width: 1,
+          color: AppColors.primary.withValues(alpha: 0.15),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Green Header
+          // Header
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
+              horizontal: 16,
+              vertical: 11,
             ),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-            ),
+            color: AppColors.primary,
             child: Row(
               children: [
                 const Icon(
                   Icons.work_outline_rounded,
                   color: Colors.white,
-                  size: 19,
+                  size: 18,
                 ),
                 const SizedBox(width: 9),
                 const Expanded(
@@ -53,27 +43,26 @@ class LiveJobsBanner extends StatelessWidget {
                     '1–2 Day Quick Hire',
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
                 const Text(
                   'Free · 100 km radius',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
 
-          // Card Content
+          // Content
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 21, 20, 20),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -81,27 +70,25 @@ class LiveJobsBanner extends StatelessWidget {
                   'Need help for 1–2 days?',
                   style: TextStyle(
                     color: AppColors.text,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
 
-                const SizedBox(height: 7),
+                const SizedBox(height: 6),
 
                 const Text(
-                  'Post your temporary work and connect with nearby Sahayaks.',
+                  'Post temporary work and connect with nearby Sahayaks.',
                   style: TextStyle(
-                    color: AppColors.text,
-                    fontSize: 14,
+                    color: AppColors.muted,
+                    fontSize: 13,
                     height: 1.4,
-                    fontWeight: FontWeight.w400,
                   ),
                 ),
 
                 const SizedBox(height: 16),
 
-                // Action Buttons
+                // Two action buttons
                 Row(
                   children: [
                     Expanded(
@@ -153,39 +140,34 @@ class _LiveJobsAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: filled ? AppColors.primary : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(30),
-        side: filled
-            ? BorderSide.none
-            : const BorderSide(
-                color: AppColors.primary,
-                width: 2,
-              ),
-      ),
-      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: 56,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: AppColors.primary,
+              width: filled ? 0 : 1,
+            ),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
-                size: 20,
+                size: 18,
                 color: filled ? Colors.white : AppColors.primary,
               ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: filled ? Colors.white : AppColors.primary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: filled ? Colors.white : AppColors.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
