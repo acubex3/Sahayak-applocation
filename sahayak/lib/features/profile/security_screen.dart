@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -354,11 +355,70 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
           const SectionHeader('Your Data Rights'),
           MenuCard(
             children: [
-              MenuRow(
-                icon: Icons.family_restroom_outlined,
-                title: 'Nominee',
-                subtitle: 'Person who can act for you if you are unable to',
-                onTap: _editNominee,
+              // Updated nominee details card.
+              Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: InkWell(
+                  onTap: _editNominee,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          height: 44,
+                          width: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: const Icon(
+                            Icons.family_restroom_outlined,
+                            color: AppColors.primary,
+                            size: 23,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Nominee Details',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Manage your trusted nominee information',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 15,
+                          color: AppColors.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               MenuRow(
                 icon: Icons.support_agent_outlined,
