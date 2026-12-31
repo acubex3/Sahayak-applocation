@@ -28,7 +28,12 @@ void main() {
       child: MaterialApp.router(routerConfig: router),
     ));
     expect(find.bySemanticsLabel('SAHAYAK logo'), findsOneWidget);
-    expect(find.text('Powered by AcubeX'), findsOneWidget);
+    final poweredBy = find.text('Powered by AcubeX');
+    expect(poweredBy, findsOneWidget);
+    expect(tester.widget<Text>(poweredBy).style?.color, Colors.black);
+    final poweredByRect = tester.getRect(poweredBy);
+    final screenSize = tester.getSize(find.byType(Scaffold));
+    expect(poweredByRect.bottom, greaterThan(screenSize.height - 40));
     expect(find.text('Customer home'), findsNothing);
     await tester.pump(const Duration(milliseconds: 1100));
     await tester.pumpAndSettle();

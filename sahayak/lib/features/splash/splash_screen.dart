@@ -71,35 +71,43 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                label: 'SAHAYAK logo',
-                child: Image.asset(
-                  'assets/images/logo_icon.png',
-                  width: logoSize,
-                  height: logoSize,
-                  fit: BoxFit.contain,
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      label: 'SAHAYAK logo',
+                      child: Image.asset(
+                        'assets/images/logo_icon.png',
+                        width: logoSize,
+                        height: logoSize,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    _ServiceIconMarquee(
+                      controller: _marqueeController,
+                      width: (width * 0.68).clamp(200.0, 280.0),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 28),
-              _ServiceIconMarquee(
-                controller: _marqueeController,
-                width: (width * 0.68).clamp(200.0, 280.0),
-              ),
-              const SizedBox(height: 12),
-              const Text(
+            ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
                 'Powered by AcubeX',
                 style: TextStyle(
-                  color: AppColors.primary,
+                  color: Colors.black,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
