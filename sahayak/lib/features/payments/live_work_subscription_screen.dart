@@ -1,11 +1,9 @@
-
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahayak/core/l10n/l10n.dart';
 
 import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
@@ -14,16 +12,12 @@ import '../../data/providers.dart';
 import 'razorpay_checkout_sheet.dart';
 
 class _LiveWorkPlan {
-  const _LiveWorkPlan({
-    required this.type,
-    required this.price,
-  });
+  const _LiveWorkPlan({required this.type, required this.price});
 
-  factory _LiveWorkPlan.fromJson(Map<String, dynamic> json) =>
-      _LiveWorkPlan(
-        type: json['type'] as String,
-        price: (json['price'] as num).toInt(),
-      );
+  factory _LiveWorkPlan.fromJson(Map<String, dynamic> json) => _LiveWorkPlan(
+    type: json['type'] as String,
+    price: (json['price'] as num).toInt(),
+  );
 
   final String type;
   final int price;
@@ -79,10 +73,7 @@ final _liveWorkAccessProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, product) async {
       final response = await ref
           .read(apiClientProvider)
-          .get(
-            ApiEndpoints.accessGrants,
-            queryParams: {'product': product},
-          );
+          .get(ApiEndpoints.accessGrants, queryParams: {'product': product});
 
       final items = response['data'] as List? ?? const [];
 
@@ -93,10 +84,7 @@ final _liveWorkAccessProvider = FutureProvider.autoDispose
     });
 
 class LiveWorkSubscriptionScreen extends ConsumerStatefulWidget {
-  const LiveWorkSubscriptionScreen({
-    super.key,
-    this.initialScope = 'POST',
-  });
+  const LiveWorkSubscriptionScreen({super.key, this.initialScope = 'POST'});
 
   final String initialScope;
 
@@ -118,9 +106,7 @@ class _LiveWorkSubscriptionScreenState
   @override
   Widget build(BuildContext context) {
     final isPartner = ref.watch(
-      sessionProvider.select(
-        (session) => session.role == UserRole.partner,
-      ),
+      sessionProvider.select((session) => session.role == UserRole.partner),
     );
 
     String? userName;
@@ -139,8 +125,7 @@ class _LiveWorkSubscriptionScreenState
       userPhone = profile?.mobile;
     }
 
-    final product =
-        _scope == 'POST' ? 'LIVE_WORK_POST' : 'LIVE_WORK_ACCEPT';
+    final product = _scope == 'POST' ? 'LIVE_WORK_POST' : 'LIVE_WORK_ACCEPT';
 
     final purpose = _scope == 'POST'
         ? PaymentPurpose.liveWorkPostSubscription
@@ -181,99 +166,88 @@ class _LiveWorkSubscriptionScreenState
 
           const Text(
             'Swipe to explore available subscription plans.',
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey,
-            ),
+            style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
 
           const SizedBox(height: 16),
 
           // Swipeable Subscription Cards
-          ref.watch(_liveWorkPlansProvider(_scope)).when(
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(30),
-                child: CircularProgressIndicator(),
-              ),
-            ),
-
-            error: (error, _) => SoftCard(
-              child: Text('Could not load plans: $error'),
-            ),
-
-            data: (plans) {
-              if (plans.isEmpty) {
-                return const SoftCard(
-                  child: Text(
-                    'No plans are currently published. '
-                    'Contact support or try again later.',
+          ref
+              .watch(_liveWorkPlansProvider(_scope))
+              .when(
+                loading: () => const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(30),
+                    child: CircularProgressIndicator(),
                   ),
-                );
-              }
-
-              return SizedBox(
-                height: 320,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(
-                    right: 8,
-                    bottom: 4,
-                  ),
-                  itemCount: plans.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: 14),
-                  itemBuilder: (context, index) {
-                    final plan = plans[index];
-
-                    return _PlanCard(
-                      plan: plan,
-                      onPurchase: () async {
-                        final name = userName?.trim() ?? '';
-                        final email = userEmail?.trim() ?? '';
-                        final phone = userPhone?.trim() ?? '';
-
-                        if (name.isEmpty ||
-                            email.isEmpty ||
-                            phone.isEmpty) {
-                          showToast(
-                            context,
-                            'Complete your profile before purchasing a plan.',
-                          );
-                          return;
-                        }
-
-                        final payment = await showRazorpayCheckout(
-                          context,
-                          ref,
-                          purpose: purpose,
-                          title:
-                              '${_scope == 'POST' ? 'Live Work posting' : 'Live Work acceptance'} - ${plan.label}',
-                          amountInr: plan.price,
-                          userName: name,
-                          userEmail: email,
-                          userPhone: phone,
-                          referenceLabel: plan.type,
-                        );
-
-                        if (payment?.status == PaymentStatus.paid &&
-                            context.mounted) {
-                          ref.invalidate(
-                            _liveWorkAccessProvider(product),
-                          );
-
-                          showToast(
-                            context,
-                            'Live Work access activated.',
-                          );
-                        }
-                      },
-                    );
-                  },
                 ),
-              );
-            },
-          ),
+
+                error: (error, _) =>
+                    SoftCard(child: Text('Could not load plans: $error')),
+
+                data: (plans) {
+                  if (plans.isEmpty) {
+                    return const SoftCard(
+                      child: Text(
+                        'No plans are currently published. '
+                        'Contact support or try again later.',
+                      ),
+                    );
+                  }
+
+                  return SizedBox(
+                    height: 320,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(right: 8, bottom: 4),
+                      itemCount: plans.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 14),
+                      itemBuilder: (context, index) {
+                        final plan = plans[index];
+
+                        return _PlanCard(
+                          plan: plan,
+                          onPurchase: () async {
+                            final name = userName?.trim() ?? '';
+                            final email = userEmail?.trim() ?? '';
+                            final phone = userPhone?.trim() ?? '';
+
+                            if (name.isEmpty ||
+                                email.isEmpty ||
+                                phone.isEmpty) {
+                              showToast(
+                                context,
+                                'Complete your profile before purchasing a plan.',
+                              );
+                              return;
+                            }
+
+                            final payment = await showRazorpayCheckout(
+                              context,
+                              ref,
+                              purpose: purpose,
+                              title:
+                                  '${_scope == 'POST' ? 'Live Work posting' : 'Live Work acceptance'} - ${plan.label}',
+                              amountInr: plan.price,
+                              userName: name,
+                              userEmail: email,
+                              userPhone: phone,
+                              referenceLabel: plan.type,
+                            );
+
+                            if (payment?.status == PaymentStatus.paid &&
+                                context.mounted) {
+                              ref.invalidate(_liveWorkAccessProvider(product));
+
+                              showToast(context, 'Live Work access activated.');
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
         ],
       ),
     );
@@ -291,64 +265,65 @@ class _AccessStatus extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(_liveWorkAccessProvider(product)).when(
-      loading: () => const LinearProgressIndicator(),
+    return ref
+        .watch(_liveWorkAccessProvider(product))
+        .when(
+          loading: () => const LinearProgressIndicator(),
 
-      error: (error, _) => SoftCard(
-        child: Text('Could not load access status: $error'),
-      ),
+          error: (error, _) =>
+              SoftCard(child: Text('Could not load access status: $error')),
 
-      data: (grants) {
-        final now = DateTime.now();
+          data: (grants) {
+            final now = DateTime.now();
 
-        final active = grants.where((grant) {
-          final revokedAt = grant['revokedAt'];
+            final active = grants.where((grant) {
+              final revokedAt = grant['revokedAt'];
 
-          final expiresAt = DateTime.tryParse(
-            grant['expiresAt'] as String? ?? '',
-          );
+              final expiresAt = DateTime.tryParse(
+                grant['expiresAt'] as String? ?? '',
+              );
 
-          final limit = grant['usageLimit'] as int?;
-          final used = grant['usageCount'] as int? ?? 0;
+              final limit = grant['usageLimit'] as int?;
+              final used = grant['usageCount'] as int? ?? 0;
 
-          return revokedAt == null &&
-              expiresAt != null &&
-              expiresAt.isAfter(now) &&
-              (limit == null || used < limit);
-        }).toList();
+              return revokedAt == null &&
+                  expiresAt != null &&
+                  expiresAt.isAfter(now) &&
+                  (limit == null || used < limit);
+            }).toList();
 
-        if (active.isEmpty) {
-          return const SoftCard(
-            color: AppColors.infoBg,
-            borderColor: null,
-            child: Text(
-              'No active access is available. You may use Admin-granted free access or purchase a plan.',
-            ),
-          );
-        }
+            if (active.isEmpty) {
+              return const SoftCard(
+                color: AppColors.infoBg,
+                borderColor: null,
+                child: Text(
+                  'No active access is available. You may use Admin-granted free access or purchase a plan.',
+                ),
+              );
+            }
 
-        final grant = active.first;
-        final limit = grant['usageLimit'] as int?;
-        final used = grant['usageCount'] as int? ?? 0;
+            final grant = active.first;
+            final limit = grant['usageLimit'] as int?;
+            final used = grant['usageCount'] as int? ?? 0;
 
-        final expiry = DateTime.parse(
-          grant['expiresAt'] as String,
-        ).toLocal();
+            final expiry = DateTime.parse(
+              grant['expiresAt'] as String,
+            ).toLocal();
 
-        return SoftCard(
-          color: AppColors.successBg,
-          borderColor: null,
-          child: Text(
-            grant['reason'] == 'FREE_TRIAL'
-                ? 'Admin-granted free access: '
-                    '${((limit ?? 0) - used).clamp(0, limit ?? 0)} '
-                    'use(s) remaining.'
-                : 'Access active until '
-                    '${MaterialLocalizations.of(context).formatShortDate(expiry)}.',
-          ),
+            return SoftCard(
+              color: AppColors.successBg,
+              borderColor: null,
+              child: Text(
+                grant['reason'] == 'FREE_TRIAL'
+                    ? 'Admin-granted free access: '
+                          '${((limit ?? 0) - used).clamp(0, limit ?? 0)} '
+                          'use(s) remaining.'
+                    : 'Access active until '
+                          '${MaterialLocalizations.of(context).formatShortDate(expiry)}.',
+              ),
+            );
+          },
         );
-      },
-    );
   }
 }
 
@@ -357,10 +332,7 @@ class _AccessStatus extends ConsumerWidget {
 // --------------------------------------------------
 
 class _PlanCard extends StatelessWidget {
-  const _PlanCard({
-    required this.plan,
-    required this.onPurchase,
-  });
+  const _PlanCard({required this.plan, required this.onPurchase});
 
   final _LiveWorkPlan plan;
   final VoidCallback onPurchase;
@@ -375,10 +347,7 @@ class _PlanCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.border,
-          width: 1,
-        ),
+        border: Border.all(color: AppColors.border, width: 1),
         boxShadow: [
           BoxShadow(
             color: primaryGreen.withValues(alpha: 0.06),
@@ -392,10 +361,7 @@ class _PlanCard extends StatelessWidget {
         children: [
           // Plan Label
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: const Color(0xFFEAF3EC),
               borderRadius: BorderRadius.circular(30),
@@ -437,10 +403,7 @@ class _PlanCard extends StatelessWidget {
 
           const SizedBox(height: 15),
 
-          Container(
-            height: 1,
-            color: const Color(0xFFECEFEC),
-          ),
+          Container(height: 1, color: const Color(0xFFECEFEC)),
 
           const SizedBox(height: 14),
 

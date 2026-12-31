@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/FormControls';
+import { Input, Textarea } from '@/components/ui/FormControls';
 import { httpClient } from '@/services/api/httpClient';
 
 interface Plan {
@@ -10,6 +10,7 @@ interface Plan {
   price: number | null;
   durationDays: number;
   enabled: boolean;
+  description: string;
   publishedPrice: number | null;
   published: boolean;
 }
@@ -24,6 +25,7 @@ export function SubscriptionsPage() {
   const [label, setLabel] = useState('');
   const [price, setPrice] = useState('');
   const [durationDays, setDurationDays] = useState('30');
+  const [description, setDescription] = useState('');
   const [enabled, setEnabled] = useState(true);
 
   const load = async () => {
@@ -39,12 +41,21 @@ export function SubscriptionsPage() {
   };
   useEffect(() => { void load(); }, []);
 
+  const update = (type: string, key: keyof Plan, value: string | number | boolean | null) =>
+    setPlans((items) => items.map((plan) => plan.type === type ? { ...plan, [key]: value } : plan));
+
   const save = async (plan: Plan) => {
+    if (plan.price === null || !Number.isInteger(plan.price) || plan.price < 1 || plan.price > 50000
+      || !Number.isInteger(plan.durationDays) || plan.durationDays < 1 || plan.durationDays > 36500) {
+      setError('Enter a price from ₹1–₹50000 and duration from 1–36500 days.');
+      return;
+    }
     setSavingType(plan.type);
     setError('');
     try {
       await httpClient.post(`/subscription-plans/${encodeURIComponent(plan.type)}`, {
-        price: plan.price, label: plan.label, durationDays: plan.durationDays, enabled: plan.enabled,
+        price: plan.price, label: plan.label, durationDays: plan.durationDays,
+        enabled: plan.enabled, description: plan.description,
       });
       await load();
     } catch (err) {
@@ -66,11 +77,13 @@ export function SubscriptionsPage() {
     setError('');
     try {
       await httpClient.post('/subscription-plans', {
-        type, label: label.trim(), price: Number(price), durationDays: Number(durationDays), enabled,
+        type, label: label.trim(), price: Number(price), durationDays: Number(durationDays),
+        enabled, description,
       });
       setLabel('');
       setPrice('');
       setDurationDays('30');
+      setDescription('');
       await load();
       setMessage('Tier saved as a draft. Publish it to make it available in the app.');
     } catch (err) {
@@ -100,7 +113,7 @@ export function SubscriptionsPage() {
     setMessage('');
     try {
       await httpClient.post('/subscription-plans/publish');
-      setMessage('Enabled tiers are published and now available to the app.');
+      setMessage('Enabled tiers and descriptions are now published.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to publish plans');
@@ -109,12 +122,9 @@ export function SubscriptionsPage() {
     }
   };
 
-  const update = (type: string, key: keyof Plan, value: string | number | boolean | null) =>
-    setPlans((items) => items.map((plan) => plan.type === type ? { ...plan, [key]: value } : plan));
-
   return <div className="space-y-4">
     <h1 className="text-xl font-bold">Subscription tiers</h1>
-    <p className="text-sm text-gray-600">Create and edit tiers such as Premium or Gold. Draft and disabled tiers stay hidden from the app. Publishing updates only enabled tiers.</p>
+    <p className="text-sm text-gray-600">Create and edit tiers, descriptions, prices, and durations. Draft and disabled tiers stay hidden from the app.</p>
     {loading && <p>Loading plans...</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {message && <p role="status" className="text-green-700">{message}</p>}
@@ -142,6 +152,11 @@ export function SubscriptionsPage() {
               onChange={(event) => update(plan.type, 'durationDays', Number(event.target.value))} />
           </label>
         </div>
+        <label className="block space-y-1 text-xs font-medium">
+          Description and benefits
+          <Textarea value={plan.description ?? ''} maxLength={1000} rows={3}
+            onChange={(event) => update(plan.type, 'description', event.target.value)} />
+        </label>
         <div className="flex gap-2">
           <Button disabled={loading || savingType !== ''} onClick={() => void save(plan)}>Save draft</Button>
           {!['WEEKLY', 'MONTHLY', 'SINGLE'].includes(plan.type) &&
@@ -157,6 +172,8 @@ export function SubscriptionsPage() {
         <Input value={durationDays} onChange={(event) => setDurationDays(event.target.value)} inputMode="numeric" placeholder="Duration in days" />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> Enable after publishing</label>
       </div>
+      <Textarea value={description} onChange={(event) => setDescription(event.target.value)}
+        maxLength={1000} rows={3} placeholder="Describe what this tier includes." />
       <Button disabled={savingType !== ''} onClick={() => void create()}>Create draft tier</Button>
     </Card>
     <Button disabled={loading || publishing || plans.length === 0 || plans.some((plan) => plan.enabled && !plan.price)}

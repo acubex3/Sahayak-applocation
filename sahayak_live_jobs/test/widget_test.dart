@@ -73,6 +73,31 @@ void main() {
     expect(find.text('Live Work Earnings'), findsNothing);
     expect(find.text('My SAHAYAK Usage'), findsNothing);
   });
+
+  testWidgets('dashboard keeps quick links visible when the feed fails',
+      (WidgetTester tester) async {
+    final router = _dashboardRouter();
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          liveJobsFeedProvider.overrideWith((ref) async {
+            throw Exception('service unavailable');
+          }),
+          liveJobsIsSahayakProvider.overrideWith((ref) => true),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Work data could not be loaded.'), findsOneWidget);
+    expect(find.text('My Work'), findsOneWidget);
+    expect(find.text('My Posted Work'), findsOneWidget);
+    expect(find.text('Live Work Earnings'), findsOneWidget);
+    expect(find.text('My SAHAYAK Usage'), findsOneWidget);
+  });
 }
 
 GoRouter _dashboardRouter() => GoRouter(

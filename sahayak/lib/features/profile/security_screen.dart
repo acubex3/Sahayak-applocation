@@ -10,10 +10,8 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
-import '../../core/services/app_info_service.dart';
 import '../../core/services/permission_service.dart';
 import '../../core/validators/validators.dart';
-import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 
 class SecurityScreen extends ConsumerStatefulWidget {
@@ -42,7 +40,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshLocationAccess();
+    if (state == AppLifecycleState.resumed) {
+      _refreshLocationAccess();
+    }
   }
 
   Future<void> _refreshLocationAccess() async {
@@ -94,6 +94,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
             PasswordStrength.good => AppColors.info,
             PasswordStrength.strong => AppColors.success,
           };
+
           return Dialog(
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
@@ -180,15 +181,20 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
         },
       ),
     );
+
     currentPw.dispose();
     newPw.dispose();
     confirmPw.dispose();
+
     if (values == null || !mounted) return;
+
     try {
       await ref
           .read(authRepositoryProvider)
           .changePassword(currentPassword: values.$1, newPassword: values.$2);
+
       if (!mounted) return;
+
       await showSuccessDialog(
         context,
         title: 'Password Updated',
@@ -207,20 +213,13 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
   }
 
   Future<void> _editNominee() async {
-    final profile = ref.read(userProfileProvider).valueOrNull;
-    if (profile == null) {
-      showToast(context, 'Your account details are still loading.');
-      return;
-    }
     final result = await showDialog<(String, String, String)>(
       context: context,
-      builder: (_) => _NomineeDialog(
-        initialName: profile.nomineeName ?? '',
-        initialRelation: profile.nomineeRelation ?? '',
-        initialMobile: profile.nomineeMobile ?? '',
-      ),
+      builder: (_) => const _NomineeDialog(),
     );
+
     if (result == null || !mounted) return;
+
     try {
       await ref
           .read(authRepositoryProvider)
@@ -229,8 +228,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
             relation: result.$2,
             mobile: result.$3,
           );
+
       if (!mounted) return;
-      ref.invalidate(userProfileProvider);
+
       await showSuccessDialog(
         context,
         title: 'Nominee saved',
@@ -241,92 +241,21 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
     }
   }
 
-  Future<void> _openNominee() async {
-    final profile = ref.read(userProfileProvider).valueOrNull;
-    if (profile == null) {
-      showToast(context, 'Your account details are still loading.');
-      return;
-    }
-    final name = profile.nomineeName?.trim() ?? '';
-    if (name.isEmpty) {
-      await _editNominee();
-      return;
-    }
-    final action = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Nominee details'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(name, style: AppText.title),
-            if ((profile.nomineeRelation ?? '').trim().isNotEmpty)
-              Text('Relation: ${profile.nomineeRelation}'),
-            if ((profile.nomineeMobile ?? '').trim().isNotEmpty)
-              Text('Mobile: ${profile.nomineeMobile}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'delete'),
-            child: const Text('Delete'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'edit'),
-            child: const Text('Edit'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (action == 'edit') {
-      await _editNominee();
-    } else if (action == 'delete') {
-      await _deleteNominee();
-    }
-  }
-
-  Future<void> _deleteNominee() async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Delete nominee?',
-      message: 'This will remove the nominee from your account.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    try {
-      await ref
-          .read(authRepositoryProvider)
-          .updateNominee(name: '', relation: '', mobile: '');
-      if (!mounted) return;
-      ref.invalidate(userProfileProvider);
-      await showSuccessDialog(
-        context,
-        title: 'Nominee removed',
-        message: 'The nominee has been removed from your account.',
-      );
-    } on AppException catch (error) {
-      _showError(error.message);
-    }
-  }
-
   Future<void> _raisePrivacyRequest() async {
     final result = await showDialog<(String, String)>(
       context: context,
       builder: (_) => const _PrivacyRequestDialog(),
     );
+
     if (result == null || !mounted) return;
+
     try {
       await ref
           .read(authRepositoryProvider)
           .submitPrivacyRequest(type: result.$1, message: result.$2);
+
       if (!mounted) return;
+
       await showSuccessDialog(
         context,
         title: 'Request received',
@@ -342,14 +271,20 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       context: context,
       builder: (_) => const _DeleteAccountDialog(),
     );
+
     if (confirmed != true || !mounted) return;
+
     final auth = ref.read(authRepositoryProvider);
+
     try {
       final scheduledFor = await auth.requestAccountDeletion();
+
       if (!mounted) return;
+
       final when = scheduledFor == null
           ? 'after processing'
           : 'on ${DateTime.parse(scheduledFor).toLocal().toString().split(' ').first}';
+
       await showSuccessDialog(
         context,
         title: 'Deletion requested',
@@ -360,8 +295,11 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       _showError(e.message);
       return;
     }
+
     if (!mounted) return;
+
     await ref.read(sessionProvider.notifier).signOut();
+
     if (mounted) context.go('/g/home');
   }
 
@@ -373,20 +311,23 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
       confirmLabel: 'Log out',
       destructive: true,
     );
+
     if (!confirmed || !mounted) return;
+
     await ref.read(sessionProvider.notifier).signOut();
+
     if (mounted) context.go('/g/home');
   }
 
   @override
   Widget build(BuildContext context) {
-    final nomineeProfile = ref.watch(userProfileProvider).valueOrNull;
-    final nomineeName = nomineeProfile?.nomineeName?.trim() ?? '';
     return Scaffold(
       body: ScrollPage(
         children: [
           const PageHeader(title: 'Security & Privacy'),
           const SizedBox(height: 14),
+
+          // Security
           const SectionHeader('Security'),
           MenuCard(
             children: [
@@ -416,6 +357,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ],
           ),
+
+          // Legal & Policies
           const SectionHeader('Legal & Policies'),
           Container(
             decoration: BoxDecoration(
@@ -433,7 +376,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
                   MenuRow(
                     icon: Icons.policy_outlined,
                     title: 'Privacy, Terms & Policies',
-                    subtitle: 'Privacy, Terms, Location, Payment & Refund',
+                    subtitle:
+                        'Privacy, Terms, Location, Payment, Refund & Commission',
                     showDivider: false,
                     onTap: () => context.push('/legal'),
                   ),
@@ -441,36 +385,71 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ),
           ),
+
+          // Your Data Rights
           const SectionHeader('Your Data Rights'),
           MenuCard(
             children: [
-              MenuRow(
-                icon: Icons.family_restroom_outlined,
-                title: 'Nominee',
-                subtitle: nomineeProfile == null
-                    ? 'Loading nominee details'
-                    : nomineeName.isEmpty
-                    ? 'No nominee added'
-                    : [
-                        nomineeName,
-                        if ((nomineeProfile.nomineeRelation ?? '')
-                            .trim()
-                            .isNotEmpty)
-                          nomineeProfile.nomineeRelation!.trim(),
-                      ].join(' · '),
-                trailing: nomineeProfile == null
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        nomineeName.isEmpty
-                            ? Icons.add
-                            : Icons.visibility_outlined,
-                        color: AppColors.primary,
-                      ),
-                onTap: _openNominee,
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: InkWell(
+                  onTap: _editNominee,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          height: 44,
+                          width: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: const Icon(
+                            Icons.family_restroom_outlined,
+                            color: AppColors.primary,
+                            size: 23,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Nominee Details',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Manage your trusted nominee information',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 15,
+                          color: AppColors.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               MenuRow(
                 icon: Icons.support_agent_outlined,
@@ -482,7 +461,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ],
           ),
-          // Deliberately low-key: lives under Account Settings, not on Profile.
+
+          // Account Settings
           const SectionHeader('Account Settings'),
           MenuCard(
             children: [
@@ -495,19 +475,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
               ),
             ],
           ),
+
           const SizedBox(height: 16),
-          Consumer(
-            builder: (context, ref, _) {
-              final v = ref.watch(appVersionProvider).valueOrNull;
-              return Center(
-                child: Text(
-                  v?.formatted ?? 'Version 1.0.0 (Build 1)',
-                  style: AppText.caption,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
+
+          // Log Out
           AppButton(label: 'Log Out', icon: Icons.logout, onPressed: _logOut),
         ],
       ),
@@ -516,15 +487,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
 }
 
 class _NomineeDialog extends StatefulWidget {
-  const _NomineeDialog({
-    required this.initialName,
-    required this.initialRelation,
-    required this.initialMobile,
-  });
-
-  final String initialName;
-  final String initialRelation;
-  final String initialMobile;
+  const _NomineeDialog();
 
   @override
   State<_NomineeDialog> createState() => _NomineeDialogState();
@@ -535,14 +498,6 @@ class _NomineeDialogState extends State<_NomineeDialog> {
   final _name = TextEditingController();
   final _relation = TextEditingController();
   final _mobile = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _name.text = widget.initialName;
-    _relation.text = widget.initialRelation;
-    _mobile.text = widget.initialMobile;
-  }
 
   @override
   void dispose() {

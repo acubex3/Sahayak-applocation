@@ -54,10 +54,33 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
       backgroundColor: LiveJobsColors.scaffoldBg,
       body: SafeArea(
         child: jobsState.when(
-          loading: () => const LiveJobsLoadingState(),
-          error: (error, _) => LiveJobsErrorState(
-            error: error,
-            onRetry: () => ref.invalidate(liveJobsFeedProvider),
+          loading: () => CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                  child: _liveWorkQuickActions(context, quickActions),
+                ),
+              ),
+              const SliverFillRemaining(child: LiveJobsLoadingState()),
+            ],
+          ),
+          error: (error, _) => CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                  child: _liveWorkQuickActions(context, quickActions),
+                ),
+              ),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: LiveJobsErrorState(
+                  error: error,
+                  onRetry: () => ref.invalidate(liveJobsFeedProvider),
+                ),
+              ),
+            ],
           ),
           data: (jobs) => CustomScrollView(
             slivers: [
@@ -212,35 +235,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
 
-                      const Text(
-                        'Your Live Work',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: LiveJobsColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final tileWidth = (constraints.maxWidth - 8) / 2;
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final action in quickActions)
-                                SizedBox(
-                                  width: tileWidth,
-                                  child: _LiveJobsQuickAction(
-                                    label: action.label,
-                                    icon: action.icon,
-                                    onTap: () => context.push(action.route),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
+                      _liveWorkQuickActions(context, quickActions),
                       const SizedBox(height: 12),
 
                       // Search Bar + Map Button
@@ -454,6 +449,46 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
+}
+
+Widget _liveWorkQuickActions(
+  BuildContext context,
+  List<({String label, IconData icon, String route})> actions,
+) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'Your Live Work',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: LiveJobsColors.textPrimary,
+        ),
+      ),
+      const SizedBox(height: 8),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final tileWidth = (constraints.maxWidth - 8) / 2;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final action in actions)
+                SizedBox(
+                  width: tileWidth,
+                  child: _LiveJobsQuickAction(
+                    label: action.label,
+                    icon: action.icon,
+                    onTap: () => context.push(action.route),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
 }
 
 class _LiveJobsQuickAction extends StatelessWidget {

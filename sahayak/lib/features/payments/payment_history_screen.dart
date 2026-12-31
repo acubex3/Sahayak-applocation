@@ -24,6 +24,8 @@ class PaymentHistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
+  int _selectedTab = 0;
+
   @override
   void initState() {
     super.initState();
@@ -68,9 +70,24 @@ class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
       'Live Work Acceptance Subscription',
   };
 
+  bool _isSubscriptionPurpose(PaymentPurpose purpose) => switch (purpose) {
+    PaymentPurpose.subscription ||
+    PaymentPurpose.liveWorkPostSubscription ||
+    PaymentPurpose.liveWorkAcceptSubscription => true,
+    PaymentPurpose.booking ||
+    PaymentPurpose.bookingPlatformFee ||
+    PaymentPurpose.commissionSettlement => false,
+  };
+
   @override
   Widget build(BuildContext context) {
     final history = ref.watch(paymentHistoryProvider);
+    final subscriptions = history
+        .where((tx) => _isSubscriptionPurpose(tx.purpose))
+        .toList();
+    final paymentTransactions = history
+        .where((tx) => !_isSubscriptionPurpose(tx.purpose))
+        .toList();
     final isPartner = ref.watch(sessionProvider).role == UserRole.partner;
     final jobs =
         (isPartner
@@ -86,70 +103,96 @@ class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
               a.completedAt ?? a.createdAt,
             ),
           );
-    final totalPaid = jobs.fold<int>(0, (a, b) => a + b.finalAmount);
+    final totalJobAmount = jobs.fold<int>(0, (a, b) => a + b.finalAmount);
 
     return Scaffold(
       body: ScrollPage(
         children: [
           const PageHeader(
             title: 'Payment History',
-            subtitle: 'Service payments and bill breakdown',
+            subtitle: 'Subscriptions and job payments, shown separately',
           ),
           const SizedBox(height: 12),
-          SoftCard(
-            color: AppColors.panel,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isPartner ? 'Total received' : 'Total paid',
-                        style: AppText.caption,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        rupees(totalPaid),
-                        style: AppText.mono(
-                          size: 22,
-                          color: AppColors.primary,
-                          weight: FontWeight.w800,
+          SegmentTabs(
+            labels: [
+              isPartner ? 'Earnings & payments' : 'Service payments',
+              'Subscriptions',
+            ],
+            index: _selectedTab,
+            onChanged: (index) => setState(() => _selectedTab = index),
+          ),
+          const SizedBox(height: 12),
+          if (_selectedTab == 0) ...[
+            SoftCard(
+              color: AppColors.panel,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isPartner ? 'Total received' : 'Total paid',
+                          style: AppText.caption,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          rupees(totalJobAmount),
+                          style: AppText.mono(
+                            size: 22,
+                            color: AppColors.primary,
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '${jobs.length} job${jobs.length == 1 ? '' : 's'}',
-                  style: AppText.caption,
-                ),
-              ],
+                  Text(
+                    '${jobs.length} job${jobs.length == 1 ? '' : 's'}',
+                    style: AppText.caption,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              'Customers pay the Sahayak directly. Amounts below are what was paid for each job.',
-              style: AppText.caption,
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                isPartner
+                    ? 'Completed job amounts show what you received directly from clients.'
+                    : 'Service job amounts show what you paid directly to each Sahayak.',
+                style: AppText.caption,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          if (jobs.isEmpty && history.isEmpty)
-            const EmptyState(
-              icon: Icons.receipt_long_outlined,
-              title: 'No payments yet',
-              message: 'Completed jobs and their bill breakdown appear here.',
-            ),
-          for (final b in jobs)
-            _JobPaymentCard(booking: b, isPartner: isPartner),
-          for (final tx in history)
-            _TransactionCard(
-              tx: tx,
-              statusStyle: _statusStyle(tx.status),
-              purposeLabel: _purposeLabel(tx.purpose),
-            ),
+            const SizedBox(height: 6),
+            if (jobs.isEmpty && paymentTransactions.isEmpty)
+              const EmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'No payments yet',
+                message: 'Completed jobs and their bill breakdown appear here.',
+              ),
+            for (final b in jobs)
+              _JobPaymentCard(booking: b, isPartner: isPartner),
+            for (final tx in paymentTransactions)
+              _TransactionCard(
+                tx: tx,
+                statusStyle: _statusStyle(tx.status),
+                purposeLabel: _purposeLabel(tx.purpose),
+              ),
+          ] else ...[
+            if (subscriptions.isEmpty)
+              const EmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'No subscriptions yet',
+                message: 'Your subscription transactions will appear here.',
+              ),
+            for (final tx in subscriptions)
+              _TransactionCard(
+                tx: tx,
+                statusStyle: _statusStyle(tx.status),
+                purposeLabel: _purposeLabel(tx.purpose),
+              ),
+          ],
         ],
       ),
     );

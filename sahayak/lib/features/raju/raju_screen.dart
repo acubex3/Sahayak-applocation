@@ -269,6 +269,14 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
             localResult.answer.startsWith(
               'Please describe which part is affected',
             ));
+    final isOutOfScope =
+        !contextualFollowUp &&
+        navigation == null &&
+        householdTopic == null &&
+        imageAttachment == null &&
+        !_isGreetingOrSmallTalk(userText) &&
+        _isOutOfScopeQuestion(userText) &&
+        localResult.answer.startsWith('Please describe which part is affected');
     ({String answer, String? categoryId}) result;
     String? aiFailureAnswer;
     try {
@@ -283,6 +291,8 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
               'Raju can analyze photos, but not videos yet. Please describe what happens in the video.',
           categoryId: null,
         );
+      } else if (isOutOfScope) {
+        result = (answer: _outOfScopeAnswer(), categoryId: null);
       } else if (shouldAskAi) {
         try {
           result = (
@@ -499,6 +509,19 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
         text.contains('बिजली का झटका');
   }
 
+  bool _isOutOfScopeQuestion(String text) {
+    final lower = text.toLowerCase();
+    final asksForExternalRecommendation =
+        RegExp(r'\b(suggest|recommend|recommendation)\b').hasMatch(lower) &&
+        RegExp(
+          r'\b(app|application|software|movie|film|song|music|game|website|restaurant|product)\b',
+        ).hasMatch(lower);
+    if (asksForExternalRecommendation) return true;
+    return !RegExp(
+      r'\b(sahayak|booking|book|service|profile|account|home|house|household|repair|fix|broken|leak|issue|problem|appliance|electric|plumb|clean|paint|project)\b',
+    ).hasMatch(lower);
+  }
+
   bool _isGreetingOrSmallTalk(String text) {
     final lower = text.toLowerCase().trim().replaceAll(RegExp(r'[!.?,]+$'), '');
     return RegExp(
@@ -530,6 +553,15 @@ class _RajuScreenState extends ConsumerState<RajuScreen>
       return unavailable;
     }
     return '$unavailable\n\n$localAnswer';
+  }
+
+  String _outOfScopeAnswer() {
+    final name = ref.read(sessionProvider).name.trim();
+    final firstName = name.isEmpty || name.toLowerCase() == 'guest'
+        ? null
+        : name.split(RegExp(r'\s+')).first;
+    final greeting = firstName == null ? 'Sorry,' : 'Sorry $firstName,';
+    return '$greeting I can\'t help with that. I can help with Sahayak services, bookings, app features, or basic household issues.';
   }
 
   String _aiFailureInPreferredLanguage(

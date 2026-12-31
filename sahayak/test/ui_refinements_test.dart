@@ -176,7 +176,7 @@ void main() {
     await tester.tap(find.text('Open languages'));
     await tester.pumpAndSettle();
     expect(find.byType(AppBar), findsOneWidget);
-    expect(find.text('Choose your language'), findsOneWidget);
+    expect(find.text('Choose your preferred language'), findsOneWidget);
   });
 
   test('app version display omits the build number', () {
@@ -628,6 +628,47 @@ void main() {
     expect(apiRequests, 0);
     expect(find.textContaining('I will not guess'), findsOneWidget);
     expect(find.text('Open Support'), findsOneWidget);
+  });
+
+  testWidgets('Raju politely refuses out-of-scope app recommendations by name', (
+    tester,
+  ) async {
+    var apiRequests = 0;
+    final httpClient = MockClient((request) async {
+      apiRequests++;
+      return http.Response('', 500);
+    });
+    final api = ApiClient(
+      tokenManager: AuthTokenManager(),
+      httpClient: httpClient,
+    );
+    addTearDown(api.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          sessionProvider.overrideWith(_CustomerSessionNotifier.new),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+        ],
+        child: const MaterialApp(home: RajuScreen()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byType(TextField),
+      'Can you suggest me an app for editing videos?',
+    );
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await _pumpRaju(tester);
+
+    expect(apiRequests, 0);
+    expect(
+      find.text(
+        "Sorry Asha, I can't help with that. I can help with Sahayak services, bookings, app features, or basic household issues.",
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Raju reports remaining free booking acceptances from backend', (

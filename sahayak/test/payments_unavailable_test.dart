@@ -63,6 +63,29 @@ class _SingleCreditApi extends _FakeApi {
   }
 }
 
+class _PlanDescriptionApi extends _FakeApi {
+  @override
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String>? queryParams,
+  }) async {
+    if (path == '/partner/subscription-plans') {
+      return {
+        'data': [
+          {
+            'type': 'MONTHLY',
+            'price': 499,
+            'label': 'Premium',
+            'durationDays': 90,
+            'description': 'Priority support and unlimited booking access.',
+          },
+        ],
+      };
+    }
+    return super.get(path, queryParams: queryParams);
+  }
+}
+
 class _OrderFailureApi extends _FakeApi {
   @override
   Future<Map<String, dynamic>> post(
@@ -105,7 +128,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('No plans published yet'), findsOneWidget);
+    expect(
+      find.textContaining('No subscription plans available'),
+      findsOneWidget,
+    );
     expect(find.textContaining('₹199'), findsNothing);
   });
 
@@ -122,10 +148,30 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Single booking credit'), findsOneWidget);
-    expect(find.text('Credits remaining'), findsOneWidget);
-    expect(find.text('1 booking'), findsOneWidget);
-    expect(find.text('One booking credit'), findsOneWidget);
+    expect(find.text('Single Booking'), findsNWidgets(2));
+    expect(find.text('1 credit remaining'), findsOneWidget);
+    expect(find.text('1 booking credit'), findsOneWidget);
+  });
+
+  testWidgets('subscription plans display their admin-managed description', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWith((ref) => _PlanDescriptionApi()),
+        ],
+        child: const MaterialApp(home: SubscriptionPlansScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Premium'), findsOneWidget);
+    expect(find.text('90 days validity'), findsOneWidget);
+    expect(
+      find.text('Priority support and unlimited booking access.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('checkout does not simulate or confirm payment', (tester) async {
@@ -220,6 +266,8 @@ void main() {
     expect(find.text('Unable to start payment'), findsOneWidget);
     expect(find.textContaining('HTTP 502'), findsOneWidget);
     expect(find.textContaining('No payment was charged'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
 
     AppConfig.paymentRuntimeConfigLoaded = false;
   });

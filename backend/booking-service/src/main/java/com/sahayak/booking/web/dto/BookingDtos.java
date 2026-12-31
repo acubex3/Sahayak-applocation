@@ -170,11 +170,15 @@ public final class BookingDtos {
             boolean clientFreeBookingAccessUsed) {
 
         public static BookingDto from(Booking b) {
-            return from(b, false);
+            return from(b, false, Instant.now());
         }
 
         public static BookingDto from(Booking b, boolean maskAddress) {
-            boolean contact = b.contactVisible();
+            return from(b, maskAddress, Instant.now());
+        }
+
+        public static BookingDto from(Booking b, boolean maskAddress, Instant now) {
+            boolean contact = b.contactVisible(now);
             return new BookingDto(
                     b.getId(),
                     b.getReference(),

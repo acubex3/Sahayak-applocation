@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 
+import '../../features/raju/raju_assistant.dart';
 import '../theme/app_colors.dart';
 
 class NavItem {
@@ -70,21 +71,12 @@ class PillNavBar extends StatelessWidget {
                               ),
                             ),
                             child: items[i].label == 'Raju AI'
-                                ? Container(
-                                    margin: const EdgeInsets.all(3),
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          AppColors.primary,
-                                          Color(0xFF63B88A),
-                                        ],
-                                      ),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.smart_toy_rounded,
-                                      size: 25,
-                                      color: Colors.white,
+                                ? Center(
+                                    child: RajuAssistant(
+                                      size: 24,
+                                      greet: false,
+                                      loop: false,
+                                      onTap: () => onTap(i),
                                     ),
                                   )
                                 : Icon(

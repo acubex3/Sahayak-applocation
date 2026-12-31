@@ -61,7 +61,7 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
                 children: [
                   LiveJobsCircleIconButton(
                     icon: Icons.arrow_back_rounded,
-                    onTap: () => context.pop(),
+                    onTap: () => popOrGoToLiveJobsDashboard(context),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

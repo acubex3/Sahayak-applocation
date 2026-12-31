@@ -81,7 +81,8 @@ public class InternalAdminController {
     public record GrantRequest(@NotNull Instant expiresAt, @Size(max = 500) String reason,
                                @NotBlank @Size(max = 255) String performedBy) {}
     public record RevokeGrantRequest(@NotBlank @Size(max = 255) String performedBy) {}
-    public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
+    public record PlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
+                              @Size(max = 1000) String description) {}
     public record TierRequest(@NotBlank @Size(max = 32) String type,
                               @NotBlank @Size(max = 80) String label,
                               @NotNull @Min(1) @Max(50000) Integer price,
@@ -89,7 +90,8 @@ public class InternalAdminController {
                               boolean enabled) {}
     public record TierUpdateRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
                                     @Size(max = 80) String label,
-                                    @Min(1) @Max(36500) Integer durationDays) {}
+                                    @Min(1) @Max(36500) Integer durationDays,
+                                    @Size(max = 1000) String description) {}
     public record LiveWorkPlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     @GetMapping("/access-policy")
@@ -173,7 +175,7 @@ public class InternalAdminController {
                                                @Valid @RequestBody TierUpdateRequest body) {
         requireInternalToken(token);
         return ApiResponse.ok(plans.configure(type, body.label(), body.durationDays(),
-                body.price(), body.enabled()));
+                body.price(), body.enabled(), body.description()));
     }
 
     @PostMapping("/subscription-plans")

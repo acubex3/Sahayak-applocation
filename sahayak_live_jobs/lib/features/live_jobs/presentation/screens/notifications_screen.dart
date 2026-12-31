@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../providers/live_jobs_providers.dart';
 import '../theme/live_jobs_theme.dart';
 import '../widgets/live_jobs_widgets.dart';
@@ -23,7 +22,7 @@ class LiveJobsNotificationsScreen extends ConsumerWidget {
                 children: [
                   LiveJobsCircleIconButton(
                     icon: Icons.arrow_back_rounded,
-                    onTap: () => context.pop(),
+                    onTap: () => popOrGoToLiveJobsDashboard(context),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(

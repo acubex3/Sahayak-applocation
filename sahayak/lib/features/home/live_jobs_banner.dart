@@ -32,22 +32,13 @@ class LiveJobsBanner extends StatelessWidget {
           // Top Green Header
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-            ),
-            child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: const BoxDecoration(color: AppColors.primary),
+            child: const Row(
               children: [
-                const Icon(
-                  Icons.work_outline_rounded,
-                  color: Colors.white,
-                  size: 19,
-                ),
-                const SizedBox(width: 9),
-                const Expanded(
+                Icon(Icons.work_outline_rounded, color: Colors.white, size: 19),
+                SizedBox(width: 9),
+                Expanded(
                   child: Text(
                     '1–2 Day Quick Hire',
                     style: TextStyle(
@@ -57,8 +48,8 @@ class LiveJobsBanner extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                const Text(
+                SizedBox(width: 6),
+                Text(
                   'Free · 100 km radius',
                   style: TextStyle(
                     color: Colors.white,
@@ -108,8 +99,7 @@ class LiveJobsBanner extends StatelessWidget {
                         label: 'Post a Job',
                         icon: Icons.add_rounded,
                         filled: true,
-                        onTap: () =>
-                            context.push('/live-jobs/post'),
+                        onTap: () => context.push('/live-jobs/post'),
                       ),
                     ),
 
@@ -120,8 +110,7 @@ class LiveJobsBanner extends StatelessWidget {
                         label: 'Find Jobs',
                         icon: Icons.search_rounded,
                         filled: false,
-                        onTap: () =>
-                            context.push('/live-jobs'),
+                        onTap: () => context.push('/live-jobs'),
                       ),
                     ),
                   ],
@@ -177,10 +166,7 @@ class _LiveJobsAction extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         side: filled
             ? BorderSide.none
-            : const BorderSide(
-                color: AppColors.primary,
-                width: 2,
-              ),
+            : const BorderSide(color: AppColors.primary, width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

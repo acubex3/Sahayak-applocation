@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sahayak/features/raju/raju_assistant.dart';
 import 'package:sahayak/features/raju/raju_robot_button.dart';
 
 void main() {
@@ -15,6 +16,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
 
+    expect(find.byType(RajuAssistant), findsOneWidget);
     expect(find.byTooltip('Chat with Raju AI'), findsOneWidget);
     expect(find.text('AI'), findsNothing);
     expect(find.byIcon(Icons.smart_toy_rounded), findsNothing);

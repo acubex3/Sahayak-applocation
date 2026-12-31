@@ -12,6 +12,7 @@ import com.sahayak.booking.domain.BookingStatus;
 import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.PaymentOrder;
 import com.sahayak.booking.repository.BookingRepository;
+import com.sahayak.booking.repository.PartnerLinkRepository;
 import com.sahayak.booking.repository.PaymentOrderRepository;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.PaymentDtos.CreateOrderRequest;
@@ -34,10 +35,12 @@ import java.util.UUID;
 
 @Service
 public class PaymentService {
+    private static final double COMMISSION_RATE = 0.10;
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     private final PaymentOrderRepository orders;
     private final BookingRepository bookings;
+    private final PartnerLinkRepository partnerLinks;
     private final PaymentConfigClient paymentConfig;
     private final RazorpayClient razorpay;
     private final SubscriptionPlanService subscriptionPlans;
@@ -48,13 +51,14 @@ public class PaymentService {
     private final ObjectMapper objectMapper;
 
     public PaymentService(PaymentOrderRepository orders, BookingRepository bookings,
-                          PaymentConfigClient paymentConfig,
+                          PartnerLinkRepository partnerLinks, PaymentConfigClient paymentConfig,
                           RazorpayClient razorpay, SubscriptionPlanService subscriptionPlans,
                           LiveWorkSubscriptionPlanService liveWorkSubscriptionPlans,
                           PartnerAccessService partnerAccess, UserAccessService userAccess,
                           Clock clock, ObjectMapper objectMapper) {
         this.orders = orders;
         this.bookings = bookings;
+        this.partnerLinks = partnerLinks;
         this.paymentConfig = paymentConfig;
         this.razorpay = razorpay;
         this.subscriptionPlans = subscriptionPlans;
@@ -70,12 +74,6 @@ public class PaymentService {
             throw ApiException.badRequest("A valid Idempotency-Key header is required");
         }
         PaymentOrder.Purpose purpose = PaymentOrder.Purpose.valueOf(request.purpose());
-        if (purpose == PaymentOrder.Purpose.BOOKING) {
-            throw ApiException.badRequest("Customers pay Sahayaks directly for completed bookings");
-        }
-        if (purpose == PaymentOrder.Purpose.COMMISSION_SETTLEMENT) {
-            throw ApiException.badRequest("Platform commission is not charged on regular bookings");
-        }
         PaymentSettings config = requireOnlineRazorpay();
         var existing = orders.findByUserIdAndIdempotencyKey(user.id(), idempotencyKey);
         if (existing.isPresent()) {
@@ -89,7 +87,7 @@ public class PaymentService {
             return PaymentDto.from(order, config.keyId());
         }
         validatePurposeAccess(user, purpose);
-        int amount = amountFor(purpose, request.referenceId());
+        int amount = amountFor(user, purpose, request.referenceId());
         if (amount <= 0 || amount > 500_000) {
             throw ApiException.badRequest("No payable balance is available");
         }
@@ -531,8 +529,14 @@ public class PaymentService {
     }
 
     private void validatePurposeAccess(AuthUser user, PaymentOrder.Purpose purpose) {
+        if (purpose == PaymentOrder.Purpose.BOOKING && !user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can pay for bookings");
+        }
         if (purpose == PaymentOrder.Purpose.BOOKING_PLATFORM_FEE && !user.isCustomer()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can pay booking platform charges");
+        }
+        if (purpose == PaymentOrder.Purpose.COMMISSION_SETTLEMENT && !user.isPartner()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only partners can settle commissions");
         }
         if (purpose == PaymentOrder.Purpose.SUBSCRIPTION && !user.isPartner()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only partners can purchase subscriptions");
@@ -547,7 +551,7 @@ public class PaymentService {
         }
     }
 
-    private int amountFor(PaymentOrder.Purpose purpose, String referenceId) {
+    private int amountFor(AuthUser user, PaymentOrder.Purpose purpose, String referenceId) {
         if (purpose == PaymentOrder.Purpose.SUBSCRIPTION) {
             return subscriptionPlans.requirePublished(referenceId).price();
         }
@@ -557,6 +561,27 @@ public class PaymentService {
         if (purpose == PaymentOrder.Purpose.LIVE_WORK_ACCEPT_SUBSCRIPTION) {
             return liveWorkSubscriptionPlans.requirePublished("ACCEPT", referenceId).price();
         }
+        if (purpose == PaymentOrder.Purpose.BOOKING) {
+            UUID bookingId;
+            try {
+                bookingId = UUID.fromString(referenceId);
+            } catch (RuntimeException ex) {
+                throw ApiException.badRequest("A valid booking reference is required");
+            }
+            Booking booking = bookings.findById(bookingId)
+                    .orElseThrow(() -> ApiException.notFound("Booking not found"));
+            if (!booking.getCustomerId().equals(user.id())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Booking does not belong to this customer");
+            }
+            if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.DECLINED) {
+                throw ApiException.conflict("This booking is no longer payable");
+            }
+            if (booking.getPaymentStatus() != BookingPaymentStatus.PAYMENT_REQUIRED) {
+                throw ApiException.conflict("Online payment is not required for this booking");
+            }
+            return booking.getCompletionSubmittedAt() == null
+                    ? booking.getBaseAmount() : Math.toIntExact(booking.completionTotal());
+        }
         if (purpose == PaymentOrder.Purpose.BOOKING_PLATFORM_FEE) {
             Integer charge = paymentConfig.get().bookingPlatformChargePublished();
             if (charge == null || charge <= 0) {
@@ -564,7 +589,7 @@ public class PaymentService {
             }
             return charge;
         }
-        throw ApiException.badRequest("Unsupported payment purpose");
+        return commissionDue(user);
     }
 
     @Transactional(readOnly = true)
@@ -598,6 +623,25 @@ public class PaymentService {
         PaymentOrder credit = credits.get(0);
         credit.markApplied(bookingId, clock.instant());
         orders.save(credit);
+    }
+
+    private int commissionDue(AuthUser user) {
+        String sahayakId = partnerLinks.findByUserId(user.id())
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Partner listing is unavailable"))
+                .getSahayakId();
+        List<Booking> completed = bookings.findBySahayakIdAndStatus(sahayakId, BookingStatus.COMPLETED);
+        int due = 0;
+        for (Booking booking : completed) {
+            int amount = booking.getCompletionServiceAmount() == null
+                    ? booking.getBaseAmount() : booking.getCompletionServiceAmount();
+            amount += booking.getCompletionAdditionalCharges() == null ? 0 : booking.getCompletionAdditionalCharges();
+            amount += booking.getMaterials().stream().mapToInt(line -> line.getAmount()).sum();
+            due += Math.round((float) (amount * COMMISSION_RATE));
+        }
+        int settled = orders.findByUserIdAndPurposeAndStatus(user.id(), PaymentOrder.Purpose.COMMISSION_SETTLEMENT,
+                        PaymentOrder.Status.PAID).stream()
+                .mapToInt(PaymentOrder::getAmountInr).sum();
+        return Math.max(0, due - settled);
     }
 
 }

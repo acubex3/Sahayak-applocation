@@ -199,6 +199,9 @@ const Map<String, String> hiStrings = {
       'एक मजबूत पासवर्ड चुनें (अक्षरों और संख्याओं के साथ न्यूनतम 8 अक्षर)।',
   'Choose a suitable Sahayak, pick a time and submit your booking in a few taps.':
       'एक उपयुक्त सहायक चुनें, एक समय चुनें और कुछ ही टैप में अपनी बुकिंग सबमिट करें।',
+  'Choose another available day or find another Sahayak. No booking can be made for this holiday.':
+      'कोई दूसरा उपलब्ध दिन चुनें या कोई दूसरा सहायक खोजें। इस छुट्टी के दिन बुकिंग नहीं की जा सकती।',
+  'Choose another day': 'कोई दूसरा दिन चुनें',
   'Choose a time in the future.': 'भविष्य में कोई समय चुनें.',
   'Choose from gallery': 'गैलरी से चुनें',
   'Choose photo': 'फ़ोटो चुनें',
@@ -1083,6 +1086,7 @@ const Map<String, String> hiStrings = {
       'यह ओटीपी समाप्त हो गया है. ओटीपी दोबारा भेजें पर टैप करें.',
   'This Sahayak has no approved service price yet. Please try again after their service price is approved.':
       'इस सहायक का अभी तक कोई अनुमोदित सेवा मूल्य नहीं है। कृपया उनकी सेवा कीमत स्वीकृत होने के बाद पुनः प्रयास करें।',
+  'This Sahayak is on holiday on this date.': 'इस तारीख को सहायक छुट्टी पर है।',
   'This Week': 'इस सप्ताह',
   'This app build is not authorised for phone verification yet.':
       'यह ऐप बिल्ड अभी तक फ़ोन सत्यापन के लिए अधिकृत नहीं है।',
@@ -1589,6 +1593,9 @@ const Map<String, String> knStrings = {
       'ಬಲವಾದ ಗುಪ್ತಪದವನ್ನು ಆರಿಸಿ (ಅಕ್ಷರಗಳು ಮತ್ತು ಸಂಖ್ಯೆಗಳೊಂದಿಗೆ ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು).',
   'Choose a suitable Sahayak, pick a time and submit your booking in a few taps.':
       'ಸೂಕ್ತವಾದ ಸಹಾಯಕ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಸಮಯವನ್ನು ಆರಿಸಿ ಮತ್ತು ಕೆಲವು ಟ್ಯಾಪ್‌ಗಳಲ್ಲಿ ನಿಮ್ಮ ಬುಕಿಂಗ್ ಅನ್ನು ಸಲ್ಲಿಸಿ.',
+  'Choose another available day or find another Sahayak. No booking can be made for this holiday.':
+      'ಬೇರೆ ಲಭ್ಯವಿರುವ ದಿನವನ್ನು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಬೇರೆ ಸಹಾಯಕರನ್ನು ಹುಡುಕಿ. ಈ ರಜಾದಿನದಲ್ಲಿ ಬುಕಿಂಗ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.',
+  'Choose another day': 'ಬೇರೆ ದಿನವನ್ನು ಆಯ್ಕೆಮಾಡಿ',
   'Choose a time in the future.': 'ಭವಿಷ್ಯದಲ್ಲಿ ಸಮಯವನ್ನು ಆರಿಸಿ.',
   'Choose from gallery': 'ಗ್ಯಾಲರಿಯಿಂದ ಆರಿಸಿ',
   'Choose photo': 'ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ',
@@ -2489,6 +2496,8 @@ const Map<String, String> knStrings = {
       'ಈ OTP ಅವಧಿ ಮುಗಿದಿದೆ. OTP ಅನ್ನು ಮರುಕಳುಹಿಸಿ ಟ್ಯಾಪ್ ಮಾಡಿ.',
   'This Sahayak has no approved service price yet. Please try again after their service price is approved.':
       'ಈ ಸಹಾಯಕ್ ಇನ್ನೂ ಯಾವುದೇ ಅನುಮೋದಿತ ಸೇವಾ ಬೆಲೆಯನ್ನು ಹೊಂದಿಲ್ಲ. ಅವರ ಸೇವಾ ಬೆಲೆಯನ್ನು ಅನುಮೋದಿಸಿದ ನಂತರ ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'This Sahayak is on holiday on this date.':
+      'ಈ ದಿನಾಂಕದಂದು ಸಹಾಯಕರು ರಜೆಯಲ್ಲಿದ್ದಾರೆ.',
   'This Week': 'ಈ ವಾರ',
   'This app build is not authorised for phone verification yet.':
       'ಈ ಅಪ್ಲಿಕೇಶನ್ ಬಿಲ್ಡ್ ಇನ್ನೂ ಫೋನ್ ಪರಿಶೀಲನೆಗಾಗಿ ಅಧಿಕೃತಗೊಂಡಿಲ್ಲ.',

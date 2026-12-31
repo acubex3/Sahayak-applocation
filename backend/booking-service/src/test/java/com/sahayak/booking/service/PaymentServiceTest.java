@@ -6,8 +6,10 @@ import com.sahayak.booking.client.RazorpayClient;
 import com.sahayak.booking.domain.Booking;
 import com.sahayak.booking.domain.BookingPaymentStatus;
 import com.sahayak.booking.domain.BookingStatus;
+import com.sahayak.booking.domain.PartnerLink;
 import com.sahayak.booking.domain.PaymentOrder;
 import com.sahayak.booking.repository.BookingRepository;
+import com.sahayak.booking.repository.PartnerLinkRepository;
 import com.sahayak.booking.repository.PaymentOrderRepository;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.PaymentDtos.CreateOrderRequest;
@@ -40,30 +42,74 @@ import static org.mockito.Mockito.*;
 class PaymentServiceTest {
     private final PaymentOrderRepository orders = mock(PaymentOrderRepository.class);
     private final BookingRepository bookings = mock(BookingRepository.class);
+    private final PartnerLinkRepository partnerLinks = mock(PartnerLinkRepository.class);
     private final PaymentConfigClient config = mock(PaymentConfigClient.class);
     private final RazorpayClient razorpay = mock(RazorpayClient.class);
     private final SubscriptionPlanService plans = mock(SubscriptionPlanService.class);
     private final LiveWorkSubscriptionPlanService liveWorkPlans = mock(LiveWorkSubscriptionPlanService.class);
     private final PartnerAccessService access = mock(PartnerAccessService.class);
     private final UserAccessService userAccess = mock(UserAccessService.class);
-    private final PaymentService service = new PaymentService(orders, bookings, config, razorpay,
+    private final PaymentService service = new PaymentService(orders, bookings, partnerLinks, config, razorpay,
             plans, liveWorkPlans, access, userAccess,
             Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC), new ObjectMapper());
 
     @Test
-    void regularBookingOrdersAreRejectedBeforeReachingTheGateway() {
-        assertThrows(ApiException.class, () -> service.createOrder(
-                new AuthUser(UUID.randomUUID(), "CUSTOMER"), "booking-key",
-                new CreateOrderRequest("BOOKING", UUID.randomUUID().toString())));
-        verifyNoInteractions(config, razorpay, bookings, orders);
+    void createsOnlineBookingPaymentOrderForItsCustomer() {
+        UUID userId = UUID.randomUUID();
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        Booking booking = Booking.request("SHY-1", userId, "Customer", UUID.randomUUID().toString(),
+                "Partner", "Electrician", "Electrical", "Repair", "Repair a switch",
+                "A valid address", now.plusSeconds(3600), 500, false, now);
+        UUID bookingId = booking.getId();
+        booking.setPaymentStatus(BookingPaymentStatus.PAYMENT_REQUIRED);
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(
+                true, "ONLINE", "RAZORPAY", "rzp_test_public", "server-secret", true, null, 2));
+        when(orders.findByUserIdAndIdempotencyKey(userId, "booking-key")).thenReturn(Optional.empty());
+        when(bookings.findById(bookingId)).thenReturn(Optional.of(booking));
+        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId,
+                PaymentOrder.Purpose.BOOKING, PaymentOrder.Status.CREATED, bookingId.toString()))
+                .thenReturn(List.of());
+        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
+        when(razorpay.createOrder(anyString(), anyString(), eq(500), anyString()))
+                .thenReturn("order_booking_1");
+
+        PaymentDto result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "booking-key",
+                new CreateOrderRequest("BOOKING", bookingId.toString()));
+
+        assertEquals(500, result.amountInr());
+        assertEquals("BOOKING", result.purpose());
     }
 
     @Test
-    void commissionSettlementOrdersAreRejectedWithoutChangingSubscriptionPayments() {
-        assertThrows(ApiException.class, () -> service.createOrder(
-                new AuthUser(UUID.randomUUID(), "SAHAYAK"), "commission-key",
-                new CreateOrderRequest("COMMISSION_SETTLEMENT", null)));
-        verifyNoInteractions(config, razorpay, bookings, orders);
+    void createsCommissionSettlementForCompletedBookingBalances() {
+        UUID userId = UUID.randomUUID();
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        Booking completed = mock(Booking.class);
+        when(completed.getCompletionServiceAmount()).thenReturn(null);
+        when(completed.getBaseAmount()).thenReturn(1000);
+        when(completed.getCompletionAdditionalCharges()).thenReturn(null);
+        when(completed.getMaterials()).thenReturn(List.of());
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(
+                true, "ONLINE", "RAZORPAY", "rzp_test_public", "server-secret", true, null, 2));
+        when(partnerLinks.findByUserId(userId))
+                .thenReturn(Optional.of(new PartnerLink(userId, "partner-listing", now)));
+        when(bookings.findBySahayakIdAndStatus("partner-listing", BookingStatus.COMPLETED))
+                .thenReturn(List.of(completed));
+        when(orders.findByUserIdAndPurposeAndStatus(userId, PaymentOrder.Purpose.COMMISSION_SETTLEMENT,
+                PaymentOrder.Status.PAID)).thenReturn(List.of());
+        when(orders.findByUserIdAndIdempotencyKey(userId, "commission-key")).thenReturn(Optional.empty());
+        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId,
+                PaymentOrder.Purpose.COMMISSION_SETTLEMENT, PaymentOrder.Status.CREATED, null))
+                .thenReturn(List.of());
+        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
+        when(razorpay.createOrder(anyString(), anyString(), eq(100), anyString()))
+                .thenReturn("order_commission_1");
+
+        PaymentDto result = service.createOrder(new AuthUser(userId, "SAHAYAK"), "commission-key",
+                new CreateOrderRequest("COMMISSION_SETTLEMENT", null));
+
+        assertEquals(100, result.amountInr());
+        assertEquals("COMMISSION_SETTLEMENT", result.purpose());
     }
 
     @Test

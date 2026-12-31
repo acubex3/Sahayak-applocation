@@ -20,6 +20,8 @@ public class SubscriptionPlanPrice {
     private String planType;
     private Integer price;
     private boolean enabled;
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String description = "";
     @Column(name = "published_price")
     private Integer publishedPrice;
     @Column(name = "display_name")
@@ -30,12 +32,15 @@ public class SubscriptionPlanPrice {
     private String publishedDisplayName;
     @Column(name = "published_duration_days")
     private Integer publishedDurationDays;
+    @Column(name = "published_description", nullable = false, columnDefinition = "TEXT")
+    private String publishedDescription = "";
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    public void configure(int price, boolean enabled, Instant now) {
+    public void configure(int price, boolean enabled, String description, Instant now) {
         this.price = price;
         this.enabled = enabled;
+        this.description = description;
         this.updatedAt = now;
     }
 
@@ -52,13 +57,14 @@ public class SubscriptionPlanPrice {
     public void configure(String displayName, int durationDays, int price, boolean enabled, Instant now) {
         this.displayName = displayName;
         this.durationDays = durationDays;
-        configure(price, enabled, now);
+        configure(price, enabled, description, now);
     }
 
     public void publish(Instant now) {
         this.publishedPrice = this.price;
         this.publishedDisplayName = this.displayName;
         this.publishedDurationDays = this.durationDays;
+        this.publishedDescription = this.description;
         this.updatedAt = now;
     }
 
@@ -66,6 +72,7 @@ public class SubscriptionPlanPrice {
         this.publishedPrice = null;
         this.publishedDisplayName = null;
         this.publishedDurationDays = null;
+        this.publishedDescription = "";
         this.updatedAt = now;
     }
 

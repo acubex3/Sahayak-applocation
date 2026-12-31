@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/live_jobs_theme.dart';
+
+void popOrGoToLiveJobsDashboard(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/live-jobs');
+  }
+}
 
 class LiveJobsLoadingState extends StatelessWidget {
   const LiveJobsLoadingState({super.key});

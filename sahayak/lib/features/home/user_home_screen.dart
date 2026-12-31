@@ -56,37 +56,25 @@ class UserHomeScreen extends ConsumerWidget {
     final nearby = ref.watch(sahayaksProvider(null));
     final categories = ref.watch(categoriesProvider);
     final userProfile = ref.watch(userProfileProvider).valueOrNull;
-    final popular = (categories.valueOrNull ?? const <ServiceCategory>[])
-        .take(4)
-        .toList();
+    final popular =
+        (categories.valueOrNull ?? const <ServiceCategory>[]).take(4).toList();
     final firstName = session.name.split(' ').first;
-    final locationParts =
-        _areaCityLabel(userProfile?.locationLabel, userProfile?.address)
-            .split(',')
-            .map((part) => part.trim())
-            .where((part) => part.isNotEmpty)
-            .toList();
+    final locationParts = _areaCityLabel(
+      userProfile?.locationLabel,
+      userProfile?.address,
+    )
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
     final bannerCity = locationParts.length > 1 ? locationParts.last : null;
     final bannerArea = locationParts.length > 1 ? locationParts.first : null;
-    final bannerTargeting = (
-      newUser: false,
-      city: bannerCity,
-      area: bannerArea,
-    );
     final bookingPlatformCharge = AppConfig.runtimeBookingPlatformChargeInr;
 
     return ScrollPage(
       onRefresh: () async {
-        await runUserAction(context, () async {
-          await Future.wait([
-            ref.refresh(sahayaksProvider(null).future),
-            ref.refresh(categoriesProvider.future),
-            ref.refresh(userProfileProvider.future),
-            ref.refresh(notificationsProvider.future),
-            ref.refresh(advertisementsProvider('CUSTOMER_HOME').future),
-            ref.read(homeBannersProvider(bannerTargeting).notifier).refresh(),
-          ]);
-        });
+        ref.invalidate(sahayaksProvider(null));
+        ref.invalidate(categoriesProvider);
       },
       children: [
         HomeTopBar(
@@ -117,10 +105,8 @@ class UserHomeScreen extends ConsumerWidget {
                     userProfile?.address.trim() ?? '',
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -206,7 +192,13 @@ class UserHomeScreen extends ConsumerWidget {
           ),
         if (bookingPlatformCharge != null && bookingPlatformCharge > 0)
           const SizedBox(height: 12),
-        PromoBanner(targeting: bannerTargeting),
+        PromoBanner(
+          targeting: (
+            newUser: false,
+            city: bannerCity,
+            area: bannerArea,
+          ),
+        ),
         SectionHeader(
           'Popular Services',
           action: 'See all',
@@ -214,9 +206,8 @@ class UserHomeScreen extends ConsumerWidget {
         ),
         if (categories.hasError && !categories.hasValue)
           ErrorState(
-            error: categories.error!,
-            onRetry: () => ref.invalidate(categoriesProvider),
-          )
+              error: categories.error!,
+              onRetry: () => ref.invalidate(categoriesProvider))
         else if (categories.isLoading && !categories.hasValue)
           const Center(child: CircularProgressIndicator(strokeWidth: 2))
         else if (popular.isEmpty)

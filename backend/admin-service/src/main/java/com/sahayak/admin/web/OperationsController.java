@@ -65,7 +65,8 @@ public class OperationsController {
     public record GrantAccessBody(@NotNull Instant expiresAt, @Size(max = 500) String reason) {}
     public record PlanBody(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
                            @Size(max = 80) String label,
-                           @Min(1) @Max(36500) Integer durationDays) {}
+                           @Min(1) @Max(36500) Integer durationDays,
+                           @Size(max = 1000) String description) {}
     public record TierBody(@NotBlank @Size(max = 32) String type,
                            @NotBlank @Size(max = 80) String label,
                            @NotNull @Min(1) @Max(50000) Integer price,
@@ -183,6 +184,7 @@ public class OperationsController {
         payload.put("enabled", body.enabled());
         if (body.label() != null) payload.put("label", body.label());
         if (body.durationDays() != null) payload.put("durationDays", body.durationDays());
+        if (body.description() != null) payload.put("description", body.description());
         return payload;
     }
 

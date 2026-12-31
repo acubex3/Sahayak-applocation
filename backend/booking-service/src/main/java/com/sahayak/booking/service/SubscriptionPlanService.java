@@ -10,19 +10,17 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 @Service
 public class SubscriptionPlanService {
     private static final Set<String> TYPES = Set.of("WEEKLY", "MONTHLY", "SINGLE");
     private static final int SINGLE_CREDIT_VALIDITY_DAYS = 36_500;
-    private static final Map<String, Integer> LEGACY_DURATIONS =
-            Map.of("WEEKLY", 7, "MONTHLY", 30, "SINGLE", SINGLE_CREDIT_VALIDITY_DAYS);
-    public record PlanDto(String type, Integer price, boolean enabled, Instant updatedAt,
+    public record PlanDto(String type, Integer price, boolean enabled, String description, Instant updatedAt,
                           String label, int durationDays, Integer publishedPrice, boolean published) {
         static PlanDto from(SubscriptionPlanPrice plan) {
-            return new PlanDto(plan.getPlanType(), plan.getPrice(), plan.isEnabled(), plan.getUpdatedAt(),
+            return new PlanDto(plan.getPlanType(), plan.getPrice(), plan.isEnabled(), plan.getDescription(),
+                    plan.getUpdatedAt(),
                     plan.effectiveDisplayName(), plan.effectiveDurationDays(), plan.getPublishedPrice(),
                     plan.getPublishedPrice() != null);
         }
@@ -42,17 +40,32 @@ public class SubscriptionPlanService {
 
     @Transactional
     public PlanDto configure(String type, int price, boolean enabled) {
+        return configure(type, price, enabled, null);
+    }
+
+    @Transactional
+    public PlanDto configure(String type, int price, boolean enabled, String description) {
         if (!validType(type) || price < 1 || price > 50000) {
             throw ApiException.badRequest("Invalid subscription plan or price");
         }
         SubscriptionPlanPrice plan = plans.findById(type)
                 .orElseThrow(() -> ApiException.notFound("Subscription plan not found"));
-        plan.configure(price, enabled, clock.instant());
+        String cleanDescription = description == null ? plan.getDescription() : description.trim();
+        if (cleanDescription.length() > 1000) {
+            throw ApiException.badRequest("Plan description must be 1000 characters or fewer");
+        }
+        plan.configure(price, enabled, cleanDescription, clock.instant());
         return PlanDto.from(plan);
     }
 
     @Transactional
     public PlanDto configure(String type, String label, Integer durationDays, int price, boolean enabled) {
+        return configure(type, label, durationDays, price, enabled, null);
+    }
+
+    @Transactional
+    public PlanDto configure(String type, String label, Integer durationDays, int price,
+                             boolean enabled, String description) {
         if (!validType(type) || price < 1 || price > 50000) {
             throw ApiException.badRequest("Invalid subscription plan or price");
         }
@@ -64,6 +77,13 @@ public class SubscriptionPlanService {
             throw ApiException.badRequest("Plan duration must be between 1 and 36500 days");
         }
         plan.configure(cleanLabel, duration, price, enabled, clock.instant());
+        if (description != null) {
+            String cleanDescription = description.trim();
+            if (cleanDescription.length() > 1000) {
+                throw ApiException.badRequest("Plan description must be 1000 characters or fewer");
+            }
+            plan.configure(price, enabled, cleanDescription, clock.instant());
+        }
         return PlanDto.from(plan);
     }
 
@@ -87,11 +107,12 @@ public class SubscriptionPlanService {
         }
         SubscriptionPlanPrice plan = plans.findById(type)
                 .orElseThrow(() -> ApiException.notFound("Subscription plan not found"));
-        plan.configure(plan.getPrice() == null ? 1 : plan.getPrice(), false, clock.instant());
+        plan.configure(plan.getPrice() == null ? 1 : plan.getPrice(), false,
+                plan.getDescription(), clock.instant());
         plan.unpublish(clock.instant());
     }
 
-    public record PublishedPlanDto(String type, int price, String label, int durationDays) {}
+    public record PublishedPlanDto(String type, int price, String label, int durationDays, String description) {}
 
     public record PaymentPlan(String type, int price, int durationDays) {}
 
@@ -121,7 +142,8 @@ public class SubscriptionPlanService {
         return plans.findAll().stream()
                 .filter(p -> p.isEnabled() && p.getPublishedPrice() != null)
                 .map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice(),
-                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays()))
+                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays(),
+                        p.getPublishedDescription()))
                 .toList();
     }
 
@@ -141,7 +163,8 @@ public class SubscriptionPlanService {
         });
         return all.stream().filter(SubscriptionPlanPrice::isEnabled)
                 .map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice(),
-                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays())).toList();
+                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays(),
+                        p.getPublishedDescription())).toList();
     }
 
     private static boolean validType(String type) {
