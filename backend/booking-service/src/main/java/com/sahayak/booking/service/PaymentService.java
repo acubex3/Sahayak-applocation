@@ -453,6 +453,9 @@ public class PaymentService {
         if (purpose == PaymentOrder.Purpose.BOOKING && !user.isCustomer()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can pay for bookings");
         }
+        if (purpose == PaymentOrder.Purpose.BOOKING_PLATFORM_FEE && !user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can pay booking platform charges");
+        }
         if (purpose == PaymentOrder.Purpose.COMMISSION_SETTLEMENT && !user.isPartner()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only partners can settle commissions");
         }
@@ -500,7 +503,45 @@ public class PaymentService {
             return booking.getCompletionSubmittedAt() == null
                     ? booking.getBaseAmount() : Math.toIntExact(booking.completionTotal());
         }
+        if (purpose == PaymentOrder.Purpose.BOOKING_PLATFORM_FEE) {
+            Integer charge = paymentConfig.get().bookingPlatformChargePublished();
+            if (charge == null || charge <= 0) {
+                throw ApiException.conflict("Booking platform charge is not published");
+            }
+            return charge;
+        }
         return commissionDue(user);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasUnusedPlatformFeeCredit(AuthUser user) {
+        if (!user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can use booking platform charges");
+        }
+        return !orders.findByUserIdAndPurposeAndStatusAndAppliedAtIsNullOrderByCreatedAtAsc(
+                user.id(), PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.PAID).isEmpty();
+    }
+
+    @Transactional
+    public void applyUnusedPlatformFeeCredit(AuthUser user, UUID bookingId) {
+        Integer charge = paymentConfig.get().bookingPlatformChargePublished();
+        if (charge == null || charge <= 0) {
+            return;
+        }
+        if (!user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can use booking platform charges");
+        }
+        List<PaymentOrder> credits = orders.findByUserIdAndPurposeAndStatusAndAppliedAtIsNullOrderByCreatedAtAsc(
+                user.id(), PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.PAID);
+        if (credits.isEmpty()) {
+            throw ApiException.conflict("Pay the published booking platform charge before creating a booking");
+        }
+        PaymentOrder credit = credits.get(0);
+        if (credit.getAmountInr() != charge) {
+            throw ApiException.conflict("The paid booking platform charge amount has changed. Pay the new amount");
+        }
+        credit.markApplied(bookingId, clock.instant());
+        orders.save(credit);
     }
 
     private int commissionDue(AuthUser user) {

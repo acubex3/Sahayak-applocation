@@ -39,4 +39,6 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, UUID
                                                        PaymentOrder.Status status);
     List<PaymentOrder> findByUserIdAndPurposeAndStatusAndReferenceId(UUID userId, PaymentOrder.Purpose purpose,
                                                                      PaymentOrder.Status status, String referenceId);
+    List<PaymentOrder> findByUserIdAndPurposeAndStatusAndAppliedAtIsNullOrderByCreatedAtAsc(
+            UUID userId, PaymentOrder.Purpose purpose, PaymentOrder.Status status);
 }

@@ -6,7 +6,6 @@ import 'package:sahayak/core/l10n/l10n.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
-import '../../core/widgets/async_states.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
@@ -78,6 +77,7 @@ class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
 
   String _purposeLabel(PaymentPurpose p) => switch (p) {
         PaymentPurpose.booking => 'Service Booking Payment',
+        PaymentPurpose.bookingPlatformFee => 'Booking Platform Charge',
         PaymentPurpose.subscription => 'Sahayak Subscription',
         PaymentPurpose.commissionSettlement =>
           'Platform Commission Settlement',

@@ -13,7 +13,7 @@ public final class PaymentDtos {
     }
 
     public record CreateOrderRequest(
-            @NotBlank @Pattern(regexp = "BOOKING|COMMISSION_SETTLEMENT|SUBSCRIPTION|LIVE_WORK_POST_SUBSCRIPTION|LIVE_WORK_ACCEPT_SUBSCRIPTION") String purpose,
+            @NotBlank @Pattern(regexp = "BOOKING|COMMISSION_SETTLEMENT|SUBSCRIPTION|LIVE_WORK_POST_SUBSCRIPTION|LIVE_WORK_ACCEPT_SUBSCRIPTION|BOOKING_PLATFORM_FEE") String purpose,
             @Size(max = 64) String referenceId) {
     }
 

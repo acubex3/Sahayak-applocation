@@ -39,7 +39,16 @@ public final class AppConfigDtos {
                                 @Size(max = 32) String minSupportedVersion,
                                 @Email @Size(max = 255) String supportEmail,
                                 @Size(max = 32) String supportPhone,
-                                @Size(max = 1000) String activeCities) {}
+                                @Size(max = 1000) String activeCities,
+                                @Min(0) Integer bookingPlatformChargeDraft,
+                                @Min(0) Integer bookingPlatformChargePublished,
+                                String bookingPlatformChargePublishedAt) {
+        public GeneralConfig(String latestAndroidVersion, String minSupportedVersion,
+                             String supportEmail, String supportPhone, String activeCities) {
+            this(latestAndroidVersion, minSupportedVersion, supportEmail, supportPhone,
+                    activeCities, null, null, null);
+        }
+    }
     public record ConfigRequest(
             @Valid @NotNull PaymentConfigRequest payment,
             @Valid @NotNull AdConfig ads,

@@ -68,6 +68,9 @@ public class AppRuntimeConfig {
     private String supportEmail = "help.sahayakservice@gmail.com";
     private String supportPhone = "8147159681";
     private String activeCities = "";
+    private Integer bookingPlatformChargeDraft;
+    private Integer bookingPlatformChargePublished;
+    private java.time.Instant bookingPlatformChargePublishedAt;
 
     public static AppRuntimeConfig defaults() {
         AppRuntimeConfig c = new AppRuntimeConfig();
@@ -138,7 +141,13 @@ public class AppRuntimeConfig {
             supportEmail = valueOrEmpty(r.general().supportEmail());
             supportPhone = valueOrEmpty(r.general().supportPhone());
             activeCities = valueOrEmpty(r.general().activeCities());
+            bookingPlatformChargeDraft = r.general().bookingPlatformChargeDraft();
         }
+    }
+
+    public void publishBookingPlatformCharge(java.time.Instant now) {
+        bookingPlatformChargePublished = bookingPlatformChargeDraft;
+        bookingPlatformChargePublishedAt = now;
     }
 
     private static String valueOrEmpty(String value) {

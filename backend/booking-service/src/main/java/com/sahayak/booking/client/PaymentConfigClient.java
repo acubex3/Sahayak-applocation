@@ -38,10 +38,15 @@ public class PaymentConfigClient {
     }
 
     public record PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
-                                  String keySecret, boolean testMode, String webhookSecret) {
+                                  String keySecret, boolean testMode, String webhookSecret,
+                                  Integer bookingPlatformChargePublished) {
         public PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
                                String keySecret, boolean testMode) {
-            this(enabled, mode, gateway, keyId, keySecret, testMode, null);
+            this(enabled, mode, gateway, keyId, keySecret, testMode, null, null);
+        }
+        public PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
+                               String keySecret, boolean testMode, String webhookSecret) {
+            this(enabled, mode, gateway, keyId, keySecret, testMode, webhookSecret, null);
         }
     }
 

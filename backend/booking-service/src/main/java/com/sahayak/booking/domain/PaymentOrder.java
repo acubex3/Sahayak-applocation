@@ -25,7 +25,8 @@ import java.util.UUID;
 public class PaymentOrder {
     public enum Purpose {
         BOOKING, COMMISSION_SETTLEMENT, SUBSCRIPTION,
-        LIVE_WORK_POST_SUBSCRIPTION, LIVE_WORK_ACCEPT_SUBSCRIPTION
+        LIVE_WORK_POST_SUBSCRIPTION, LIVE_WORK_ACCEPT_SUBSCRIPTION,
+        BOOKING_PLATFORM_FEE
     }
     public enum Status { CREATED, PAID, REFUND_PENDING, REFUNDED, REFUND_FAILED, FAILED }
 
@@ -76,6 +77,12 @@ public class PaymentOrder {
     @Column(name = "refund_status", length = 32)
     private String refundStatus;
 
+    @Column(name = "applied_at")
+    private Instant appliedAt;
+
+    @Column(name = "applied_booking_id")
+    private UUID appliedBookingId;
+
     public PaymentOrder(UUID id, UUID userId, String idempotencyKey, Purpose purpose,
                         String referenceId, int amountInr, String gateway, Instant createdAt) {
         this.id = id;
@@ -115,5 +122,10 @@ public class PaymentOrder {
             case "failed" -> Status.REFUND_FAILED;
             default -> Status.REFUND_PENDING;
         };
+    }
+
+    public void markApplied(UUID bookingId, Instant appliedAt) {
+        this.appliedBookingId = bookingId;
+        this.appliedAt = appliedAt;
     }
 }

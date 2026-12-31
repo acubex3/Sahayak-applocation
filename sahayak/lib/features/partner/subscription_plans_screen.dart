@@ -543,7 +543,8 @@ class _PublishedPlan {
   };
 }
 
-final _plansProvider = FutureProvider.autoDispose<List<_PublishedPlan>>((
+final publishedSubscriptionPlansProvider =
+    FutureProvider.autoDispose<List<_PublishedPlan>>((
   ref,
 ) async {
   ref.watch(sessionProvider.select((session) => session.id));
@@ -767,7 +768,7 @@ class SubscriptionPlansScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accessAsync = ref.watch(_accessProvider);
-    final plansAsync = ref.watch(_plansProvider);
+    final plansAsync = ref.watch(publishedSubscriptionPlansProvider);
 
     final accessGrants = accessAsync.valueOrNull ?? const <_AccessGrant>[];
 
@@ -849,7 +850,7 @@ class SubscriptionPlansScreen extends ConsumerWidget {
           // SWIPEABLE PLANS
           AsyncBody<List<_PublishedPlan>>(
             value: plansAsync,
-            onRetry: () => ref.invalidate(_plansProvider),
+            onRetry: () => ref.invalidate(publishedSubscriptionPlansProvider),
             builder: (plans) {
               if (plans.isEmpty) {
                 return const SoftCard(

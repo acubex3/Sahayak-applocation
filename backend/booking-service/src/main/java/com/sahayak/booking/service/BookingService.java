@@ -159,6 +159,7 @@ public class BookingService {
         booking.attachCustomerPhone(req.customerPhone());
         booking.setPaymentStatus(bookingPaymentStatus());
         bookings.save(booking);
+        payments.applyUnusedPlatformFeeCredit(user, booking.getId());
         notifyPartner(booking, JOB_ALERT, "New booking request",
                 booking.getReference() + " for " + booking.getService() + " is waiting for your response");
         return toDto(booking, user);

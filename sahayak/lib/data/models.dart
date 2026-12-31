@@ -795,6 +795,7 @@ class SahayakSubscription {
 
 enum PaymentPurpose {
   booking,
+  bookingPlatformFee,
   subscription,
   commissionSettlement,
   liveWorkPostSubscription,
@@ -879,6 +880,7 @@ class PaymentRecord {
   factory PaymentRecord.fromJson(Map<String, dynamic> json) {
     final purpose = switch (json['purpose'] as String) {
       'BOOKING' => PaymentPurpose.booking,
+      'BOOKING_PLATFORM_FEE' => PaymentPurpose.bookingPlatformFee,
       'COMMISSION_SETTLEMENT' => PaymentPurpose.commissionSettlement,
       'SUBSCRIPTION' => PaymentPurpose.subscription,
       'LIVE_WORK_POST_SUBSCRIPTION' => PaymentPurpose.liveWorkPostSubscription,
@@ -909,6 +911,7 @@ class PaymentRecord {
         PaymentPurpose.liveWorkAcceptSubscription =>
           'Live Work Acceptance Subscription${json['referenceId'] == null ? '' : ' · ${json['referenceId']}'}',
         PaymentPurpose.booking => 'Service Booking Payment',
+        PaymentPurpose.bookingPlatformFee => 'Booking Platform Charge',
       },
       amountInr: (json['amountInr'] as num).toInt(),
       status: status,
