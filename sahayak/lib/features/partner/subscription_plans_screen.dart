@@ -87,7 +87,8 @@ class _PublishedPlan {
   };
 }
 
-final _plansProvider = FutureProvider.autoDispose<List<_PublishedPlan>>((
+final publishedSubscriptionPlansProvider =
+    FutureProvider.autoDispose<List<_PublishedPlan>>((
   ref,
 ) async {
   ref.watch(sessionProvider.select((session) => session.id));
@@ -388,8 +389,8 @@ class SubscriptionPlansScreen extends ConsumerWidget {
           ),
           const SectionHeader('Choose your plan'),
           AsyncBody<List<_PublishedPlan>>(
-            value: ref.watch(_plansProvider),
-            onRetry: () => ref.invalidate(_plansProvider),
+            value: ref.watch(publishedSubscriptionPlansProvider),
+            onRetry: () => ref.invalidate(publishedSubscriptionPlansProvider),
             builder: (plans) => plans.isEmpty
                 ? const SoftCard(
                     child: Text(

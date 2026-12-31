@@ -12,6 +12,9 @@ interface AdminAppConfig {
     supportEmail?: string;
     supportPhone?: string;
     activeCities?: string;
+    bookingPlatformChargeDraft?: number | null;
+    bookingPlatformChargePublished?: number | null;
+    bookingPlatformChargePublishedAt?: string | null;
   };
   payment?: {
     enabled?: boolean;
@@ -59,6 +62,8 @@ export function SettingsPage() {
   const [supportEmail, setSupportEmail] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
   const [activeCities, setActiveCities] = useState('');
+  const [bookingPlatformChargeDraft, setBookingPlatformChargeDraft] = useState('');
+  const [bookingPlatformChargePublished, setBookingPlatformChargePublished] = useState<number | null>(null);
   const [paymentEnabled, setPaymentEnabled] = useState(true);
   const [paymentMode, setPaymentMode] = useState('PAY_AFTER_SERVICE');
   const [paymentGateway, setPaymentGateway] = useState('RAZORPAY');
@@ -98,6 +103,8 @@ export function SettingsPage() {
       setSupportEmail(config.general?.supportEmail ?? '');
       setSupportPhone(config.general?.supportPhone ?? '');
       setActiveCities(config.general?.activeCities ?? '');
+      setBookingPlatformChargeDraft(config.general?.bookingPlatformChargeDraft?.toString() ?? '');
+      setBookingPlatformChargePublished(config.general?.bookingPlatformChargePublished ?? null);
       setPaymentEnabled(config.payment?.enabled ?? true);
       setPaymentMode(config.payment?.mode ?? 'PAY_AFTER_SERVICE');
       setPaymentGateway(config.payment?.gateway ?? 'RAZORPAY');
@@ -148,6 +155,7 @@ export function SettingsPage() {
           supportEmail,
           supportPhone,
           activeCities,
+          bookingPlatformChargeDraft: bookingPlatformChargeDraft ? Number(bookingPlatformChargeDraft) : null,
         },
         payment: {
           enabled: paymentEnabled,
@@ -203,6 +211,26 @@ export function SettingsPage() {
     });
   };
 
+  const handlePublishBookingPlatformCharge = async () => {
+    if (!configLoaded || !bookingPlatformChargeDraft) return;
+    try {
+      await httpClient.post('/app-config/booking-platform-charge/publish');
+      const config = await httpClient.get<AdminAppConfig>('/app-config');
+      setBookingPlatformChargePublished(config.general?.bookingPlatformChargePublished ?? null);
+      toast({
+        title: 'Booking platform charge published',
+        description: 'The published charge is now visible to clients.',
+        variant: 'success',
+      });
+    } catch (error) {
+      toast({
+        title: 'Could not publish booking platform charge',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'error',
+      });
+    }
+  };
+
   const handleTestPaymentConnection = async () => {
     setTestingPaymentConnection(true);
     try {
@@ -239,6 +267,33 @@ export function SettingsPage() {
                 onChange={(e) => setLatestAndroidVersion(e.target.value)}
               />
             </div>
+
+            <Card className="p-5 space-y-3">
+              <h3 className="text-sm font-semibold">Booking Platform Charge</h3>
+              <p className="text-xs text-gray-500">
+                A separate one-time platform charge paid by the client before each booking. This does not replace the Sahayak service fee.
+              </p>
+              <Input
+                type="number"
+                min={0}
+                placeholder="Draft charge in INR"
+                value={bookingPlatformChargeDraft}
+                onChange={(e) => setBookingPlatformChargeDraft(e.target.value)}
+              />
+              <p className="text-xs text-gray-500">
+                Published charge: {bookingPlatformChargePublished == null ? 'Not published' : `₹${bookingPlatformChargePublished}`}
+              </p>
+              <div className="flex gap-2">
+                <Button disabled={!configLoaded} onClick={handleSave}>Save draft charge</Button>
+                <Button
+                  variant="outline"
+                  disabled={!configLoaded || !bookingPlatformChargeDraft || Number(bookingPlatformChargeDraft) <= 0}
+                  onClick={() => void handlePublishBookingPlatformCharge()}
+                >
+                  Publish charge
+                </Button>
+              </div>
+            </Card>
             <div>
               <label className="block font-medium text-gray-700 mb-1">Minimum Supported Version</label>
               <Input

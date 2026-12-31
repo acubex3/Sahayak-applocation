@@ -39,4 +39,14 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, UUID
                                                        PaymentOrder.Status status);
     List<PaymentOrder> findByUserIdAndPurposeAndStatusAndReferenceId(UUID userId, PaymentOrder.Purpose purpose,
                                                                      PaymentOrder.Status status, String referenceId);
+    List<PaymentOrder> findByUserIdAndPurposeAndStatusAndAppliedAtIsNullOrderByCreatedAtAsc(
+            UUID userId, PaymentOrder.Purpose purpose, PaymentOrder.Status status);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from PaymentOrder o where o.userId = :userId and o.purpose = :purpose " +
+           "and o.status = :status and o.appliedAt is null and o.amountInr = :amountInr order by o.createdAt asc")
+    List<PaymentOrder> findUnusedPlatformFeeCreditsForUpdate(
+            @Param("userId") UUID userId,
+            @Param("purpose") PaymentOrder.Purpose purpose,
+            @Param("status") PaymentOrder.Status status,
+            @Param("amountInr") int amountInr);
 }

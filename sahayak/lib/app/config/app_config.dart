@@ -49,6 +49,7 @@ class AppConfig {
   static bool paymentTestMode = true;
   static bool paymentsEnabled = true;
   static bool paymentRuntimeConfigLoaded = false;
+  static int? runtimeBookingPlatformChargeInr;
   static String runtimeSupportPhone = '8147159681';
 
   static void applyRuntimeConfig(Map<String, dynamic>? config) {
@@ -63,6 +64,8 @@ class AppConfig {
     paymentTestMode = payment['testMode'] as bool? ?? true;
     runtimeRazorpayKeyId = (payment['keyId'] as String? ?? '').trim();
     final general = config['general'] as Map<String, dynamic>? ?? const {};
+    runtimeBookingPlatformChargeInr =
+        (general['bookingPlatformChargePublished'] as num?)?.toInt();
     runtimeSupportPhone =
         (general['supportPhone'] as String? ?? runtimeSupportPhone).trim();
   }

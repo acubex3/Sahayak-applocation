@@ -60,6 +60,7 @@ class _PaymentHistoryScreenState extends ConsumerState<PaymentHistoryScreen> {
 
   String _purposeLabel(PaymentPurpose p) => switch (p) {
     PaymentPurpose.booking => 'Service Booking Payment',
+    PaymentPurpose.bookingPlatformFee => 'Booking Platform Charge',
     PaymentPurpose.subscription => 'Sahayak Subscription',
     PaymentPurpose.commissionSettlement => 'Platform Commission Settlement',
     PaymentPurpose.liveWorkPostSubscription => 'Live Work Posting Subscription',

@@ -65,6 +65,7 @@ Future<PaymentRecord?> showRazorpayCheckout(
   }
   final purposeCode = switch (purpose) {
     PaymentPurpose.booking => 'BOOKING',
+    PaymentPurpose.bookingPlatformFee => 'BOOKING_PLATFORM_FEE',
     PaymentPurpose.commissionSettlement => 'COMMISSION_SETTLEMENT',
     PaymentPurpose.subscription => 'SUBSCRIPTION',
     PaymentPurpose.liveWorkPostSubscription => 'LIVE_WORK_POST_SUBSCRIPTION',

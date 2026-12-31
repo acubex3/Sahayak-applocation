@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
+import '../../app/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
@@ -16,6 +17,8 @@ import '../../data/app_data_providers.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../../core/network/api_endpoints.dart';
+import '../payments/razorpay_checkout_sheet.dart';
 import 'booking_widgets.dart';
 import '../sahayak/work_gallery.dart';
 import 'common_problems.dart';
@@ -54,6 +57,42 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       );
   final _requirements = TextEditingController();
   final Set<String> _problems = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensurePlatformFee());
+  }
+
+  Future<void> _ensurePlatformFee() async {
+    await runUserAction(context, () async {
+      final charge = AppConfig.runtimeBookingPlatformChargeInr;
+      if (charge == null || charge <= 0 || !mounted) return;
+      final profile = ref.read(sahayakProfileProvider).valueOrNull;
+      if (profile == null) {
+        showToast(context, 'Your profile is still loading.');
+        return;
+      }
+      final response = await ref
+          .read(apiClientProvider)
+          .get(ApiEndpoints.paymentPlatformFeeCredit);
+      if (response['data'] == true || !mounted) return;
+      final result = await showRazorpayCheckout(
+        context,
+        ref,
+        purpose: PaymentPurpose.bookingPlatformFee,
+        title: 'Booking platform charge',
+        amountInr: charge,
+        userName: profile.fullName,
+        userEmail: profile.email,
+        userPhone: profile.mobile,
+        referenceLabel: 'BOOKING_PLATFORM_FEE',
+      );
+      if (result?.status == PaymentStatus.paid && mounted) {
+        showToast(context, 'Platform charge paid. Continue booking.');
+      }
+    });
+  }
 
   /// Selected common problems plus any typed details; empty when neither is given.
   String get _requirementsText => [
@@ -310,6 +349,17 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   children: [
+                    if (AppConfig.runtimeBookingPlatformChargeInr != null &&
+                        AppConfig.runtimeBookingPlatformChargeInr! > 0)
+                      SoftCard(
+                        child: Text(
+                          'Booking platform charge: ₹${AppConfig.runtimeBookingPlatformChargeInr}. Sahayak service fees are paid separately.',
+                          style: AppText.caption,
+                        ),
+                      ),
+                    if (AppConfig.runtimeBookingPlatformChargeInr != null &&
+                        AppConfig.runtimeBookingPlatformChargeInr! > 0)
+                      const SizedBox(height: 12),
                     AsyncBody<Sahayak>(
                       value: value,
                       onRetry: () =>

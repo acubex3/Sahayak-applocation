@@ -13,6 +13,7 @@ import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
 import '../profile/profile_header_card.dart';
+import 'subscription_plans_screen.dart';
 
 class PartnerProfileScreen extends ConsumerWidget {
   const PartnerProfileScreen({super.key});
@@ -23,6 +24,8 @@ class PartnerProfileScreen extends ConsumerWidget {
     final profile = profileAsync.valueOrNull;
     final sub = ref.watch(activeSubscriptionProvider);
     final versionAsync = ref.watch(appVersionProvider);
+    final plansAsync = ref.watch(publishedSubscriptionPlansProvider);
+    final hasPublishedPlans = (plansAsync.valueOrNull ?? const []).isNotEmpty;
 
     if (profile == null) {
       return Center(
@@ -48,8 +51,8 @@ class PartnerProfileScreen extends ConsumerWidget {
           displayIdLabel: 'Sahayak ID',
           stats: const [],
         ),
-        const SectionHeader('Active Subscription'),
-        SoftCard(
+        if (hasPublishedPlans) const SectionHeader('Active Subscription'),
+        if (hasPublishedPlans) SoftCard(
           onTap: () => context.push('/subscriptions'),
           child: Row(
             children: [

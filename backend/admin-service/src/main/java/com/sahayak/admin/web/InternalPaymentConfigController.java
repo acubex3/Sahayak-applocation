@@ -23,7 +23,8 @@ public class InternalPaymentConfigController {
     private static final String TOKEN_HEADER = "X-Internal-Token";
 
     public record PaymentSettings(boolean enabled, String mode, String gateway, String keyId,
-                                  String keySecret, boolean testMode, String webhookSecret) {
+                                  String keySecret, boolean testMode, String webhookSecret,
+                                  Integer bookingPlatformChargePublished) {
     }
 
     private final AppRuntimeConfigRepository repository;
@@ -53,6 +54,6 @@ public class InternalPaymentConfigController {
         String webhookSecret = razorpaySecrets.webhookSecret(config.getWebhookSecret(), secretCipher);
         return ApiResponse.ok(new PaymentSettings(config.isPaymentEnabled(), config.getPaymentMode(),
                 config.getPaymentGateway(), RazorpayKeyId.VALUE, secret, config.isPaymentTestMode(),
-                webhookSecret));
+                webhookSecret, config.getBookingPlatformChargePublished()));
     }
 }

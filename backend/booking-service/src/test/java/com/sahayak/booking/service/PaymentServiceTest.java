@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,6 +64,64 @@ class PaymentServiceTest {
                 new AuthUser(UUID.randomUUID(), "SAHAYAK"), "commission-key",
                 new CreateOrderRequest("COMMISSION_SETTLEMENT", null)));
         verifyNoInteractions(config, razorpay, bookings, orders);
+    }
+
+    @Test
+    void createsPublishedBookingPlatformFeeOrder() {
+        UUID userId = UUID.randomUUID();
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(
+                true, "ONLINE", "RAZORPAY", "rzp_test_public", "server-secret", true, null, 2));
+        when(orders.findByUserIdAndIdempotencyKey(userId, "platform-key")).thenReturn(Optional.empty());
+        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId,
+                PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.CREATED,
+                "BOOKING_PLATFORM_FEE")).thenReturn(java.util.List.of());
+        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
+        when(razorpay.createOrder(anyString(), anyString(), eq(2), anyString()))
+                .thenReturn("order_platform_1");
+
+        var result = service.createOrder(new AuthUser(userId, "CUSTOMER"), "platform-key",
+                new CreateOrderRequest("BOOKING_PLATFORM_FEE", "BOOKING_PLATFORM_FEE"));
+
+        assertEquals(2, result.amountInr());
+        assertEquals("BOOKING_PLATFORM_FEE", result.purpose());
+        verify(razorpay).createOrder("rzp_test_public", "server-secret", 2, result.id().toString());
+    }
+
+    @Test
+    void appliesOnePaidPlatformFeeCreditToOneBooking() {
+        UUID userId = UUID.randomUUID();
+        UUID bookingId = UUID.randomUUID();
+        PaymentOrder credit = new PaymentOrder(UUID.randomUUID(), userId, "platform-key",
+                PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, "BOOKING_PLATFORM_FEE",
+                2, "RAZORPAY", Instant.now());
+        credit.markPaid("pay_platform_1", Instant.now());
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(
+                true, "ONLINE", "RAZORPAY", "rzp_test_public", "server-secret", true, null, 2));
+        when(orders.findUnusedPlatformFeeCreditsForUpdate(
+                userId, PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.PAID, 2))
+                .thenReturn(java.util.List.of(credit));
+
+        service.applyUnusedPlatformFeeCredit(new AuthUser(userId, "CUSTOMER"), bookingId);
+
+        assertEquals(bookingId, credit.getAppliedBookingId());
+        assertNotNull(credit.getAppliedAt());
+        verify(orders).save(credit);
+    }
+
+    @Test
+    void ignoresUnusedPlatformFeeCreditWhenPublishedChargeChanges() {
+        UUID userId = UUID.randomUUID();
+        PaymentOrder oldCredit = new PaymentOrder(UUID.randomUUID(), userId, "platform-key",
+                PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, "BOOKING_PLATFORM_FEE",
+                2, "RAZORPAY", Instant.now());
+        oldCredit.markPaid("pay_platform_1", Instant.now());
+        when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(
+                true, "ONLINE", "RAZORPAY", "rzp_test_public", "server-secret", true, null, 5));
+        when(orders.findByUserIdAndPurposeAndStatusAndAppliedAtIsNullOrderByCreatedAtAsc(
+                userId, PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.PAID))
+                .thenReturn(java.util.List.of(oldCredit));
+
+        assertFalse(service.hasUnusedPlatformFeeCredit(new AuthUser(userId, "CUSTOMER")));
     }
 
     @Test

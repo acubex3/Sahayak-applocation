@@ -17,9 +17,12 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
 
 @RestController
 @RequiredArgsConstructor
@@ -61,6 +64,22 @@ public class AppConfigController {
         return ApiResponse.ok(publicDto(c), "App configuration updated");
     }
 
+    @PostMapping("/api/v1/admin/app-config/booking-platform-charge/publish")
+    public ApiResponse<AppConfigDtos.PublicConfig> publishBookingPlatformCharge(
+            @AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        AppRuntimeConfig c = repository.findById("default").orElseGet(AppRuntimeConfig::defaults);
+        if (c.getBookingPlatformChargeDraft() == null || c.getBookingPlatformChargeDraft() <= 0) {
+            throw com.sahayak.common.error.ApiException.badRequest(
+                    "Save a positive booking platform charge before publishing");
+        }
+        c.publishBookingPlatformCharge(Instant.now());
+        c = repository.save(c);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "BOOKING_PLATFORM_CHARGE_PUBLISHED",
+                "APP_CONFIG", "default", "Booking platform charge published"));
+        return ApiResponse.ok(publicDto(c), "Booking platform charge published");
+    }
+
     private void validatePaymentConfig(AppConfigDtos.PaymentConfigRequest payment) {
         if (!payment.enabled() || !"ONLINE".equals(payment.mode())) {
             return;
@@ -97,13 +116,25 @@ public class AppConfigController {
                 razorpaySecrets.hasKeySecret(c.getKeySecret()),
                 razorpaySecrets.hasWebhookSecret(c.getWebhookSecret()),
                 c.isPaymentTestMode());
-        return new AdminConfig(payment, adDto(c), liveDto(c), generalDto(c));
+        return new AdminConfig(payment, adDto(c), liveDto(c), adminGeneralDto(c));
     }
 
     private static AppConfigDtos.GeneralConfig generalDto(AppRuntimeConfig c) {
         return new AppConfigDtos.GeneralConfig(c.getLatestAndroidVersion(),
                 c.getMinSupportedAndroidVersion(), c.getSupportEmail(), c.getSupportPhone(),
-                c.getActiveCities());
+                c.getActiveCities(), null,
+                c.getBookingPlatformChargePublished(),
+                c.getBookingPlatformChargePublishedAt() == null ? null
+                        : c.getBookingPlatformChargePublishedAt().toString());
+    }
+
+    private static AppConfigDtos.GeneralConfig adminGeneralDto(AppRuntimeConfig c) {
+        return new AppConfigDtos.GeneralConfig(c.getLatestAndroidVersion(),
+                c.getMinSupportedAndroidVersion(), c.getSupportEmail(), c.getSupportPhone(),
+                c.getActiveCities(), c.getBookingPlatformChargeDraft(),
+                c.getBookingPlatformChargePublished(),
+                c.getBookingPlatformChargePublishedAt() == null ? null
+                        : c.getBookingPlatformChargePublishedAt().toString());
     }
 
     private static AppConfigDtos.AdConfig adDto(AppRuntimeConfig c) {

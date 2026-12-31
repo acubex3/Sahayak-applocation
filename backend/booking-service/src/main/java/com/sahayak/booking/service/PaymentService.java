@@ -531,6 +531,9 @@ public class PaymentService {
     }
 
     private void validatePurposeAccess(AuthUser user, PaymentOrder.Purpose purpose) {
+        if (purpose == PaymentOrder.Purpose.BOOKING_PLATFORM_FEE && !user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can pay booking platform charges");
+        }
         if (purpose == PaymentOrder.Purpose.SUBSCRIPTION && !user.isPartner()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Only partners can purchase subscriptions");
         }
@@ -554,6 +557,47 @@ public class PaymentService {
         if (purpose == PaymentOrder.Purpose.LIVE_WORK_ACCEPT_SUBSCRIPTION) {
             return liveWorkSubscriptionPlans.requirePublished("ACCEPT", referenceId).price();
         }
+        if (purpose == PaymentOrder.Purpose.BOOKING_PLATFORM_FEE) {
+            Integer charge = paymentConfig.get().bookingPlatformChargePublished();
+            if (charge == null || charge <= 0) {
+                throw ApiException.conflict("Booking platform charge is not published");
+            }
+            return charge;
+        }
         throw ApiException.badRequest("Unsupported payment purpose");
     }
+
+    @Transactional(readOnly = true)
+    public boolean hasUnusedPlatformFeeCredit(AuthUser user) {
+        if (!user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can use booking platform charges");
+        }
+        Integer charge = paymentConfig.get().bookingPlatformChargePublished();
+        if (charge == null || charge <= 0) {
+            return false;
+        }
+        return orders.findByUserIdAndPurposeAndStatusAndAppliedAtIsNullOrderByCreatedAtAsc(
+                        user.id(), PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.PAID).stream()
+                .anyMatch(order -> order.getAmountInr() == charge);
+    }
+
+    @Transactional
+    public void applyUnusedPlatformFeeCredit(AuthUser user, UUID bookingId) {
+        Integer charge = paymentConfig.get().bookingPlatformChargePublished();
+        if (charge == null || charge <= 0) {
+            return;
+        }
+        if (!user.isCustomer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only customers can use booking platform charges");
+        }
+        List<PaymentOrder> credits = orders.findUnusedPlatformFeeCreditsForUpdate(
+                user.id(), PaymentOrder.Purpose.BOOKING_PLATFORM_FEE, PaymentOrder.Status.PAID, charge);
+        if (credits.isEmpty()) {
+            throw ApiException.conflict("Pay the published booking platform charge before creating a booking");
+        }
+        PaymentOrder credit = credits.get(0);
+        credit.markApplied(bookingId, clock.instant());
+        orders.save(credit);
+    }
+
 }

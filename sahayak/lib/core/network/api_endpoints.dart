@@ -87,6 +87,8 @@ class ApiEndpoints {
   static String paymentOrderCancel(String id) => '$paymentOrders/$id/cancel';
   static const String paymentVerify = '/payments/verify';
   static const String paymentHistory = '/payments/history';
+  static const String paymentPlatformFeeCredit =
+      '/payments/platform-fee-credit';
   static const String liveWorkSubscriptionPlans =
       '/payments/live-work-subscription-plans';
   static const String accessGrants = '/payments/access';

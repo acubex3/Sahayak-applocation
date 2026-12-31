@@ -62,6 +62,11 @@ public class PaymentController {
         return ApiResponse.ok(payments.history(user));
     }
 
+    @GetMapping("/platform-fee-credit")
+    public ApiResponse<Boolean> platformFeeCredit(@AuthenticationPrincipal AuthUser user) {
+        return ApiResponse.ok(payments.hasUnusedPlatformFeeCredit(user));
+    }
+
     @GetMapping("/live-work-subscription-plans")
     public ApiResponse<List<LiveWorkSubscriptionPlanService.PublishedPlanDto>> liveWorkPlans(
             @RequestParam String scope) {

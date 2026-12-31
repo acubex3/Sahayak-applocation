@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../app/config/app_config.dart';
 import '../../core/utils/city_label.dart';
 import '../../core/widgets/async_states.dart';
 import '../../core/widgets/ad_banner.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/scroll_page.dart';
 import '../../data/models.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/providers.dart';
+import '../payments/razorpay_checkout_sheet.dart';
 import 'live_jobs_banner.dart';
 
 String _areaCityLabel(String? locationLabel, String? address) =>
@@ -71,6 +73,7 @@ class UserHomeScreen extends ConsumerWidget {
       city: bannerCity,
       area: bannerArea,
     );
+    final bookingPlatformCharge = AppConfig.runtimeBookingPlatformChargeInr;
 
     return ScrollPage(
       onRefresh: () async {
@@ -157,6 +160,52 @@ class UserHomeScreen extends ConsumerWidget {
           onTap: () => context.go('/search'),
         ),
         const SizedBox(height: 14),
+        if (bookingPlatformCharge != null && bookingPlatformCharge > 0)
+          SoftCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Book Sahayak with a published platform charge',
+                  style: AppText.title,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pay ₹$bookingPlatformCharge as a separate booking platform charge, then continue to choose a Sahayak. Sahayak service fees are paid separately.',
+                  style: AppText.caption,
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () async {
+                    final profile =
+                        ref.read(sahayakProfileProvider).valueOrNull;
+                    if (profile == null) {
+                      showToast(context, 'Your profile is still loading.');
+                      return;
+                    }
+                    final result = await showRazorpayCheckout(
+                      context,
+                      ref,
+                      purpose: PaymentPurpose.bookingPlatformFee,
+                      title: 'Booking platform charge',
+                      amountInr: bookingPlatformCharge,
+                      userName: profile.fullName,
+                      userEmail: profile.email,
+                      userPhone: profile.mobile,
+                      referenceLabel: 'BOOKING_PLATFORM_FEE',
+                    );
+                    if (result?.status == PaymentStatus.paid &&
+                        context.mounted) {
+                      context.go('/search');
+                    }
+                  },
+                  child: Text('Book Sahayak at ₹$bookingPlatformCharge'),
+                ),
+              ],
+            ),
+          ),
+        if (bookingPlatformCharge != null && bookingPlatformCharge > 0)
+          const SizedBox(height: 12),
         PromoBanner(targeting: bannerTargeting),
         SectionHeader(
           'Popular Services',
