@@ -12,18 +12,18 @@ class RazorpaySecretsTest {
             new AppConfigSecretCipher(Base64.getEncoder().encodeToString(new byte[32]));
 
     @Test
-    void encryptedAdminKeySecretOverridesEnvironmentSecret() {
+    void environmentSecretsOverrideEncryptedAdminSecrets() {
         RazorpaySecrets secrets = new RazorpaySecrets("aws-key-secret", "aws-webhook-secret");
 
-        assertEquals("stored-key-secret", secrets.keySecret(cipher.encrypt("stored-key-secret"), cipher));
+        assertEquals("aws-key-secret", secrets.keySecret(cipher.encrypt("stored-key-secret"), cipher));
         assertEquals("aws-webhook-secret", secrets.webhookSecret(cipher.encrypt("stored-webhook-secret"), cipher));
     }
 
     @Test
-    void environmentKeySecretRemainsFallbackWhenNoAdminOverrideExists() {
-        RazorpaySecrets secrets = new RazorpaySecrets("aws-key-secret", "");
+    void encryptedAdminSecretsRemainFallbackWhenEnvironmentIsNotSet() {
+        RazorpaySecrets secrets = new RazorpaySecrets("", "");
 
-        assertEquals("aws-key-secret", secrets.keySecret(null, cipher));
+        assertEquals("stored-key-secret", secrets.keySecret(cipher.encrypt("stored-key-secret"), cipher));
         assertEquals("stored-webhook-secret", secrets.webhookSecret(cipher.encrypt("stored-webhook-secret"), cipher));
     }
 
