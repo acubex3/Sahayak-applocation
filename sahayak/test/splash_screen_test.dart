@@ -28,6 +28,7 @@ void main() {
       child: MaterialApp.router(routerConfig: router),
     ));
     expect(find.bySemanticsLabel('SAHAYAK logo'), findsOneWidget);
+    expect(find.text('Powered by AcubeX'), findsOneWidget);
     expect(find.text('Customer home'), findsNothing);
     await tester.pump(const Duration(milliseconds: 1100));
     await tester.pumpAndSettle();

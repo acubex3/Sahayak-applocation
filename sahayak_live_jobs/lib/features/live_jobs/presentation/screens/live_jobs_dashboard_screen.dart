@@ -23,6 +23,30 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
     final selectedFilter = ref.watch(liveJobsFeedFilterProvider);
     final jobsState = ref.watch(filteredLiveJobsProvider);
     final notificationsState = ref.watch(liveJobNotificationsProvider);
+    final quickActions = <({String label, IconData icon, String route})>[
+      (
+        label: 'My Work',
+        icon: Icons.work_outline_rounded,
+        route: '/live-jobs/my-work',
+      ),
+      (
+        label: 'My Posted Work',
+        icon: Icons.post_add_rounded,
+        route: '/live-jobs/my-posted',
+      ),
+      if (isSahayak) ...[
+        (
+          label: 'Live Work Earnings',
+          icon: Icons.account_balance_wallet_outlined,
+          route: '/live-jobs/earnings',
+        ),
+        (
+          label: 'My SAHAYAK Usage',
+          icon: Icons.receipt_long_outlined,
+          route: '/live-jobs/billing',
+        ),
+      ],
+    ];
     final unreadCount =
         notificationsState.valueOrNull?.where((n) => n.isUnread).length ?? 0;
 
@@ -185,6 +209,37 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      const Text(
+                        'Your Live Work',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: LiveJobsColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final tileWidth = (constraints.maxWidth - 8) / 2;
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final action in quickActions)
+                                SizedBox(
+                                  width: tileWidth,
+                                  child: _LiveJobsQuickAction(
+                                    label: action.label,
+                                    icon: action.icon,
+                                    onTap: () => context.push(action.route),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
 
@@ -398,6 +453,62 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+}
+
+class _LiveJobsQuickAction extends StatelessWidget {
+  const _LiveJobsQuickAction({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(14);
+    return Material(
+      color: LiveJobsColors.cardWhite,
+      borderRadius: borderRadius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: borderRadius,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(color: LiveJobsColors.borderLight),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: LiveJobsColors.primaryDarkGreen),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: LiveJobsColors.textPrimary,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 17,
+                color: LiveJobsColors.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

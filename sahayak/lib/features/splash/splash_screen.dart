@@ -89,6 +89,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 controller: _marqueeController,
                 width: (width * 0.68).clamp(200.0, 280.0),
               ),
+              const SizedBox(height: 12),
+              const Text(
+                'Powered by AcubeX',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
