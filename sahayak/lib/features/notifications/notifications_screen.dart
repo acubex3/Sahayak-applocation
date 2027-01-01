@@ -22,6 +22,7 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  bool _showSwipeHint = true;
   bool _isCancelNotification(AppNotification n) {
     final text = '${n.title} ${n.body}'.toLowerCase();
     return text.contains('cancel') || text.contains('declin');
@@ -164,6 +165,48 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           ),
 
           const SizedBox(height: 14),
+
+          if (_showSwipeHint)
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: -12, end: 12),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeInOut,
+              onEnd: () {
+                if (mounted) {
+                  setState(() => _showSwipeHint = false);
+                }
+              },
+              builder: (context, offset, child) => SoftCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Transform.translate(
+                      offset: Offset(offset, 0),
+                      child: const Icon(
+                        Icons.swipe_right,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Swipe right to delete',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          if (_showSwipeHint) const SizedBox(height: 8),
 
           if (async.isLoading && !async.hasValue)
             const Padding(

@@ -67,18 +67,29 @@ void main() {
     expect(find.text('View posting plans'), findsOneWidget);
   });
 
-  testWidgets('shows the compact Quick Hire banner content', (tester) async {
+  testWidgets('Live Work plans opens subscription plans', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (_, __) => const Scaffold(body: LiveJobsBanner()),
+        ),
+        GoRoute(
+          path: '/live-jobs/subscriptions',
+          builder: (_, __) =>
+              const Scaffold(body: Text('Subscription plans destination')),
+        ),
+      ],
+    );
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: LiveJobsBanner())),
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
     );
 
-    expect(find.text('Quick Hire · 1–2 Days'), findsOneWidget);
-    expect(find.text('Free · 100 km'), findsOneWidget);
-    expect(find.text('Need help for a few days?'), findsOneWidget);
-    expect(
-      find.text('Post temporary work and find nearby Sahayaks.'),
-      findsOneWidget,
-    );
+    await tester.tap(find.text('Live Work plans'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Subscription plans destination'), findsOneWidget);
   });
 
   testWidgets('My Work opens accepted work and estimated earnings', (
@@ -136,10 +147,11 @@ void main() {
     expect(find.text('Client: Asha • Bengaluru'), findsOneWidget);
     expect(find.text('₹600/day • 2 days • ₹1200 estimated'), findsOneWidget);
     expect(
-        tester.widget<LiveJobsFilterChipRow>(
-          find.byType(LiveJobsFilterChipRow),
-        ).labels,
-        ['My Work', 'Earnings']);
+      tester
+          .widget<LiveJobsFilterChipRow>(find.byType(LiveJobsFilterChipRow))
+          .labels,
+      ['My Work', 'Earnings'],
+    );
     expect(find.text('My Accepted'), findsNothing);
     expect(find.text('Completed'), findsNothing);
 

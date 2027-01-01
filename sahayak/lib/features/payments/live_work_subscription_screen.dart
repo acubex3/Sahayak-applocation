@@ -59,7 +59,7 @@ final _liveWorkPlansProvider = FutureProvider.autoDispose
 
       final items = response['data'] as List? ?? const [];
 
-      final plans = items
+      return items
           .whereType<Map>()
           .map(
             (item) => _LiveWorkPlan.fromJson(
@@ -67,7 +67,6 @@ final _liveWorkPlansProvider = FutureProvider.autoDispose
             ),
           )
           .toList();
-      return plans;
     });
 
 final _liveWorkAccessProvider = FutureProvider.autoDispose
@@ -128,7 +127,7 @@ class _LiveWorkSubscriptionScreenState
 
     final product = _scope == 'POST' ? 'LIVE_WORK_POST' : 'LIVE_WORK_ACCEPT';
 
-    final paymentPurpose = _scope == 'POST'
+    final purpose = _scope == 'POST'
         ? PaymentPurpose.liveWorkPostSubscription
         : PaymentPurpose.liveWorkAcceptSubscription;
 
@@ -226,7 +225,7 @@ class _LiveWorkSubscriptionScreenState
                             final payment = await showRazorpayCheckout(
                               context,
                               ref,
-                              purpose: paymentPurpose,
+                              purpose: purpose,
                               title:
                                   '${_scope == 'POST' ? 'Live Work posting' : 'Live Work acceptance'} - ${plan.label}',
                               amountInr: plan.price,
@@ -385,7 +384,7 @@ class _PlanCard extends StatelessWidget {
             '₹${plan.price}',
             style: const TextStyle(
               color: primaryGreen,
-              fontSize: 22,
+              fontSize: 30,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.8,
             ),
@@ -401,7 +400,6 @@ class _PlanCard extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 3),
           const SizedBox(height: 15),
 
           Container(height: 1, color: const Color(0xFFECEFEC)),
