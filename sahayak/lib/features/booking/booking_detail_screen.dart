@@ -30,23 +30,21 @@ class BookingDetailScreen extends ConsumerWidget {
       return 'Your cancellation request is waiting for ${b.sahayakName}. Service cannot progress until they respond.';
     }
     return switch (b.status) {
-        BookingStatus.pending =>
-          'Waiting for ${b.sahayakName} to accept your request.',
-        BookingStatus.accepted =>
-          '${b.sahayakName} accepted. They will start travelling closer to your time slot.',
-        BookingStatus.onTheWay => '${b.sahayakName} is on the way.',
-        BookingStatus.arrived =>
-          '${b.sahayakName} has arrived. Share your Start OTP to begin.',
-        BookingStatus.startOtpVerified ||
-        BookingStatus.inProgress =>
-          'Your service is in progress.',
-        BookingStatus.completionSubmitted =>
-          'Work is complete. Review the bill, then share the completion OTP.',
-        BookingStatus.completionOtpVerified => 'Finishing up.',
-        BookingStatus.completed => 'This booking is complete.',
-        BookingStatus.declined =>
-          '${b.sahayakName} could not take this booking.',
-        BookingStatus.cancelled => 'You cancelled this booking.',
+      BookingStatus.pending =>
+        'Waiting for ${b.sahayakName} to accept your request.',
+      BookingStatus.accepted =>
+        '${b.sahayakName} accepted. They will start travelling closer to your time slot.',
+      BookingStatus.onTheWay => '${b.sahayakName} is on the way.',
+      BookingStatus.arrived =>
+        '${b.sahayakName} has arrived. Share your Start OTP to begin.',
+      BookingStatus.startOtpVerified ||
+      BookingStatus.inProgress => 'Your service is in progress.',
+      BookingStatus.completionSubmitted =>
+        'Work is complete. Review the bill, then share the completion OTP.',
+      BookingStatus.completionOtpVerified => 'Finishing up.',
+      BookingStatus.completed => 'This booking is complete.',
+      BookingStatus.declined => '${b.sahayakName} could not take this booking.',
+      BookingStatus.cancelled => 'You cancelled this booking.',
     };
   }
 
@@ -198,10 +196,7 @@ class BookingDetailScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Cancellation request sent',
-                    style: AppText.title,
-                  ),
+                  const Text('Cancellation request sent', style: AppText.title),
                   if (b.cancellationReason != null &&
                       b.cancellationReason!.isNotEmpty) ...[
                     const SizedBox(height: 4),
@@ -242,7 +237,7 @@ class BookingDetailScreen extends ConsumerWidget {
                   const Text('Pay your Sahayak directly', style: AppText.title),
                   const SizedBox(height: 4),
                   Text(
-                    'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} after the service, using cash or UPI. SAHAYAK does not collect regular booking charges.',
+                    'Pay ${rupees(b.finalAmount)} directly to ${b.sahayakName} after the service, using cash or UPI.',
                     style: AppText.caption,
                   ),
                 ],
@@ -311,9 +306,7 @@ class BookingDetailScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   Icon(
-                    paidOnline
-                        ? Icons.check_circle
-                        : Icons.handshake_outlined,
+                    paidOnline ? Icons.check_circle : Icons.handshake_outlined,
                     color: paidOnline ? AppColors.success : AppColors.primary,
                   ),
                   const SizedBox(width: 8),
@@ -321,7 +314,7 @@ class BookingDetailScreen extends ConsumerWidget {
                     child: Text(
                       paidOnline
                           ? 'Payment of ${rupees(b.finalAmount)} was verified by SAHAYAK.'
-                          : 'Settle ${rupees(b.finalAmount)} directly with ${b.sahayakName} using cash or UPI. SAHAYAK does not collect this payment.',
+                          : 'Settle ${rupees(b.finalAmount)} directly with ${b.sahayakName} using cash or UPI.',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -387,8 +380,9 @@ class BookingDetailScreen extends ConsumerWidget {
                     onPressed: () {
                       final cats =
                           ref.read(categoriesProvider).valueOrNull ?? const [];
-                      final matches =
-                          cats.where((c) => c.name == b.categoryName);
+                      final matches = cats.where(
+                        (c) => c.name == b.categoryName,
+                      );
                       if (matches.isEmpty) {
                         context.go('/search');
                       } else {
@@ -542,25 +536,23 @@ class BookingDetailScreen extends ConsumerWidget {
                   message: immediate
                       ? '${b.sahayakName} will be notified. The reserved slot will be released.'
                       : '${b.sahayakName} must approve this request. The booking remains active until they respond.',
-                  confirmLabel:
-                      immediate ? 'Cancel booking' : 'Request cancellation',
+                  confirmLabel: immediate
+                      ? 'Cancel booking'
+                      : 'Request cancellation',
                   destructive: true,
                 );
                 if (ok && context.mounted) {
-                  runBookingAction(
-                    context,
-                    () async {
-                      final updated = await store.cancel(b.id);
-                      if (context.mounted) {
-                        showToast(
-                          context,
-                          updated.status == BookingStatus.cancelled
-                              ? 'Booking cancelled.'
-                              : 'Cancellation request sent. Contact support if the Sahayak does not respond.',
-                        );
-                      }
-                    },
-                  );
+                  runBookingAction(context, () async {
+                    final updated = await store.cancel(b.id);
+                    if (context.mounted) {
+                      showToast(
+                        context,
+                        updated.status == BookingStatus.cancelled
+                            ? 'Booking cancelled.'
+                            : 'Cancellation request sent. Contact support if the Sahayak does not respond.',
+                      );
+                    }
+                  });
                 }
               },
             ),

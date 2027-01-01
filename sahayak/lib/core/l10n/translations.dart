@@ -252,6 +252,8 @@ const Map<String, String> hiStrings = {
       'आपका स्थान नहीं मिल सका. इसे मैन्युअल रूप से दर्ज करें.',
   'Could not load services. Check your connection and reopen this screen.':
       'सेवाएँ लोड नहीं हो सकीं. अपना कनेक्शन जांचें और इस स्क्रीन को फिर से खोलें।',
+  'Could not load working hours and holidays.':
+      'काम के घंटे और छुट्टियाँ लोड नहीं हो सकीं।',
   'Could not load your profile. Retry':
       'आपकी प्रोफ़ाइल लोड नहीं हो सकी. पुनः प्रयास करें',
   'Could not open email app. Email {0}': 'ईमेल ऐप नहीं खुल सका. ईमेल {0}',
@@ -276,6 +278,8 @@ const Map<String, String> hiStrings = {
   'Could not verify your number ({0}). Please try again.':
       'आपका नंबर सत्यापित नहीं किया जा सका ({0}). कृपया पुन: प्रयास करें।',
   'Create Account': 'खाता बनाएँ',
+  'End time must be after start time.':
+      'समाप्ति समय, प्रारंभ समय के बाद होना चाहिए।',
   'Create Password': 'पासवर्ड बनाएं',
   'Create a new account to get started and enjoy seamless access to our features.':
       'आरंभ करने के लिए एक नया खाता बनाएं और हमारी सुविधाओं तक निर्बाध पहुंच का आनंद लें।',
@@ -1366,6 +1370,10 @@ const Map<String, String> hiStrings = {
       'ओटीपी नहीं मिला? कृपया अपने Messages ऐप में Spam या Blocked फ़ोल्डर देखें, या दूसरे मैसेजिंग ऐप भी जाँचें। फिर Resend पर टैप करें।',
   'Did not receive the email? Please check your Spam or Junk folder, then tap Resend.':
       'ईमेल नहीं मिला? कृपया Spam या Junk फ़ोल्डर देखें, फिर Resend पर टैप करें।',
+  'Check your Spam or Junk folder if you cannot find the email.':
+      'अगर ईमेल नहीं मिल रहा है, तो Spam या Junk फ़ोल्डर देखें।',
+  'Check your messages and blocked messages if the OTP has not arrived.':
+      'अगर OTP नहीं आया है, तो अपने संदेश और ब्लॉक किए गए संदेशों की जाँच करें।',
   'Approximate location': 'लगभग का स्थान',
   'Full address will be visible after you accept':
       'स्वीकार करने के बाद पूरा पता दिखाई देगा',
@@ -1376,6 +1384,10 @@ const Map<String, String> hinglishStrings = {
       'OTP nahi mila? Apne Messages app ka Spam ya Blocked folder check karein, ya doosre messaging apps bhi dekhein. Phir Resend par tap karein.',
   'Did not receive the email? Please check your Spam or Junk folder, then tap Resend.':
       'Email nahi mila? Apna Spam ya Junk folder check karein, phir Resend par tap karein.',
+  'Check your Spam or Junk folder if you cannot find the email.':
+      'Email nahi mil raha? Spam ya Junk folder check karein.',
+  'Check your messages and blocked messages if the OTP has not arrived.':
+      'OTP nahi aaya hai? Apne messages aur blocked messages check karein.',
   'Approximate location': 'Lagbhag ka location',
   'Full address will be visible after you accept':
       'Accept karne ke baad poora address dikhega',
@@ -1642,6 +1654,8 @@ const Map<String, String> knStrings = {
       'ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಅದನ್ನು ಹಸ್ತಚಾಲಿತವಾಗಿ ನಮೂದಿಸಿ.',
   'Could not load services. Check your connection and reopen this screen.':
       'ಸೇವೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಈ ಪರದೆಯನ್ನು ಪುನಃ ತೆರೆಯಿರಿ.',
+  'Could not load working hours and holidays.':
+      'ಕೆಲಸದ ಸಮಯ ಮತ್ತು ರಜಾದಿನಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   'Could not load your profile. Retry':
       'ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಅನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮರುಪ್ರಯತ್ನಿಸಿ',
   'Could not open email app. Email {0}':
@@ -1667,6 +1681,8 @@ const Map<String, String> knStrings = {
   'Could not verify your number ({0}). Please try again.':
       'ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಲಾಗಲಿಲ್ಲ ({0}). ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'Create Account': 'ಖಾತೆಯನ್ನು ರಚಿಸಿ',
+  'End time must be after start time.':
+      'ಮುಕ್ತಾಯ ಸಮಯವು ಪ್ರಾರಂಭ ಸಮಯದ ನಂತರ ಇರಬೇಕು.',
   'Create Password': 'ಪಾಸ್ವರ್ಡ್ ರಚಿಸಿ',
   'Create a new account to get started and enjoy seamless access to our features.':
       'ಪ್ರಾರಂಭಿಸಲು ಹೊಸ ಖಾತೆಯನ್ನು ರಚಿಸಿ ಮತ್ತು ನಮ್ಮ ವೈಶಿಷ್ಟ್ಯಗಳಿಗೆ ತಡೆರಹಿತ ಪ್ರವೇಶವನ್ನು ಆನಂದಿಸಿ.',
@@ -2776,6 +2792,10 @@ const Map<String, String> knStrings = {
       'OTP ಬರದಿದ್ದರೆ, Messages ಆ್ಯಪ್‌ನ Spam ಅಥವಾ Blocked ಫೋಲ್ಡರ್ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಇತರ ಸಂದೇಶ ಆ್ಯಪ್‌ಗಳನ್ನು ನೋಡಿ. ನಂತರ Resend ಒತ್ತಿ.',
   'Did not receive the email? Please check your Spam or Junk folder, then tap Resend.':
       'ಇಮೇಲ್ ಬರದಿದ್ದರೆ, Spam ಅಥವಾ Junk ಫೋಲ್ಡರ್ ಪರಿಶೀಲಿಸಿ, ನಂತರ Resend ಒತ್ತಿ.',
+  'Check your Spam or Junk folder if you cannot find the email.':
+      'ಇಮೇಲ್ ಸಿಗದಿದ್ದರೆ Spam ಅಥವಾ Junk ಫೋಲ್ಡರ್ ಪರಿಶೀಲಿಸಿ.',
+  'Check your messages and blocked messages if the OTP has not arrived.':
+      'OTP ಬಂದಿಲ್ಲದಿದ್ದರೆ ನಿಮ್ಮ ಸಂದೇಶಗಳು ಮತ್ತು ನಿರ್ಬಂಧಿಸಿದ ಸಂದೇಶಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
   'Approximate location': 'ಅಂದಾಜು ಸ್ಥಳ',
   'Full address will be visible after you accept':
       'ನೀವು ಸ್ವೀಕರಿಸಿದ ನಂತರ ಪೂರ್ಣ ವಿಳಾಸ ಕಾಣಿಸುತ್ತದೆ',

@@ -65,12 +65,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
     await _refreshLocationAccess();
   }
 
-  Widget _check(bool on) => Icon(
-    on ? Icons.check_circle : Icons.radio_button_unchecked,
-    size: 22,
-    color: on ? AppColors.primary : AppColors.muted,
-  );
-
   Future<void> _changePassword() async {
     final formKey = GlobalKey<FormState>();
     final currentPw = TextEditingController();
@@ -410,7 +404,11 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen>
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : _check(_locationGranted!),
+                    : Switch.adaptive(
+                        value: _locationGranted!,
+                        activeThumbColor: AppColors.primary,
+                        onChanged: (_) => _manageLocationAccess(),
+                      ),
                 showDivider: false,
                 onTap: _manageLocationAccess,
               ),

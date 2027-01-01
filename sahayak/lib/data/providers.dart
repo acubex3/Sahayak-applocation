@@ -7,7 +7,12 @@ import '../core/storage/session_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_repository.dart';
-import 'app_data_providers.dart' show userProfileProvider;
+import 'app_data_providers.dart'
+    show
+        favouritesProvider,
+        paymentHistoryProvider,
+        sahayakProfileProvider,
+        userProfileProvider;
 import 'auth_repository.dart';
 import 'models.dart';
 import 'notifications_repository.dart';
@@ -50,8 +55,9 @@ final categoriesProvider = FutureProvider<List<ServiceCategory>>(
 );
 
 /// The signed-in user's saved coordinates, used for server-side distance. Null when unknown.
-final viewerLocationProvider =
-    FutureProvider<({double lat, double lng})?>((ref) async {
+final viewerLocationProvider = FutureProvider<({double lat, double lng})?>((
+  ref,
+) async {
   if (ref.watch(sessionProvider.select((s) => s.isGuest))) return null;
   try {
     final p = await ref.watch(userProfileProvider.future);
@@ -149,6 +155,11 @@ class SessionNotifier extends Notifier<Session> {
 
   void _set(Session session) {
     state = session;
+    ref.invalidate(notificationsProvider);
+    ref.invalidate(paymentHistoryProvider);
+    ref.invalidate(favouritesProvider);
+    ref.invalidate(userProfileProvider);
+    ref.invalidate(sahayakProfileProvider);
     if (!session.isGuest) {
       unawaited(ref.read(pushServiceProvider).registerDevice());
     }
@@ -223,8 +234,8 @@ class NotificationsNotifier extends AsyncNotifier<List<AppNotification>> {
 
 final notificationsProvider =
     AsyncNotifierProvider<NotificationsNotifier, List<AppNotification>>(
-  NotificationsNotifier.new,
-);
+      NotificationsNotifier.new,
+    );
 
 /// Number of unread notifications. Drives the header bell dot.
 final unreadNotificationsCountProvider = Provider<int>((ref) {

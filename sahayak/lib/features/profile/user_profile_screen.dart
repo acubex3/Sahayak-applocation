@@ -90,7 +90,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
             MenuRow(
               icon: Icons.receipt_long_outlined,
               title: 'Payment History',
-              subtitle: 'Razorpay transactions & receipts',
+              subtitle: 'Payments and receipts',
               onTap: () => context.push('/payments'),
             ),
             MenuRow(
@@ -159,9 +159,20 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         ],
         const SizedBox(height: 14),
         Center(
-          child: Text(
-            versionAsync.valueOrNull?.formatted ?? 'Version 1.0.0 (Build 1)',
-            style: AppText.caption,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Powered by AcubeX',
+                style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                versionAsync.valueOrNull?.formatted ??
+                    'Version 1.0.0 (Build 1)',
+                style: AppText.caption,
+              ),
+            ],
           ),
         ),
       ],

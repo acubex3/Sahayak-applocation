@@ -11,7 +11,7 @@ class FaqContent {
     ),
     FaqItem(
       'How are Sahayaks verified?',
-      'Every Sahayak goes through identity and background checks before they can accept bookings.',
+      'Profiles show verification status and customer ratings.',
     ),
     FaqItem(
       'How does pricing work?',
@@ -32,16 +32,13 @@ class FaqContent {
       'How do I share my arrival OTP?',
       'When your Sahayak arrives, open the booking and read out the 4-digit Start OTP to begin the visit.',
     ),
-    FaqItem(
-      'Is there a visit fee?',
-      'No, there is no visit fee.',
-    ),
+    FaqItem('Is there a visit fee?', 'No, there is no visit fee.'),
   ];
 
   static const List<FaqItem> partnerFaqs = [
     FaqItem(
       'Who collects payment for a regular booking?',
-      'The customer pays you directly after the service. SAHAYAK does not collect a booking fee or commission; subscription plans are billed separately.',
+      'The customer pays you directly after the service. Subscription plans are billed separately.',
     ),
     FaqItem(
       'How do I pause urgent requests?',

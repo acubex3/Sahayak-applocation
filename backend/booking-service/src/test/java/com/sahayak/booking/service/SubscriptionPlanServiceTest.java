@@ -73,11 +73,48 @@ class SubscriptionPlanServiceTest {
         when(published.isEnabled()).thenReturn(true);
         when(published.effectivePublishedDisplayName()).thenReturn("Weekly");
         when(published.effectivePublishedDurationDays()).thenReturn(7);
+        when(published.effectivePublishedDescription()).thenReturn("");
         when(repository.findAll()).thenReturn(List.of(draft, published));
         var service = new SubscriptionPlanService(repository, Clock.systemUTC());
 
         assertThat(service.published())
-                .containsExactly(new SubscriptionPlanService.PublishedPlanDto("WEEKLY", 100, "Weekly", 7));
+                .containsExactly(new SubscriptionPlanService.PublishedPlanDto("WEEKLY", 100, "Weekly", 7, List.of()));
+    }
+
+    @Test
+    void publishedPlansExposeTrimmedNonEmptyDescriptionPoints() {
+        var repository = mock(SubscriptionPlanPriceRepository.class);
+        var published = mock(SubscriptionPlanPrice.class);
+        when(published.getPublishedPrice()).thenReturn(100);
+        when(published.isEnabled()).thenReturn(true);
+        when(published.getPlanType()).thenReturn("WEEKLY");
+        when(published.effectivePublishedDisplayName()).thenReturn("Weekly");
+        when(published.effectivePublishedDurationDays()).thenReturn(7);
+        when(published.effectivePublishedDescription()).thenReturn("  First benefit  \n\nSecond benefit\r\n ");
+        when(repository.findAll()).thenReturn(List.of(published));
+
+        var service = new SubscriptionPlanService(repository, Clock.systemUTC());
+
+        assertThat(service.published().get(0).descriptionPoints())
+                .containsExactly("First benefit", "Second benefit");
+    }
+
+    @Test
+    void planDescriptionsAreEditableAndPublishedAsASnapshot() {
+        var plan = new SubscriptionPlanPrice("CUSTOM", "Custom", 30, 100, true,
+                "First benefit\nSecond benefit", Instant.EPOCH);
+
+        plan.publish(Instant.EPOCH.plusSeconds(1));
+        plan.configure("Custom", 30, 100, true, "Draft edit", Instant.EPOCH.plusSeconds(2));
+
+        assertThat(plan.getDescription()).isEqualTo("Draft edit");
+        assertThat(plan.getPublishedDescription()).isEqualTo("First benefit\nSecond benefit");
+        assertThat(SubscriptionPlanService.PlanDto.from(plan).description()).isEqualTo("Draft edit");
+        assertThat(SubscriptionPlanService.PlanDto.from(plan).publishedDescription())
+                .isEqualTo("First benefit\nSecond benefit");
+
+        plan.unpublish(Instant.EPOCH.plusSeconds(3));
+        assertThat(plan.getPublishedDescription()).isNull();
     }
 
     @Test

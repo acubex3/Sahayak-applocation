@@ -83,13 +83,15 @@ class AdvertisementServiceTest {
     private Advertisement ad(String position, boolean enabled, Instant startsAt, Instant endsAt) {
         Advertisement ad = new Advertisement(UUID.randomUUID(), admin.id(), Instant.parse("2026-01-01T09:00:00Z"));
         ad.update(new Advertisement.AdvertisementData("Ad", null, null, null, "NONE", null,
-                "[\"" + position + "\"]", 0, 0, enabled, startsAt, endsAt),
+                "[\"" + position + "\"]", 0, 0, enabled, startsAt, endsAt,
+                720, 360, "#FFFFFF", "cover"),
                 admin.id(), Instant.parse("2026-01-01T09:00:00Z"));
         return ad;
     }
 
     private static AdvertisementRequest request(String targetType, String targetUrl, List<String> positions) {
         return new AdvertisementRequest("Ad", null, null, null, targetType, targetUrl,
-                positions, 0, 0, true, null, null);
+                positions, 0, 0, true, null, null,
+                720, 360, "#FFFFFF", "cover");
     }
 }

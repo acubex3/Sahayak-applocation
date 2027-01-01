@@ -22,18 +22,13 @@ Future<bool> runBookingAction(
 }
 
 (Color bg, Color fg) statusColors(BookingStatus s) => switch (s) {
-      BookingStatus.pending => (
-          const Color(0xFFFEF3C7),
-          const Color(0xFFB45309)
-        ),
-      BookingStatus.accepted => (AppColors.infoBg, AppColors.info),
-      BookingStatus.completed => (AppColors.successBg, AppColors.success),
-      BookingStatus.declined || BookingStatus.cancelled => (
-          AppColors.errorBg,
-          AppColors.error
-        ),
-      _ => (AppColors.successBg, AppColors.success),
-    };
+  BookingStatus.pending => (const Color(0xFFFEF3C7), const Color(0xFFB45309)),
+  BookingStatus.accepted => (AppColors.infoBg, AppColors.info),
+  BookingStatus.completed => (AppColors.successBg, AppColors.success),
+  BookingStatus.declined ||
+  BookingStatus.cancelled => (AppColors.errorBg, AppColors.error),
+  _ => (AppColors.successBg, AppColors.success),
+};
 
 class StatusTag extends StatelessWidget {
   const StatusTag(this.status, {super.key});
@@ -184,16 +179,16 @@ class BillSummary extends StatelessWidget {
   final DateTime? completedAt;
 
   Widget _line(String label, int amount, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label, style: bold ? AppText.title : AppText.body),
-            ),
-            Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(label, style: bold ? AppText.title : AppText.body),
         ),
-      );
+        Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -202,12 +197,14 @@ class BillSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Work performed', style: AppText.label),
-          const SizedBox(height: 4),
-          Text(
-            d.workDescription,
-            style: AppText.body.copyWith(color: AppColors.text),
-          ),
+          if (d.workDescription.trim().isNotEmpty) ...[
+            const Text('Work performed', style: AppText.label),
+            const SizedBox(height: 4),
+            Text(
+              d.workDescription,
+              style: AppText.body.copyWith(color: AppColors.text),
+            ),
+          ],
           if (d.additionalWork.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
             const Text('Additional work', style: AppText.label),
@@ -525,7 +522,9 @@ class _RatingCardState extends State<RatingCard> {
                   tooltip: '$i star${i == 1 ? '' : 's'}',
                   iconSize: 36,
                   icon: Icon(
-                    i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    i <= _stars
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
                     color: const Color(0xFFF5A623),
                   ),
                 ),

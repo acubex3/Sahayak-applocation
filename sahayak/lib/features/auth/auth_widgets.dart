@@ -10,11 +10,7 @@ import '../../core/widgets/common.dart';
 /// Opens a date picker that only allows dates for users aged [Validators.minimumAge] or older.
 Future<DateTime?> pickDateOfBirth(BuildContext context, DateTime? current) {
   final now = DateTime.now();
-  final latest = DateTime(
-    now.year - Validators.minimumAge,
-    now.month,
-    now.day,
-  );
+  final latest = DateTime(now.year - Validators.minimumAge, now.month, now.day);
   return showDatePicker(
     context: context,
     initialDate: current ?? latest,
@@ -188,8 +184,7 @@ class OrDivider extends StatelessWidget {
   }
 }
 
-/// Google button only (Apple and Facebook were removed from the UI). Real sign-in needs backend + provider
-/// setup, so for now they show a "coming soon" message.
+/// Google button only (Apple and Facebook were removed from the UI).
 class SocialButtons extends StatelessWidget {
   const SocialButtons({super.key, this.onGoogle, this.isLoading = false});
 
@@ -199,34 +194,36 @@ class SocialButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget btn(Widget icon, String label) => Semantics(
-          button: true,
-          label: 'Continue with $label',
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Material(
-              color: Colors.white,
-              shape:
-                  const CircleBorder(side: BorderSide(color: AppColors.border)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: isLoading
-                    ? null
-                    : onGoogle ??
-                        () => showComingSoon(context, '$label sign-in'),
-                child: Center(
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : icon,
-                ),
-              ),
+      button: true,
+      label: 'Continue with $label',
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Material(
+          color: Colors.white,
+          shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: isLoading
+                ? null
+                : onGoogle ??
+                      () => showToast(
+                        context,
+                        'Google sign-in is not available on this screen.',
+                      ),
+            child: Center(
+              child: isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : icon,
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,

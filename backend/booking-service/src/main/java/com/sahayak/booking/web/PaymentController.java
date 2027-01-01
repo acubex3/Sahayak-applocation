@@ -3,8 +3,11 @@ package com.sahayak.booking.web;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.service.PaymentService;
 import com.sahayak.booking.service.LiveWorkSubscriptionPlanService;
+import com.sahayak.booking.service.GooglePlayPurchaseService;
 import com.sahayak.booking.service.UserAccessService;
 import com.sahayak.booking.web.dto.PaymentDtos.CreateOrderRequest;
+import com.sahayak.booking.web.dto.PaymentDtos.GooglePlayPurchaseDto;
+import com.sahayak.booking.web.dto.PaymentDtos.GooglePlayVerifyRequest;
 import com.sahayak.booking.web.dto.PaymentDtos.PaymentDto;
 import com.sahayak.booking.web.dto.PaymentDtos.VerifyRequest;
 import com.sahayak.common.api.ApiResponse;
@@ -29,12 +32,14 @@ public class PaymentController {
     private final PaymentService payments;
     private final LiveWorkSubscriptionPlanService liveWorkPlans;
     private final UserAccessService userAccess;
+    private final GooglePlayPurchaseService googlePlayPurchases;
 
     public PaymentController(PaymentService payments, LiveWorkSubscriptionPlanService liveWorkPlans,
-                             UserAccessService userAccess) {
+                             UserAccessService userAccess, GooglePlayPurchaseService googlePlayPurchases) {
         this.payments = payments;
         this.liveWorkPlans = liveWorkPlans;
         this.userAccess = userAccess;
+        this.googlePlayPurchases = googlePlayPurchases;
     }
 
     @PostMapping("/orders")
@@ -55,6 +60,13 @@ public class PaymentController {
     public ApiResponse<PaymentDto> verify(@AuthenticationPrincipal AuthUser user,
                                           @Valid @RequestBody VerifyRequest request) {
         return ApiResponse.ok(payments.verify(user, request));
+    }
+
+    @PostMapping("/google-play/verify")
+    public ApiResponse<GooglePlayPurchaseDto> verifyGooglePlayPurchase(
+            @AuthenticationPrincipal AuthUser user,
+            @Valid @RequestBody GooglePlayVerifyRequest request) {
+        return ApiResponse.ok(googlePlayPurchases.verify(user, request));
     }
 
     @GetMapping("/history")

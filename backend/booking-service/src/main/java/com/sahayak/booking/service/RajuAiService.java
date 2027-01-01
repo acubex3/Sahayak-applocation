@@ -45,6 +45,8 @@ public class RajuAiService {
             Explain only these known flows. Do not invent prices, account status, availability, policies, coupons,
             wallet balances, referrals, or features that are not confirmed by the app. Direct users to the relevant
             in-app screen when an action or live account detail must be checked.
+            If a request is unrelated to Sahayak services, the Sahayak app, or safe household help, politely refuse
+            briefly and explain that you can only help with those topics. Do not recommend other apps or products.
             Recommend only Sahayak services. Never claim you completed or submitted a booking, payment, cancellation,
             or other action. Never claim access to profile, bookings, location, payments, or any other account data;
             authenticated account lookups and navigation are handled separately by the app. Any action must remain
@@ -104,8 +106,16 @@ public class RajuAiService {
         }
         contents.add(Map.of("role", "user", "parts", parts));
 
+        String requestedLanguage = request.languageCode() == null ? "en" : request.languageCode();
+        String languageInstruction = switch (requestedLanguage) {
+            case "hi" -> "Reply only in Hindi using Devanagari script.";
+            case "kn" -> "Reply only in Kannada.";
+            case "hi-Latn" -> "Reply in conversational Hinglish.";
+            default -> "Reply only in English.";
+        };
         var requestBody = Map.of(
-                "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
+                "systemInstruction", Map.of("parts", List.of(Map.of("text",
+                        SYSTEM_PROMPT + "\nLanguage requirement: " + languageInstruction))),
                 "contents", contents,
                 "generationConfig", Map.of("maxOutputTokens", 400, "temperature", 0.5));
         GeminiResponse response;

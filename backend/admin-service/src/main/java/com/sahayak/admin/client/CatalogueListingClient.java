@@ -54,6 +54,19 @@ public class CatalogueListingClient {
         }
     }
 
+    public void unpublish(String id) {
+        try {
+            rest.delete()
+                    .uri("/internal/v1/listings/{id}", id)
+                    .header(TOKEN_HEADER, internalToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY,
+                    "Could not remove the Sahayak listing. Account was not deleted; please retry.");
+        }
+    }
+
     public JsonNode rates(String id) {
         try {
             return data(rest.get().uri("/internal/v1/listings/{id}/rates", id)

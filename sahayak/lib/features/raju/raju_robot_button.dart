@@ -1,305 +1,295 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-class RajuRobotButton extends StatefulWidget {
-  const RajuRobotButton({required this.onTap, super.key});
+import '../../core/theme/app_colors.dart';
+import 'raju_assistant.dart';
 
-  final VoidCallback onTap;
+class RajuRobotButton extends StatefulWidget {
+  const RajuRobotButton({
+    required this.onTap,
+    this.mascotOnRight = true,
+    super.key,
+  });
+
+  final Future<void> Function() onTap;
+  final bool mascotOnRight;
 
   @override
   State<RajuRobotButton> createState() => _RajuRobotButtonState();
 }
 
-class _RajuRobotButtonState extends State<RajuRobotButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _RajuRobotButtonState extends State<RajuRobotButton> {
+  static const _mascotSize = Size(88, 112);
+  static const _buttonSize = Size(220, 194);
+  static const _bubbleKey = ValueKey('raju-greeting-bubble');
+  static const _generalGreetings = <String>[
+    "👋 Hello! I'm Raju AI.",
+    '😊 Hi there! Need any help?',
+    "🤖 I'm here if you need me.",
+    '💬 Ask me anything about Sahayak.',
+    '🔍 Looking for a service?',
+    '⚡ Need help finding a nearby Sahayak?',
+    '🏠 Want to book a service?',
+    '📍 Need a plumber or electrician?',
+    '💡 I can help you book faster.',
+    '🎉 Welcome back!',
+    '🌟 Happy to see you again!',
+    '🚀 Ready whenever you are.',
+    '🛠️ Need help with home services?',
+    '📅 Want to check your bookings?',
+    '💳 Need help with subscriptions?',
+    '🔔 I can answer your Sahayak questions.',
+    "✨ Let's get things done!",
+    '😄 How can I help you today?',
+    '👋 Tap me to start chatting.',
+    '🤝 Your Sahayak assistant is ready.',
+  ];
+
+  static const _morningGreetings = <String>[
+    "🌞 Good morning! I'm Raju AI.",
+    '☀️ Wishing you a great day!',
+    '😊 Good morning! How can I help?',
+  ];
+
+  static const _afternoonGreetings = <String>[
+    '🌤️ Good afternoon!',
+    '😊 Hope your day is going well.',
+    '💬 Need any assistance?',
+  ];
+
+  static const _eveningGreetings = <String>[
+    '🌆 Good evening!',
+    '🌟 Welcome back!',
+    "🤖 I'm here whenever you need me.",
+  ];
+
+  static const _nightGreetings = <String>[
+    '🌙 Good evening! Still awake?',
+    '😴 Need quick help before you rest?',
+    "💬 I'm available 24×7.",
+  ];
+
+  final _random = math.Random();
+  Timer? _cycleTimer;
+  Timer? _hideTimer;
+  String? _lastGreeting;
+  String _greeting = _generalGreetings.first;
+  bool _bubbleVisible = false;
+  bool _chatOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat();
+    _scheduleNextGreeting();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _cycleTimer?.cancel();
+    _hideTimer?.cancel();
     super.dispose();
+  }
+
+  Duration _randomInterval() => Duration(seconds: 6 + _random.nextInt(5));
+
+  String _nextGreeting() {
+    final hour = DateTime.now().hour;
+    final timeGreetings = switch (hour) {
+      >= 5 && < 12 => _morningGreetings,
+      >= 12 && < 17 => _afternoonGreetings,
+      >= 17 && < 21 => _eveningGreetings,
+      _ => _nightGreetings,
+    };
+    final greetings = [..._generalGreetings, ...timeGreetings];
+    final available = greetings
+        .where((greeting) => greeting != _lastGreeting)
+        .toList(growable: false);
+    return available[_random.nextInt(available.length)];
+  }
+
+  void _scheduleNextGreeting() {
+    _cycleTimer?.cancel();
+    if (_chatOpen) return;
+    _cycleTimer = Timer(_randomInterval(), _showGreeting);
+  }
+
+  void _showGreeting() {
+    if (!mounted || _chatOpen) return;
+    setState(() {
+      _greeting = _nextGreeting();
+      _lastGreeting = _greeting;
+      _bubbleVisible = true;
+    });
+    _hideTimer = Timer(
+      Duration(milliseconds: 4000 + _random.nextInt(1001)),
+      _hideGreeting,
+    );
+  }
+
+  void _hideGreeting() {
+    if (!mounted) return;
+    setState(() => _bubbleVisible = false);
+    _scheduleNextGreeting();
+  }
+
+  Future<void> _openChat() async {
+    if (_chatOpen) return;
+    _chatOpen = true;
+    _cycleTimer?.cancel();
+    _hideTimer?.cancel();
+    if (_bubbleVisible) {
+      setState(() => _bubbleVisible = false);
+    }
+
+    try {
+      await widget.onTap();
+    } finally {
+      if (mounted) {
+        _chatOpen = false;
+        _scheduleNextGreeting();
+      }
+    }
+  }
+
+  void _handleTap() {
+    unawaited(_openChat());
   }
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Open Raju AI',
-      child: Tooltip(
-        message: 'Chat with Raju AI',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            customBorder: const StadiumBorder(),
-            child: SizedBox(
-              width: 84,
-              height: 112,
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  final phase = _controller.value;
-                  return Transform.translate(
-                    offset: Offset(
-                      0,
-                      -math.max(0, math.sin(phase * math.pi * 4)) * 4,
-                    ),
-                    child: Transform.rotate(
-                      angle: math.sin(phase * math.pi * 2) * 0.035,
-                      child: CustomPaint(
-                        painter: _RajuRobotPainter(phase: phase),
-                      ),
-                    ),
-                  );
-                },
+    final rightAligned = widget.mascotOnRight;
+    return SizedBox(
+      width: _buttonSize.width,
+      height: _buttonSize.height,
+      child: Stack(
+        children: [
+          Positioned(
+            bottom: _mascotSize.height - 20,
+            left: rightAligned ? null : 0,
+            right: rightAligned ? 0 : null,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: AnimatedOpacity(
+                  key: _bubbleKey,
+                  opacity: _bubbleVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeInOutCubic,
+                  child: _SpeechBubble(
+                    message: _greeting,
+                    tailOnRight: rightAligned,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          Positioned(
+            left: rightAligned ? null : 0,
+            right: rightAligned ? 0 : null,
+            bottom: 0,
+            child: SizedBox(
+              width: _mascotSize.width,
+              height: _mascotSize.height,
+              child: Semantics(
+                button: true,
+                label: 'Open Raju AI',
+                child: Tooltip(
+                  message: 'Chat with Raju AI',
+                  child: RajuAssistant(
+                    size: 64,
+                    greet: false,
+                    loop: true,
+                    onTap: _handleTap,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _RajuRobotPainter extends CustomPainter {
-  const _RajuRobotPainter({required this.phase});
+class _SpeechBubble extends StatelessWidget {
+  const _SpeechBubble({required this.message, required this.tailOnRight});
 
-  final double phase;
+  final String message;
+  final bool tailOnRight;
 
-  static const _outline = Color(0xFF17324D);
-  static const _blue = Color(0xFF1D6FB5);
-  static const _lightBlue = Color(0xFF8DD8F4);
-  static const _white = Color(0xFFF5FBFF);
-  static const _dark = Color(0xFF102944);
-  static const _gold = Color(0xFFFFC84A);
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 210,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: tailOnRight
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.12),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Text(
+              message,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.text,
+                fontSize: 12,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          CustomPaint(
+            size: const Size(14, 8),
+            painter: _SpeechBubbleTailPainter(
+              color: Colors.white,
+              pointsRight: tailOnRight,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SpeechBubbleTailPainter extends CustomPainter {
+  const _SpeechBubbleTailPainter({
+    required this.color,
+    required this.pointsRight,
+  });
+
+  final Color color;
+  final bool pointsRight;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 80, size.height / 112);
-
-    final wave = math.sin(phase * math.pi * 2);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(40, 106), width: 34, height: 5),
-      Paint()..color = _outline.withValues(alpha: 0.16),
-    );
-
-    _drawLimb(canvas, const Offset(30, 69), const Offset(27, 84), _outline, 9);
-    _drawLimb(canvas, const Offset(30, 69), const Offset(27, 84), _blue, 5);
-    _drawLimb(canvas, const Offset(50, 69), const Offset(53, 84), _outline, 9);
-    _drawLimb(canvas, const Offset(50, 69), const Offset(53, 84), _blue, 5);
-    _drawFoot(canvas, const Rect.fromLTRB(18, 82, 35, 94));
-    _drawFoot(canvas, const Rect.fromLTRB(45, 82, 62, 94));
-
-    _drawLimb(canvas, const Offset(27, 51), const Offset(18, 62), _outline, 9);
-    _drawLimb(canvas, const Offset(27, 51), const Offset(18, 62), _blue, 5);
-    canvas.drawCircle(const Offset(18, 62), 4.5, Paint()..color = _lightBlue);
-    _drawLimb(
-      canvas,
-      const Offset(53, 51),
-      Offset(63, 43 + wave * 1.2),
-      _outline,
-      9,
-    );
-    _drawLimb(
-      canvas,
-      Offset(63, 43 + wave * 1.2),
-      Offset(67, 32 + wave * 1.2),
-      _outline,
-      8,
-    );
-    _drawLimb(
-      canvas,
-      const Offset(53, 51),
-      Offset(63, 43 + wave * 1.2),
-      _blue,
-      5,
-    );
-    _drawLimb(
-      canvas,
-      Offset(63, 43 + wave * 1.2),
-      Offset(67, 32 + wave * 1.2),
-      _lightBlue,
-      4.5,
-    );
-    canvas.drawCircle(
-      Offset(67, 30 + wave * 1.2),
-      6,
-      Paint()
-        ..color = _white
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawCircle(
-      Offset(67, 30 + wave * 1.2),
-      6,
-      Paint()
-        ..color = _outline
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    for (var finger = 0; finger < 3; finger++) {
-      final x = 63 + finger * 3.5;
-      canvas.drawLine(
-        Offset(x, 27 + wave),
-        Offset(x - 1, 23 + wave),
-        Paint()
-          ..color = _outline
-          ..strokeWidth = 1.5
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-
-    _drawRRect(
-      canvas,
-      const Rect.fromLTRB(24, 45, 56, 76),
-      9,
-      _white,
-      _outline,
-      2,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTRB(32, 53, 48, 68),
-        const Radius.circular(4),
-      ),
-      Paint()..color = _dark,
-    );
-    canvas.drawCircle(const Offset(36, 58), 1.5, Paint()..color = _lightBlue);
-    canvas.drawCircle(const Offset(43, 58), 1.5, Paint()..color = _lightBlue);
-    _drawLabel(canvas, 'AI', const Offset(40, 65));
-
-    canvas.drawLine(
-      const Offset(40, 19),
-      const Offset(40, 11),
-      Paint()
-        ..color = _outline
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawCircle(const Offset(40, 9), 4, Paint()..color = _lightBlue);
-    canvas.drawCircle(
-      const Offset(40, 9),
-      4,
-      Paint()
-        ..color = _outline
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    _drawRRect(
-      canvas,
-      const Rect.fromLTRB(21, 16, 59, 47),
-      12,
-      _white,
-      _outline,
-      2,
-    );
-    canvas.drawCircle(const Offset(21, 32), 5, Paint()..color = _blue);
-    canvas.drawCircle(const Offset(59, 32), 5, Paint()..color = _blue);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTRB(26, 21, 54, 41),
-        const Radius.circular(8),
-      ),
-      Paint()..color = _dark,
-    );
-    canvas.drawCircle(const Offset(34, 30), 3, Paint()..color = _lightBlue);
-    canvas.drawCircle(const Offset(46, 30), 3, Paint()..color = _lightBlue);
-    canvas.drawArc(
-      const Rect.fromLTRB(35, 32, 45, 38),
-      0.2,
-      math.pi - 0.4,
-      false,
-      Paint()
-        ..color = _lightBlue
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawCircle(const Offset(29, 43), 1.5, Paint()..color = _gold);
-    canvas.drawCircle(const Offset(51, 43), 1.5, Paint()..color = _gold);
-    canvas.restore();
-  }
-
-  void _drawLimb(
-    Canvas canvas,
-    Offset start,
-    Offset end,
-    Color color,
-    double width,
-  ) {
-    canvas.drawLine(
-      start,
-      end,
-      Paint()
-        ..color = color
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  void _drawFoot(Canvas canvas, Rect rect) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-      Paint()..color = _blue,
-    );
-    canvas.drawLine(
-      Offset(rect.left + 2, rect.bottom - 1),
-      Offset(rect.right - 2, rect.bottom - 1),
-      Paint()
-        ..color = _gold
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  void _drawRRect(
-    Canvas canvas,
-    Rect rect,
-    double radius,
-    Color fill,
-    Color stroke,
-    double strokeWidth,
-  ) {
-    final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-    canvas.drawRRect(shape, Paint()..color = fill);
-    canvas.drawRRect(
-      shape,
-      Paint()
-        ..color = stroke
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth,
-    );
-  }
-
-  void _drawLabel(Canvas canvas, String text, Offset center) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(
-          color: _white,
-          fontSize: 7,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(
-      canvas,
-      center - Offset(painter.width / 2, painter.height / 2),
-    );
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(pointsRight ? size.width - 3 : 3, size.height)
+      ..close();
+    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.1), 2, false);
+    canvas.drawPath(path, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(covariant _RajuRobotPainter oldDelegate) =>
-      oldDelegate.phase != phase;
+  bool shouldRepaint(_SpeechBubbleTailPainter oldDelegate) =>
+      color != oldDelegate.color || pointsRight != oldDelegate.pointsRight;
 }

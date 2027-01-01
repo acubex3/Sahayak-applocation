@@ -7,6 +7,7 @@ import com.sahayak.notifications.domain.NotificationKind;
 import com.sahayak.notifications.domain.NotificationRepository;
 import com.sahayak.notifications.web.dto.NotificationDtos.BroadcastDto;
 import com.sahayak.notifications.web.dto.NotificationDtos.BroadcastRequest;
+import com.sahayak.notifications.web.dto.NotificationDtos.CreateNotificationRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -45,7 +46,8 @@ class NotificationServiceTest {
     void broadcastCreatesOneUnreadRowPerRecipient() {
         List<UUID> userIds = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         when(repository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(pushService.sendToUsers(anyCollection(), anyString(), anyString()))
+        when(pushService.sendToUsers(
+                anyCollection(), any(NotificationKind.class), anyString(), anyString()))
                 .thenReturn(new PushService.DeliverySummary(true, 2, 1, 1));
 
         BroadcastDto result = new NotificationService(repository, deviceTokens, pushService).broadcast(
@@ -59,11 +61,36 @@ class NotificationServiceTest {
         ArgumentCaptor<List<Notification>> rows = ArgumentCaptor.forClass(List.class);
         verify(repository).saveAll(rows.capture());
         assertEquals(userIds, rows.getValue().stream().map(Notification::getUserId).toList());
+        verify(pushService).sendToUsers(
+                userIds, NotificationKind.UPDATE, "Maintenance", "Tonight 10pm");
         rows.getValue().forEach(row -> {
             assertNull(row.getBookingId());
             assertFalse(row.isRead());
             assertEquals("Maintenance", row.getTitle());
         });
+    }
+
+    @Test
+    void routesJobAlertKindToPushService() {
+        UUID userId = UUID.randomUUID();
+        when(repository.save(any(Notification.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        UUID bookingId = UUID.randomUUID();
+        CreateNotificationRequest request = new CreateNotificationRequest(
+                userId,
+                NotificationKind.JOB_ALERT,
+                "New booking request",
+                "A booking is waiting for your response",
+                bookingId);
+
+        new NotificationService(repository, deviceTokens, pushService).create(request);
+
+        verify(pushService).sendToUsers(
+                List.of(userId),
+                NotificationKind.JOB_ALERT,
+                "New booking request",
+                "A booking is waiting for your response",
+                bookingId);
     }
 
     @Test

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../domain/live_jobs_models.dart';
 import '../providers/live_jobs_providers.dart';
 import '../theme/live_jobs_theme.dart';
+import '../widgets/live_jobs_dialogs.dart';
 import '../widgets/live_jobs_widgets.dart';
 
 class LiveJobsDashboardScreen extends ConsumerWidget {
@@ -42,7 +43,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
                     child: Text(
-                      'Live Work notifications could not be loaded.',
+                      'Notifications unavailable.',
                       style: TextStyle(
                         color: LiveJobsColors.statusDueText,
                         fontSize: 12,
@@ -56,7 +57,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Location + Notification + RK Profile Avatar
+                      // Header
                       Row(
                         children: [
                           LiveJobsCircleIconButton(
@@ -86,12 +87,16 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                                         color: LiveJobsColors.textSecondary,
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        '$location • $radiusKm km',
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: LiveJobsColors.textSecondary,
+                                      Flexible(
+                                        child: Text(
+                                          '$location • $radiusKm km',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: LiveJobsColors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -101,7 +106,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                                 const Text(
                                   'Live Work',
                                   style: TextStyle(
-                                    fontSize: 24,
+                                    fontSize: 23,
                                     fontWeight: FontWeight.w800,
                                     color: LiveJobsColors.textPrimary,
                                     letterSpacing: -0.4,
@@ -118,7 +123,13 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: 8),
                           PopupMenuButton<String>(
-                            onSelected: (route) => context.push(route),
+                            onSelected: (route) async {
+                              if (route == 'blocked-users') {
+                                await showBlockedUsersSheet(context, ref);
+                              } else {
+                                await context.push(route);
+                              }
+                            },
                             color: LiveJobsColors.cardWhite,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -132,6 +143,11 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                                 value: '/live-jobs/my-posted',
                                 child: Text('My Posted Work'),
                               ),
+                              if (ref.watch(liveJobsAuthenticatedProvider))
+                                const PopupMenuItem(
+                                  value: 'blocked-users',
+                                  child: Text('Blocked users'),
+                                ),
                               if (isSahayak) ...const [
                                 PopupMenuItem(
                                   value: '/live-jobs/earnings',
@@ -151,41 +167,34 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
 
-                      // Subheader + Post Work Job CTA
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Find work opportunities near you.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: LiveJobsColors.textSecondary,
-                              ),
+                      // Post Work
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ElevatedButton.icon(
+                          onPressed: () => context.push('/live-jobs/post'),
+                          icon: const Icon(Icons.add, size: 17),
+                          label: const Text(
+                            'Post Work',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          ElevatedButton.icon(
-                            onPressed: () => context.push('/live-jobs/post'),
-                            icon: const Icon(Icons.add, size: 16),
-                            label: const Text(
-                              'Post Work',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: LiveJobsColors.primaryDarkGreen,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 10,
                             ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: LiveJobsColors.primaryDarkGreen,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              shape: const StadiumBorder(),
-                            ),
+                            shape: const StadiumBorder(),
                           ),
-                        ],
+                        ),
                       ),
+
                       const SizedBox(height: 12),
 
                       // Search Bar + Map Button
@@ -205,9 +214,9 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                                 onChanged: (val) => ref
                                     .read(liveJobsSearchQueryProvider.notifier)
                                     .state = val,
-                                style: const TextStyle(fontSize: 13.5),
+                                style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
-                                  hintText: 'Search work title or category...',
+                                  hintText: 'Search jobs...',
                                   hintStyle: TextStyle(
                                     fontSize: 13,
                                     color: LiveJobsColors.textMuted,
@@ -248,7 +257,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
 
-                      // Filter Chips
+                      // Filters
                       LiveJobsFilterChipRow(
                         labels: LiveJobsFeedFilter.values
                             .map((e) => e.label)
@@ -265,7 +274,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                 ),
               ),
 
-              // Job Feed Cards or Empty State
+              // Job list
               if (jobs.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -273,13 +282,15 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                     padding: const EdgeInsets.all(16),
                     child: LiveJobsCard(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 32),
+                        horizontal: 20,
+                        vertical: 28,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: 52,
-                            height: 52,
+                            width: 50,
+                            height: 50,
                             decoration: const BoxDecoration(
                               color: LiveJobsColors.softGreenSurface,
                               shape: BoxShape.circle,
@@ -287,12 +298,12 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                             child: const Icon(
                               Icons.work_off_outlined,
                               color: LiveJobsColors.primaryDarkGreen,
-                              size: 26,
+                              size: 25,
                             ),
                           ),
                           const SizedBox(height: 14),
                           const Text(
-                            'No work available nearby right now.',
+                            'No jobs found',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 16,
@@ -302,7 +313,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'New opportunities will appear here when clients post work in your area.',
+                            'Try changing your search or filters.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13,
@@ -331,7 +342,7 @@ class LiveJobsDashboardScreen extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                   sliver: SliverList.separated(
                     itemCount: jobs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) => _LiveJobFeedCard(
                       job: jobs[index],
                       onViewDetails: () =>
@@ -412,47 +423,50 @@ class _LiveJobFeedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final statusLabel = switch (job.status) {
+      LiveJobStatus.partiallyFilled => '${job.remainingVacancies} spots left',
+      LiveJobStatus.acceptingWorkers => 'Hiring',
+      LiveJobStatus.fullyFilled => 'Filled',
+      _ => job.status.name,
+    };
+
     final statusPill = switch (job.status) {
-      LiveJobStatus.partiallyFilled => LiveJobsStatusPill.softGreen(
-          'Partially Filled • ${job.remainingVacancies} Positions Available',
-        ),
-      LiveJobStatus.acceptingWorkers =>
-        LiveJobsStatusPill.green('Accepting Workers'),
-      LiveJobStatus.fullyFilled => LiveJobsStatusPill.neutral('Fully Filled'),
+      LiveJobStatus.partiallyFilled =>
+        LiveJobsStatusPill.softGreen(statusLabel),
+      LiveJobStatus.acceptingWorkers => LiveJobsStatusPill.green(statusLabel),
+      LiveJobStatus.fullyFilled => LiveJobsStatusPill.neutral(statusLabel),
       _ => LiveJobsStatusPill.neutral(job.status.name),
     };
 
     return LiveJobsCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: statusPill,
-                ),
-              ),
-              const SizedBox(width: 8),
+              statusPill,
+              const Spacer(),
               Text(
                 job.postedAgoLabel,
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 11,
                   color: LiveJobsColors.textMuted,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           if (job.promotionalAccess) ...[
             LiveJobsStatusPill.softGreen('Promotional Access'),
             const SizedBox(height: 8),
           ],
           Text(
             job.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 16.5,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               color: LiveJobsColors.textPrimary,
             ),

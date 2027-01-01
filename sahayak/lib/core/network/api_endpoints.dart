@@ -76,6 +76,7 @@ class ApiEndpoints {
   static String sahayakAvailability(String sahayakId) =>
       '/availability/$sahayakId';
   static const String partnerAvailability = '/partner/availability';
+  static const String partnerAvailabilityHours = '/partner/availability/hours';
   static const String partnerAccess = '/partner/access';
   static const String partnerLink = '/partner/link';
   static const String partnerBlocks = '/partner/availability/blocks';
@@ -86,6 +87,7 @@ class ApiEndpoints {
   static const String paymentOrders = '/payments/orders';
   static String paymentOrderCancel(String id) => '$paymentOrders/$id/cancel';
   static const String paymentVerify = '/payments/verify';
+  static const String googlePlayPurchaseVerify = '/payments/google-play/verify';
   static const String paymentHistory = '/payments/history';
   static const String liveWorkSubscriptionPlans =
       '/payments/live-work-subscription-plans';

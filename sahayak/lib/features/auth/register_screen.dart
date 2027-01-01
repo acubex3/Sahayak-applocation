@@ -137,6 +137,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final idToken = await ref
+          .read(googleSignInServiceProvider)
+          .signInForIdToken();
+      if (idToken == null) return;
+      final session = await ref
+          .read(authRepositoryProvider)
+          .signInWithGoogle(idToken: idToken, isSahayak: false);
+      if (!mounted) return;
+      ref.read(sessionProvider.notifier).setSession(session);
+      context.go('/home');
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Google sign-in failed: $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
@@ -258,7 +287,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         const SizedBox(height: 14),
         const OrDivider(),
         const SizedBox(height: 14),
-        const SocialButtons(),
+        SocialButtons(onGoogle: _signInWithGoogle, isLoading: _busy),
       ],
     );
   }

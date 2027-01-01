@@ -16,7 +16,6 @@ class AppLanguage {
 const supportedLanguages = <AppLanguage>[
   AppLanguage('en', 'English', 'English'),
   AppLanguage('hi', 'Hindi', 'हिन्दी'),
-  AppLanguage('hi-Latn', 'Hinglish', 'Hinglish'),
   AppLanguage('kn', 'Kannada', 'ಕನ್ನಡ'),
 ];
 
@@ -34,7 +33,9 @@ class L10n {
 
   Future<void> load() async {
     final saved = await AppPrefs.language();
-    if (saved != null && supportedLanguages.any((l) => l.code == saved)) {
+    if (saved != null &&
+        (saved == 'hi-Latn' ||
+            supportedLanguages.any((l) => l.code == saved))) {
       _code = saved;
     }
   }
@@ -57,7 +58,8 @@ class L10n {
       'hi-Latn' => hinglishStrings,
       _ => knStrings,
     };
-    final out = dict[text] ??
+    final out =
+        dict[text] ??
         dict[text.trim()] ??
         _fromTemplate(lang, dict, text) ??
         text;
@@ -74,10 +76,9 @@ class L10n {
       final r = <(RegExp, String)>[];
       for (final e in dict.entries) {
         if (!e.key.contains('{0}')) continue;
-        final pattern = RegExp.escape(e.key).replaceAllMapped(
-          RegExp(r'\\\{(\d+)\\\}'),
-          (_) => '(.+?)',
-        );
+        final pattern = RegExp.escape(
+          e.key,
+        ).replaceAllMapped(RegExp(r'\\\{(\d+)\\\}'), (_) => '(.+?)');
         r.add((RegExp('^$pattern\$', dotAll: true), e.value));
       }
       r.sort((a, b) => b.$1.pattern.length.compareTo(a.$1.pattern.length));

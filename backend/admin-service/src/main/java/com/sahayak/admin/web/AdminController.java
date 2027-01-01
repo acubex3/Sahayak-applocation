@@ -73,6 +73,11 @@ public class AdminController {
             @NotBlank @Size(max = 1000) String body) {
     }
 
+    public record TechnicalErrorUpdate(@Size(max = 120) String assignedTo,
+                                       @Size(max = 32) String status,
+                                       @Size(max = 2000) String note) {}
+    public record CrmFollowUpUpdate(@NotBlank @Size(max = 32) String status) {}
+
     private static final AdminWorkspace[] PARTNER_WORKSPACES = {
             AdminWorkspace.SUPER_ADMIN, AdminWorkspace.VERIFICATION_EXEC};
 
@@ -250,6 +255,68 @@ public class AdminController {
             @AuthenticationPrincipal AdminPrincipal admin) {
         access.require(admin, AdminWorkspace.SUPER_ADMIN);
         return ApiResponse.ok(notifications.history());
+    }
+
+    @GetMapping("/technical-errors")
+    public ApiResponse<List<AdminActivity>> technicalErrors(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(activity.findAll().stream()
+                .filter(item -> "TECH_ERROR".equals(item.getTargetType()))
+                .toList());
+    }
+
+    @GetMapping("/technical-errors/{id}")
+    public ApiResponse<AdminActivity> technicalError(@AuthenticationPrincipal AdminPrincipal admin,
+                                                      @PathVariable String id) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(activity.findAll().stream()
+                .filter(item -> "TECH_ERROR".equals(item.getTargetType()) && id.equals(item.getTargetId()))
+                .findFirst().orElseThrow(() -> com.sahayak.common.error.ApiException.notFound("Technical error not found")));
+    }
+
+    @PatchMapping("/technical-errors/{id}")
+    public ApiResponse<AdminActivity> updateTechnicalError(@AuthenticationPrincipal AdminPrincipal admin,
+                                                           @PathVariable String id,
+                                                           @Valid @RequestBody TechnicalErrorUpdate request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        activity.save(new AdminActivity(admin.id(), admin.email(), "TECH_ERROR_UPDATED", "TECH_ERROR", id,
+                "status=" + request.status() + ", assignedTo=" + request.assignedTo()
+                        + ", note=" + request.note()));
+        return technicalError(admin, id);
+    }
+
+    @GetMapping("/crm/reviews")
+    public ApiResponse<List<AdminActivity>> crmReviews(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(activity.findAll().stream()
+                .filter(item -> "CRM_REVIEW".equals(item.getTargetType())).toList());
+    }
+
+    @PatchMapping("/crm/reviews/{id}")
+    public ApiResponse<AdminActivity> updateCrmReview(@AuthenticationPrincipal AdminPrincipal admin,
+                                                       @PathVariable String id,
+                                                       @Valid @RequestBody CrmFollowUpUpdate request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        AdminActivity saved = activity.save(new AdminActivity(admin.id(), admin.email(),
+                "CRM_REVIEW_UPDATED", "CRM_REVIEW", id, "followUpStatus=" + request.status()));
+        return ApiResponse.ok(saved);
+    }
+
+    @GetMapping("/crm/follow-ups")
+    public ApiResponse<List<AdminActivity>> crmFollowUps(@AuthenticationPrincipal AdminPrincipal admin) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        return ApiResponse.ok(activity.findAll().stream()
+                .filter(item -> "CRM_FOLLOW_UP".equals(item.getTargetType())).toList());
+    }
+
+    @PatchMapping("/crm/follow-ups/{id}")
+    public ApiResponse<AdminActivity> toggleCrmFollowUp(@AuthenticationPrincipal AdminPrincipal admin,
+                                                         @PathVariable String id,
+                                                         @Valid @RequestBody CrmFollowUpUpdate request) {
+        access.require(admin, AdminWorkspace.SUPER_ADMIN);
+        AdminActivity saved = activity.save(new AdminActivity(admin.id(), admin.email(),
+                "CRM_FOLLOW_UP_UPDATED", "CRM_FOLLOW_UP", id, "status=" + request.status()));
+        return ApiResponse.ok(saved);
     }
 }
 

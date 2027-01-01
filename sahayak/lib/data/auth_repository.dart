@@ -3,6 +3,7 @@ import 'dart:async';
 import '../core/errors/app_exceptions.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_endpoints.dart';
+import '../core/services/analytics_service.dart';
 import '../core/storage/session_store.dart';
 import 'models.dart';
 
@@ -30,10 +31,16 @@ class AuthRepository {
         'role': isSahayak ? 'SAHAYAK' : 'CUSTOMER',
       },
     );
-    return _startSession(
+    final session = _startSession(
       res['data'] as Map<String, dynamic>,
       isSahayak ? UserRole.partner : UserRole.customer,
     );
+    unawaited(
+      AnalyticsService.logLogin(
+        isSahayak ? 'partner_password' : 'customer_password',
+      ),
+    );
+    return session;
   }
 
   /// Signs in with a Google ID token. Partners pending approval still get a
@@ -44,15 +51,18 @@ class AuthRepository {
   }) async {
     final res = await _api.post(
       ApiEndpoints.googleSignIn,
-      body: {
-        'idToken': idToken,
-        'role': isSahayak ? 'SAHAYAK' : 'CUSTOMER',
-      },
+      body: {'idToken': idToken, 'role': isSahayak ? 'SAHAYAK' : 'CUSTOMER'},
     );
-    return _startSession(
+    final session = _startSession(
       res['data'] as Map<String, dynamic>,
       isSahayak ? UserRole.partner : UserRole.customer,
     );
+    unawaited(
+      AnalyticsService.logLogin(
+        isSahayak ? 'partner_google' : 'customer_google',
+      ),
+    );
+    return session;
   }
 
   Future<Session> registerCustomer({
@@ -82,10 +92,12 @@ class AuthRepository {
         if (longitude != null) 'longitude': longitude,
       },
     );
-    return _startSession(
+    final session = _startSession(
       res['data'] as Map<String, dynamic>,
       UserRole.customer,
     );
+    unawaited(AnalyticsService.logSignUp('customer'));
+    return session;
   }
 
   /// Restores a saved session at launch. Returns null when there is nothing
@@ -99,8 +111,9 @@ class AuthRepository {
       return null;
     }
     if (stored == null) return null;
-    final role =
-        stored.role == 'partner' ? UserRole.partner : UserRole.customer;
+    final role = stored.role == 'partner'
+        ? UserRole.partner
+        : UserRole.customer;
     final fallback = Session(role: role, name: stored.name, id: stored.id);
     _tokens.setTokens(accessToken: '', refreshToken: stored.refreshToken);
     try {
@@ -231,10 +244,7 @@ class AuthRepository {
   }) async {
     await _api.post(
       ApiEndpoints.changePassword,
-      body: {
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-      },
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
     );
   }
 
@@ -259,11 +269,7 @@ class AuthRepository {
   }) async {
     await _api.put(
       ApiEndpoints.accountNominee,
-      body: {
-        'name': name,
-        'relation': relation,
-        'mobile': mobile,
-      },
+      body: {'name': name, 'relation': relation, 'mobile': mobile},
     );
   }
 
@@ -314,7 +320,8 @@ class AuthRepository {
       name: user['name'] as String,
       id: user['id'] as String,
       profileComplete: user['profileComplete'] as bool? ?? true,
-      approved: role != UserRole.partner ||
+      approved:
+          role != UserRole.partner ||
           (user['approvalStatus'] as String? ?? 'APPROVED') == 'APPROVED',
     );
   }

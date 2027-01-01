@@ -7,6 +7,8 @@ class AppPrefs {
   static const _recentSearchesKey = 'recent_searches_v1';
   static const _partnerInviteDismissedKey = 'partner_invite_dismissed_v1';
   static const _languageKey = 'app_language_v1';
+  static const _startupPermissionsAskedKey = 'startup_permissions_asked_v1';
+  static const _savedAddressesKey = 'saved_addresses_v1';
 
   static Future<String?> language() async {
     try {
@@ -21,6 +23,22 @@ class AppPrefs {
     try {
       final p = await SharedPreferences.getInstance();
       await p.setString(_languageKey, code);
+    } catch (_) {}
+  }
+
+  static Future<bool> startupPermissionsAsked() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return p.getBool(_startupPermissionsAskedKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setStartupPermissionsAsked() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_startupPermissionsAskedKey, true);
     } catch (_) {}
   }
 
@@ -69,6 +87,34 @@ class AppPrefs {
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_partnerInviteDismissedKey, true);
+    } catch (_) {}
+  }
+
+  static Future<Map<String, String>> savedAddresses() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_savedAddressesKey);
+      if (raw == null || raw.isEmpty) return const {};
+      final decoded = Uri.splitQueryString(raw);
+      return Map<String, String>.from(decoded);
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static Future<void> saveAddress(String label, String address) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final existing = await savedAddresses();
+      if (address.trim().isEmpty) {
+        existing.remove(label);
+      } else {
+        existing[label] = address.trim();
+      }
+      await p.setString(
+        _savedAddressesKey,
+        Uri(queryParameters: existing).query,
+      );
     } catch (_) {}
   }
 }

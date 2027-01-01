@@ -15,6 +15,10 @@ import com.sahayak.booking.domain.PartnerLink;
 import com.sahayak.booking.repository.BookingLocationRepository;
 import com.sahayak.booking.repository.BookingRepository;
 import com.sahayak.booking.repository.PartnerLinkRepository;
+import com.sahayak.booking.repository.PartnerBlockRepository;
+import com.sahayak.booking.repository.PartnerWorkingHoursRepository;
+import com.sahayak.booking.domain.PartnerBlock;
+import com.sahayak.booking.domain.PartnerWorkingHours;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.AvailabilityDtos.LocationDto;
 import com.sahayak.booking.web.dto.AvailabilityDtos.LocationUpdateRequest;
@@ -38,6 +42,8 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
@@ -72,7 +78,7 @@ public class BookingService {
     private static final Duration SLOT_SPACING = Duration.ofMinutes(60);
     private static final Duration OTP_LIFETIME = Duration.ofMinutes(15);
     private static final int MIN_ADDRESS = 5;
-    private static final int MIN_WORK_DESCRIPTION = 10;
+    private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
     private static final int MAX_COMPLETION_TOTAL = 50_000;
     private static final Set<BookingStatus> SLOT_EXCLUDED = EnumSet.of(DECLINED, CANCELLED);
 
@@ -87,6 +93,8 @@ public class BookingService {
     private final UserAccessService userAccess;
     private final SubscriptionExpiryFollowUpScheduler expiryFollowUps;
     private final PaymentService payments;
+    private final PartnerWorkingHoursRepository workingHours;
+    private final PartnerBlockRepository blocks;
     private final SecureRandom random = new SecureRandom();
 
     public BookingService(BookingRepository bookings, PartnerLinkRepository partnerLinks,
@@ -94,7 +102,9 @@ public class BookingService {
                           BookingProperties properties, Clock clock, BookingLocationRepository locations,
                           PartnerAccessService access, UserAccessService userAccess,
                           SubscriptionExpiryFollowUpScheduler expiryFollowUps,
-                          PaymentService payments) {
+                          PaymentService payments,
+                          PartnerWorkingHoursRepository workingHours,
+                          PartnerBlockRepository blocks) {
         this.bookings = bookings;
         this.partnerLinks = partnerLinks;
         this.catalogue = catalogue;
@@ -106,6 +116,8 @@ public class BookingService {
         this.userAccess = userAccess;
         this.expiryFollowUps = expiryFollowUps;
         this.payments = payments;
+        this.workingHours = workingHours;
+        this.blocks = blocks;
     }
 
     public BookingDto create(AuthUser user, CreateBookingRequest req) {
@@ -126,6 +138,7 @@ public class BookingService {
         if (req.scheduledAt().isBefore(now.minus(SCHEDULE_GRACE))) {
             throw ApiException.badRequest("Scheduled time is in the past");
         }
+        validateAvailability(req.sahayakId(), req.scheduledAt(), null);
 
         SahayakDetail detail = catalogue.findSahayak(req.sahayakId())
                 .orElseThrow(() -> ApiException.notFound("Sahayak not found"));
@@ -309,6 +322,7 @@ public class BookingService {
         if (newTime.isBefore(now.plus(RESCHEDULE_LEAD))) {
             throw ApiException.badRequest("New time must be at least 15 minutes from now");
         }
+        validateAvailability(booking.getSahayakId(), newTime, booking.getId());
         long clashes = bookings.countOverlapping(booking.getSahayakId(), booking.getId(),
                 newTime.minus(SLOT_SPACING), newTime.plus(SLOT_SPACING), SLOT_EXCLUDED);
         if (clashes > 0) {
@@ -329,6 +343,7 @@ public class BookingService {
         if (newTime.isBefore(now.plus(RESCHEDULE_LEAD))) {
             throw ApiException.badRequest("New time must be at least 15 minutes from now");
         }
+        validateAvailability(booking.getSahayakId(), newTime, booking.getId());
         long clashes = bookings.countOverlapping(booking.getSahayakId(), booking.getId(),
                 newTime.minus(SLOT_SPACING), newTime.plus(SLOT_SPACING), SLOT_EXCLUDED);
         if (clashes > 0) {
@@ -358,12 +373,16 @@ public class BookingService {
     }
 
     private BookingDto toDto(Booking booking, AuthUser user) {
-        boolean maskAddress = user.isPartner() && !booking.addressVisibleToSahayak();
-        return BookingDto.from(booking, maskAddress);
+        Instant now = clock.instant();
+        boolean maskAddress = user.isPartner() && !booking.addressVisibleToSahayak(now);
+        return BookingDto.from(booking, maskAddress, now);
     }
 
     public BookingDto travel(AuthUser user, UUID id, int etaMinutes) {
         Booking booking = partnerBooking(user, id);
+        if (!booking.addressVisibleToSahayak(clock.instant())) {
+            throw ApiException.conflict("This booking opens on its unlock time");
+        }
         booking.moveTo(ON_THE_WAY, "On the way", clock.instant());
         booking.recordEta(etaMinutes);
         notifyCustomer(booking, UPDATE, "Sahayak is on the way",
@@ -374,6 +393,9 @@ public class BookingService {
     public BookingDto arrive(AuthUser user, UUID id) {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
+        if (!booking.addressVisibleToSahayak(now)) {
+            throw ApiException.conflict("This booking opens on its unlock time");
+        }
         booking.moveTo(ARRIVED, "Arrived at location", now);
         issueOtp(booking, START, now);
         notifyCustomer(booking, UPDATE, "Sahayak has arrived",
@@ -430,6 +452,9 @@ public class BookingService {
     public BookingDto verifyStartOtp(AuthUser user, UUID id, String code) {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
+        if (!booking.addressVisibleToSahayak(now)) {
+            throw ApiException.conflict("This booking opens on its unlock time");
+        }
         requireStatus(booking, ARRIVED, "The start OTP can only be verified after arriving");
         booking.verifyOtp(START, code, now, properties.otp().maxAttempts());
         booking.moveTo(START_OTP_VERIFIED, "Start OTP verified", now);
@@ -444,10 +469,7 @@ public class BookingService {
         Booking booking = partnerBooking(user, id);
         Instant now = clock.instant();
         requireStatus(booking, IN_PROGRESS, "Completion can only be submitted while work is in progress");
-        String workDescription = req.workDescription().trim();
-        if (workDescription.length() < MIN_WORK_DESCRIPTION) {
-            throw ApiException.badRequest("Work description must be at least 10 characters");
-        }
+        String workDescription = req.workDescription() == null ? "" : req.workDescription().trim();
         List<LineItemDto> items = req.materials() == null ? List.of() : req.materials();
         List<MaterialLine> lines = items.stream()
                 .map(item -> new MaterialLine(item.name().trim(), item.amount()))
@@ -599,6 +621,59 @@ public class BookingService {
     private static void requireStatus(Booking booking, BookingStatus expected, String message) {
         if (booking.getStatus() != expected) {
             throw ApiException.conflict(message);
+        }
+    }
+
+    private void validateAvailability(String sahayakId, Instant scheduledAt, UUID excludeBookingId) {
+        java.time.ZonedDateTime local = scheduledAt.atZone(IST);
+        LocalDate date = local.toLocalDate();
+        int minute = local.getHour() * 60 + local.getMinute();
+        int weekday = local.getDayOfWeek().getValue();
+
+        PartnerWorkingHours day = workingHours
+                .findBySahayakIdOrderByWeekdayAsc(sahayakId)
+                .stream()
+                .filter(hours -> hours.getWeekday() == weekday)
+                .findFirst()
+                .orElse(null);
+        if (day == null) {
+            boolean shouldWork = weekday != 7;
+            day = new PartnerWorkingHours(UUID.randomUUID(), sahayakId, weekday, shouldWork,
+                    9 * 60, 19 * 60, 13 * 60, 14 * 60, 60, 15);
+        }
+        if (day == null || !day.isWorking()) {
+            throw ApiException.badRequest(
+                    "This Sahayak is on leave on this date. Choose another date.");
+        }
+        if (minute < day.getStartMinute() || minute >= day.getEndMinute()) {
+            throw ApiException.badRequest(
+                    "Choose a time during the Sahayak's working hours.");
+        }
+        if (day.getBreakStartMinute() != null && day.getBreakEndMinute() != null
+                && minute >= day.getBreakStartMinute() && minute < day.getBreakEndMinute()) {
+            throw ApiException.badRequest(
+                    "This time falls during the Sahayak's break. Choose another slot.");
+        }
+
+        for (PartnerBlock block : blocks.findBySahayakIdAndBlockDateBetween(
+                sahayakId, date, date)) {
+            if (block.isFullDay()
+                    || (block.getStartMinute() != null
+                    && block.getEndMinute() != null
+                    && minute >= block.getStartMinute()
+                    && minute < block.getEndMinute())) {
+                throw ApiException.badRequest(
+                        "This Sahayak is on leave on this date. Choose another date.");
+            }
+        }
+
+        UUID excludedId = excludeBookingId == null ? UUID.fromString("00000000-0000-0000-0000-000000000000")
+                : excludeBookingId;
+        long clashes = bookings.countOverlapping(sahayakId, excludedId,
+                scheduledAt.minus(SLOT_SPACING), scheduledAt.plus(SLOT_SPACING), SLOT_EXCLUDED);
+        if (clashes > 0) {
+            throw ApiException.conflict(
+                    "The Sahayak already has a booking within an hour of that time");
         }
     }
 

@@ -34,6 +34,11 @@ export interface LiveDashboardSummary {
   cancelledBookings: number;
 }
 
+export interface PolicyImportResult {
+  fileName: string;
+  content: string;
+}
+
 export const adminRepository = {
   async getLiveDashboardSummary(): Promise<LiveDashboardSummary | null> {
     if (!ENV.USE_LIVE_ADMIN_API) return null;
@@ -92,6 +97,36 @@ export const adminRepository = {
   },
 
   async listNotifications(): Promise<NotificationItem[]> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const rows = await httpClient.get<Array<{
+        id: string;
+        title: string;
+        body: string;
+        audience: string;
+        status: string;
+        createdAt: string;
+        createdBy: string;
+        recipients: number;
+        pushConfigured: boolean;
+        pushDevices: number;
+        pushSent: number;
+        pushFailed: number;
+      }>>(API_ENDPOINTS.ADMIN.NOTIFICATIONS);
+      return rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        subtitle: row.body,
+        body: row.body,
+        audience: (row.audience === 'SAHAYAKS' ? 'Sahayaks' : row.audience === 'CUSTOMERS' ? 'Customers' : 'All') as 'Customers' | 'Sahayaks' | 'All',
+        channel: 'Push',
+        type: 'Marketing',
+        target: row.audience,
+        status: row.status === 'SENT' ? 'Sent' : row.status === 'FAILED' ? 'Failed' : 'Scheduled',
+        deliveryStatus: (row.status === 'SENT' ? 'Delivered' : row.status === 'FAILED' ? 'Failed' : 'Queued') as 'Delivered' | 'Queued' | 'Failed',
+        sentAt: row.createdAt,
+        isRead: false,
+      }));
+    }
     await delay();
     return [...mockDb.notifications];
   },
@@ -100,6 +135,32 @@ export const adminRepository = {
     actorName: string,
     actorRole: string
   ): Promise<NotificationItem> {
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const summary = await httpClient.post<{
+        id: string;
+        audience: string;
+        title: string;
+        body: string;
+        recipients: number;
+        createdAt: string;
+        status: string;
+      }>(API_ENDPOINTS.ADMIN.NOTIFICATIONS, {
+        audience: item.audience,
+        title: item.title,
+        body: item.body,
+      });
+      return {
+        id: summary.id,
+        title: summary.title,
+        subtitle: summary.body,
+        body: summary.body,
+        audience: (summary.audience === 'SAHAYAKS' ? 'Sahayaks' : summary.audience === 'CUSTOMERS' ? 'Customers' : 'All') as 'Customers' | 'Sahayaks' | 'All',
+        type: 'Marketing',
+        deliveryStatus: (summary.status === 'FAILED' ? 'Failed' : 'Delivered') as 'Delivered' | 'Queued' | 'Failed',
+        sentAt: summary.createdAt,
+        isRead: false,
+      };
+    }
     await delay();
     const created: NotificationItem = {
       ...item,
@@ -131,8 +192,12 @@ export const adminRepository = {
     await delay();
     return [...mockDb.policies];
   },
+  async importPolicyContent(id: string, file: File): Promise<PolicyImportResult> {
+    return await httpClient.postFile<PolicyImportResult>(API_ENDPOINTS.ADMIN.CONTENT_IMPORT(id), file);
+  },
   async savePolicy(
     id: string,
+    title: string,
     content: string,
     publish: boolean,
     actorName: string,
@@ -144,7 +209,7 @@ export const adminRepository = {
       const row = await httpClient.put<{
         id: string; title: string; content: string; status: string; version: number; publishedAt?: string;
       }>(`${API_ENDPOINTS.ADMIN.CONTENT}/${encodeURIComponent(id)}`, {
-        title: current.title, content, publish,
+        title, content, publish,
       });
       return {
         id: row.id, title: row.title, content: row.content,
@@ -157,6 +222,7 @@ export const adminRepository = {
     await delay();
     const p = mockDb.policies.find((item) => item.id === id);
     if (!p) throw new Error('Policy not found');
+    p.title = title;
     p.content = content;
     p.updatedBy = actorName;
     if (publish) {
@@ -271,12 +337,18 @@ export const adminRepository = {
   },
 
   async listCrmReviews(): Promise<CrmReview[]> {
-    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    if (ENV.USE_LIVE_ADMIN_API) {
+      return await httpClient.get<CrmReview[]>(API_ENDPOINTS.CRM.REVIEWS);
+    }
     await delay();
     return [...mockDb.crmReviews];
   },
   async updateReviewFollowUp(id: string, status: CrmReview['followUpStatus']): Promise<CrmReview> {
-    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    if (ENV.USE_LIVE_ADMIN_API) {
+      await httpClient.patch(API_ENDPOINTS.CRM.REVIEW(id), { status });
+      const reviews = await httpClient.get<CrmReview[]>(API_ENDPOINTS.CRM.REVIEWS);
+      return reviews.find((review) => review.id === id) || { id, customerName: '', sahayakName: '', bookingId: '', category: '', rating: 0, comment: '', date: '', followUpStatus: status };
+    }
     await delay();
     const r = mockDb.crmReviews.find((item) => item.id === id);
     if (!r) throw new Error('Review not found');
@@ -284,12 +356,17 @@ export const adminRepository = {
     return { ...r };
   },
   async listCrmFollowUps(): Promise<CrmFollowUp[]> {
-    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    if (ENV.USE_LIVE_ADMIN_API) {
+      return await httpClient.get<CrmFollowUp[]>(API_ENDPOINTS.CRM.FOLLOW_UPS);
+    }
     await delay();
     return [...mockDb.crmFollowUps];
   },
   async toggleFollowUp(id: string): Promise<CrmFollowUp> {
-    if (ENV.USE_LIVE_ADMIN_API) throw new Error(LIVE_UNSUPPORTED);
+    if (ENV.USE_LIVE_ADMIN_API) {
+      const result = await httpClient.patch<CrmFollowUp>(API_ENDPOINTS.CRM.FOLLOW_UP(id), { status: 'Completed' });
+      return result;
+    }
     await delay();
     const f = mockDb.crmFollowUps.find((item) => item.id === id);
     if (!f) throw new Error('Follow-up not found');

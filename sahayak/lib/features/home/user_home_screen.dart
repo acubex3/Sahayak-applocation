@@ -54,6 +54,9 @@ class UserHomeScreen extends ConsumerWidget {
     final nearby = ref.watch(sahayaksProvider(null));
     final categories = ref.watch(categoriesProvider);
     final userProfile = ref.watch(userProfileProvider).valueOrNull;
+    final customerHomeAds =
+        ref.watch(advertisementsProvider('CUSTOMER_HOME')).valueOrNull ??
+        const <AdvertisementConfig>[];
     final popular = (categories.valueOrNull ?? const <ServiceCategory>[])
         .take(4)
         .toList();
@@ -157,7 +160,25 @@ class UserHomeScreen extends ConsumerWidget {
           onTap: () => context.go('/search'),
         ),
         const SizedBox(height: 14),
-        PromoBanner(targeting: bannerTargeting),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(
+                context,
+              ).scale(1).clamp(1.0, 2.0);
+              final minimumHeight = 180 + (textScale - 1) * 300;
+              final narrowScreenRatio = constraints.maxWidth / minimumHeight;
+              return AspectRatio(
+                aspectRatio: narrowScreenRatio < 16 / 9
+                    ? narrowScreenRatio
+                    : 16 / 9,
+                child: PromoBanner(targeting: bannerTargeting),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
         SectionHeader(
           'Popular Services',
           action: 'See all',
@@ -189,8 +210,17 @@ class UserHomeScreen extends ConsumerWidget {
           ),
         const SizedBox(height: 16),
         const LiveJobsBanner(),
-        const AdBanner(position: 'CUSTOMER_HOME'),
-        const SizedBox(height: 18),
+        if (customerHomeAds.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: const AspectRatio(
+              aspectRatio: 16 / 9,
+              child: AdBanner(position: 'CUSTOMER_HOME'),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
         const SectionHeader(
           'Nearby Sahayaks',
           trailing: Text(

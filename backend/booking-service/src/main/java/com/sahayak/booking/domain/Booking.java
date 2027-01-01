@@ -243,24 +243,45 @@ public class Booking {
 
     /** Phone numbers are shared while the job is under way; far-ahead bookings reveal them 2 hours before the slot. */
     public boolean contactVisible() {
+        return contactVisible(Instant.now());
+    }
+
+    public boolean contactVisible(Instant now) {
         boolean live = switch (status) {
             case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS, COMPLETION_SUBMITTED -> true;
             default -> false;
         };
         if (!live) return false;
-        if (status == BookingStatus.ACCEPTED && acceptedAt != null
-                && !scheduledAt.isBefore(acceptedAt.plus(java.time.Duration.ofDays(2)))) {
-            return !Instant.now().isBefore(scheduledAt.minus(java.time.Duration.ofHours(2)));
-        }
-        return true;
+        return nowAtOrAfterUnlock(now);
     }
 
     public boolean addressVisibleToSahayak() {
+        return addressVisibleToSahayak(Instant.now());
+    }
+
+    public boolean addressVisibleToSahayak(Instant now) {
         return switch (status) {
             case ACCEPTED, ON_THE_WAY, ARRIVED, START_OTP_VERIFIED, IN_PROGRESS,
                     COMPLETION_SUBMITTED, COMPLETION_OTP_VERIFIED, COMPLETED -> true;
             default -> false;
-        };
+        } && nowAtOrAfterUnlock(now);
+    }
+
+    private boolean nowAtOrAfterUnlock(Instant now) {
+        java.time.ZoneId ist = java.time.ZoneId.of("Asia/Kolkata");
+        java.time.ZonedDateTime slot = scheduledAt.atZone(ist);
+        Instant unlock;
+        if (slot.getHour() < 8) {
+            unlock = scheduledAt.minus(java.time.Duration.ofHours(2));
+        } else {
+            unlock = slot.toLocalDate().atStartOfDay(ist).plusHours(6).toInstant();
+        }
+        if (status == BookingStatus.ACCEPTED && acceptedAt != null
+                && scheduledAt.atZone(ist).toLocalDate().equals(acceptedAt.atZone(ist).toLocalDate())
+                && acceptedAt.isAfter(unlock)) {
+            unlock = acceptedAt;
+        }
+        return !now.isBefore(unlock);
     }
 
     public boolean isRated() {

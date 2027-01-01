@@ -6,12 +6,159 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/services/connectivity_service.dart';
 import '../../core/services/incoming_booking_alert_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/common.dart';
 import '../../core/widgets/pill_nav_bar.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/booking_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../raju/raju_robot_button.dart';
+
+class IncomingBookingRequestDialog extends StatefulWidget {
+  const IncomingBookingRequestDialog({
+    super.key,
+    required this.booking,
+    required this.currentIndex,
+    required this.total,
+    required this.onAccept,
+    required this.onDecline,
+  });
+
+  final Booking booking;
+  final int currentIndex;
+  final int total;
+  final Future<void> Function() onAccept;
+  final Future<void> Function() onDecline;
+
+  @override
+  State<IncomingBookingRequestDialog> createState() =>
+      _IncomingBookingRequestDialogState();
+}
+
+class _IncomingBookingRequestDialogState
+    extends State<IncomingBookingRequestDialog> {
+  bool _working = false;
+  String? _error;
+
+  String get _area {
+    final parts = widget.booking.address
+        .split(',')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'Area not shared';
+    return parts.first.length > 32
+        ? '${parts.first.substring(0, 32)}…'
+        : parts.first;
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_working) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      await action();
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error =
+            'We could not update the request. Check your connection and try again.';
+      });
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = widget.booking;
+    final date = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(booking.scheduledAt.toLocal());
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(booking.scheduledAt.toLocal()));
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${widget.currentIndex} of ${widget.total}',
+              style: AppText.caption.copyWith(color: AppColors.muted),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'New booking request',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(booking.service, style: AppText.title.copyWith(fontSize: 18)),
+            const SizedBox(height: 12),
+            Text('$date · $time'),
+            const SizedBox(height: 6),
+            Text(_area),
+            if (booking.requirements.trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                booking.requirements.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              rupees(booking.baseAmount),
+              style: AppText.mono(
+                size: 22,
+                color: AppColors.primary,
+                weight: FontWeight.w800,
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          AppButton(
+            label: _working ? 'Accepting...' : 'Accept',
+            onPressed: _working ? null : () => _run(widget.onAccept),
+          ),
+          const SizedBox(height: 8),
+          AppButton(
+            label: _working ? 'Please wait...' : 'Decline',
+            variant: AppButtonVariant.outline,
+            onPressed: _working ? null : () => _run(widget.onDecline),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// Hosts the floating bottom navigation for the guest, customer and partner
 /// tab sets, hiding smoothly on downward scroll and reappearing on upward scroll.
@@ -52,6 +199,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   bool _navVisible = true;
+  bool _rajuOnRight = true;
   Timer? _bookingPoll;
   final Set<String> _dismissedBookingIds = {};
   String? _activeAlertBookingId;
@@ -112,6 +260,19 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _showIncomingAlert(Booking booking) {
     if (!mounted || _alertDialogOpen) return;
+    final partnerBookings = ref.read(bookingStoreProvider);
+    final session = ref.read(sessionProvider);
+    final pending =
+        partnerBookings
+            .where(
+              (item) =>
+                  item.sahayakId == session.id &&
+                  item.status == BookingStatus.pending &&
+                  !_dismissedBookingIds.contains(item.id),
+            )
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final index = pending.indexWhere((item) => item.id == booking.id);
     _activeAlertBookingId = booking.id;
     _alertDialogOpen = true;
     unawaited(IncomingBookingAlertService.start());
@@ -119,32 +280,20 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!mounted || !_alertDialogOpen) return;
       showDialog<void>(
         context: context,
-        barrierDismissible: true,
-        builder: (dialogContext) {
-          _alertDialogVisible = true;
-          return AlertDialog(
-            title: const Text('New booking request'),
-            content: Text(
-              '${booking.reference} for ${booking.service} is waiting for your response.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Dismiss'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(dialogContext).pop();
-                  if (mounted) context.push('/p/booking/${booking.id}');
-                },
-                child: const Text('View request'),
-              ),
-            ],
-          );
-        },
+        barrierDismissible: false,
+        builder: (_) => IncomingBookingRequestDialog(
+          booking: booking,
+          currentIndex: index < 0 ? 1 : index + 1,
+          total: pending.length,
+          onAccept: () async {
+            await ref.read(bookingStoreProvider.notifier).accept(booking.id);
+          },
+          onDecline: () async {
+            await ref.read(bookingStoreProvider.notifier).decline(booking.id);
+          },
+        ),
       ).whenComplete(() {
         if (_activeAlertBookingId == booking.id) {
-          _dismissedBookingIds.add(booking.id);
           _activeAlertBookingId = null;
         }
         _alertDialogOpen = false;
@@ -260,12 +409,27 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
             if (widget.showRaju && !keyboardOpen)
               Positioned(
-                right: 12,
+                right: _rajuOnRight ? 12 : null,
+                left: _rajuOnRight ? null : 12,
                 bottom: 86 + safeBottom,
-                child: AnimatedSlide(
-                  offset: _navVisible ? Offset.zero : const Offset(0, 1.5),
-                  duration: const Duration(milliseconds: 240),
-                  child: RajuRobotButton(onTap: () => context.push('/raju')),
+                child: GestureDetector(
+                  onHorizontalDragEnd: (details) {
+                    setState(
+                      () => _rajuOnRight = (details.primaryVelocity ?? 0) >= 0
+                          ? true
+                          : false,
+                    );
+                  },
+                  child: AnimatedSlide(
+                    offset: _navVisible ? Offset.zero : const Offset(0, 1.5),
+                    duration: const Duration(milliseconds: 240),
+                    child: RajuRobotButton(
+                      mascotOnRight: _rajuOnRight,
+                      onTap: () async {
+                        await context.push<void>('/raju');
+                      },
+                    ),
+                  ),
                 ),
               ),
           ],

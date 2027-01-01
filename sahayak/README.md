@@ -93,8 +93,9 @@ the challenge itself is controlled by Firebase; use device logs from a failed
 attempt to diagnose provider-specific failures. Never share signing private
 keys or Firebase service-account credentials.
 
-The Android app ships without an advertising SDK or ad placements. Legacy
-admin/backend ad configuration remains available for API compatibility.
+The Android app has no third-party advertising SDK, but it can display
+admin-managed promotional/advertising banners. Declare that the app contains
+ads in Play Console when those placements are enabled.
 
 ---
 
@@ -107,9 +108,21 @@ flutter build apk --release --target-platform android-arm64 --dart-define=APP_EN
 flutter build apk --release --split-per-abi
 
 # Play Store App Bundle (.aab)
-flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols --dart-define=RAZORPAY_KEY_ID=rzp_live_your_key
+flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols --dart-define=APP_ENV=prod --dart-define=API_BASE_URL=https://54-253-204-153.sslip.io/api/v1
 ```
 Output APK location: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (or `app-release.apk` without `--split-per-abi`).
+
+### Play Store Upload Prerequisites
+
+- Sahayak and Live Work digital access plans currently use Razorpay to preserve
+  the existing checkout flow. Google Play may reject a release that charges
+  through Razorpay for digital in-app access; resolve this before Play submission.
+- Deploy the updated booking, live-jobs, and notifications services and apply
+  their database migrations before relying on the related backend changes.
+- Publish `admin-web/public/delete-account.html` at a public HTTPS URL and enter
+  that URL in Play Console. The page is not public until the admin website is
+  deployed to a domain you control.
+- Booking payments and digital access plans currently use Razorpay.
 
 ---
 

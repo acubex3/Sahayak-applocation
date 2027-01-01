@@ -41,7 +41,9 @@ void main() {
     addTearDown(container.dispose);
     addTearDown(client.close);
 
-    final policies = await container.read(publishedPolicyContentProvider.future);
+    final policies = await container.read(
+      publishedPolicyContentProvider.future,
+    );
 
     expect(requests, hasLength(1));
     expect(requests.single.url.path, '/api/v1/content-policies');
@@ -53,6 +55,8 @@ void main() {
   testWidgets('renders published policy updates and custom policy sections', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

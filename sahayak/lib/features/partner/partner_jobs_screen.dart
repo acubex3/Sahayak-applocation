@@ -30,10 +30,9 @@ class _PartnerJobsScreenState extends ConsumerState<PartnerJobsScreen> {
     final loadState = ref.watch(bookingLoadStateProvider);
     final store = ref.read(bookingStoreProvider.notifier);
     final requests = all.where((b) => b.status.isPending).toList();
-    final active = all
-        .where((b) => b.status.isAccepted || b.status.isActive)
-        .toList()
-      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    final active =
+        all.where((b) => b.status.isAccepted || b.status.isActive).toList()
+          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     final history = all.where((b) => b.status.isClosed).toList();
 
     final list = switch (_tab) {
@@ -49,10 +48,6 @@ class _PartnerJobsScreenState extends ConsumerState<PartnerJobsScreen> {
       children: [
         const Text('Bookings Queue', style: AppText.h1),
         const SizedBox(height: 2),
-        const Text(
-          'Manage requests, upcoming and active visits, and history',
-          style: AppText.caption,
-        ),
         const SizedBox(height: 14),
         SegmentTabs(
           labels: [
@@ -66,8 +61,9 @@ class _PartnerJobsScreenState extends ConsumerState<PartnerJobsScreen> {
         const SizedBox(height: 12),
         if (loadState.hasError)
           ErrorState(
-              error: loadState.error!,
-              onRetry: () => runBookingAction(context, store.refresh))
+            error: loadState.error!,
+            onRetry: () => runBookingAction(context, store.refresh),
+          )
         else if (loadState.isLoading && all.isEmpty)
           const Center(child: CircularProgressIndicator())
         else if (list.isEmpty)

@@ -39,6 +39,9 @@ abstract interface class LiveJobsRepository {
     String? targetUserId,
     required String reason,
   });
+  Future<void> blockUser({required String jobId, String? targetUserId});
+  Future<List<BlockedLiveJobsUser>> fetchBlockedUsers();
+  Future<void> unblockUser(String userId);
 }
 
 class ApiLiveJobsRepository implements LiveJobsRepository {
@@ -236,6 +239,30 @@ class ApiLiveJobsRepository implements LiveJobsRepository {
     });
   }
 
+  @override
+  Future<void> blockUser({required String jobId, String? targetUserId}) async {
+    await _client.post('/live-jobs/$jobId/block', body: {
+      if (targetUserId != null) 'targetUserId': targetUserId,
+    });
+  }
+
+  @override
+  Future<List<BlockedLiveJobsUser>> fetchBlockedUsers() async {
+    final list = _asList(_data(await _client.get('/live-jobs/blocked-users')));
+    return list
+        .map((item) => BlockedLiveJobsUser(
+              id: _string(item, 'id'),
+              name: _string(item, 'name'),
+              blockedAt: _dateTime(item['blockedAt']),
+            ))
+        .toList();
+  }
+
+  @override
+  Future<void> unblockUser(String userId) async {
+    await _client.post('/live-jobs/blocked-users/$userId/unblock');
+  }
+
   LiveJob _liveJob(dynamic value) {
     final data = _asMap(value);
     final createdAt = _dateTime(data['createdAt']);
@@ -280,6 +307,7 @@ class ApiLiveJobsRepository implements LiveJobsRepository {
       dateRangeLabel:
           '${_shortDate(startDate)} – ${_shortDate(startDate.add(Duration(days: duration - 1)))}',
       workingHoursLabel: _string(data, 'workingHours'),
+      isOwner: data['viewerIsOwner'] == true,
     );
   }
 

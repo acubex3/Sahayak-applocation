@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors/app_exceptions.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_endpoints.dart';
+import '../core/services/analytics_service.dart';
 import 'app_data_providers.dart';
 import 'models.dart';
 import 'providers.dart';
@@ -73,8 +76,10 @@ class BookingStore extends Notifier<List<Booking>> {
       await _loadBookings();
       ref.read(bookingLoadStateProvider.notifier).state = const AsyncData(null);
     } catch (error, stack) {
-      ref.read(bookingLoadStateProvider.notifier).state =
-          AsyncError(error, stack);
+      ref.read(bookingLoadStateProvider.notifier).state = AsyncError(
+        error,
+        stack,
+      );
       rethrow;
     }
   }
@@ -96,8 +101,10 @@ class BookingStore extends Notifier<List<Booking>> {
     if (_session.role == UserRole.partner) {
       final listing = await _api.get(ApiEndpoints.myListing);
       if ((listing['data'] as Map<String, dynamic>)['status'] == 'ACTIVE') {
-        await _api
-            .put(ApiEndpoints.partnerLink, body: {'sahayakId': _session.id});
+        await _api.put(
+          ApiEndpoints.partnerLink,
+          body: {'sahayakId': _session.id},
+        );
       }
     }
     final items = <Booking>[];
@@ -280,7 +287,9 @@ class BookingStore extends Notifier<List<Booking>> {
         if (phone != null) 'customerPhone': phone,
       },
     );
-    return _apply(res['data']);
+    final booking = _apply(res['data']);
+    unawaited(AnalyticsService.logBookingCreated(booking.id));
+    return booking;
   }
 
   /// The signed-in user's 10-digit mobile, shared only with the other party of an accepted booking.
@@ -290,8 +299,9 @@ class BookingStore extends Notifier<List<Booking>> {
           ? (await ref.read(sahayakProfileProvider.future)).mobile
           : (await ref.read(userProfileProvider.future)).mobile;
       final digits = raw.replaceAll(RegExp(r'\D'), '');
-      final ten =
-          digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+      final ten = digits.length > 10
+          ? digits.substring(digits.length - 10)
+          : digits;
       return RegExp(r'^[6-9]\d{9}$').hasMatch(ten) ? ten : null;
     } catch (_) {
       return null;
@@ -331,10 +341,7 @@ class BookingStore extends Notifier<List<Booking>> {
     final cleanNote = (note ?? '').trim();
     await _action(
       ApiEndpoints.bookingCancellationDecision(id),
-      body: {
-        'approved': approved,
-        if (cleanNote.isNotEmpty) 'note': cleanNote,
-      },
+      body: {'approved': approved, if (cleanNote.isNotEmpty) 'note': cleanNote},
     );
     if (approved) {
       _startOtps.remove(id);
@@ -372,7 +379,7 @@ class BookingStore extends Notifier<List<Booking>> {
       body: booking.priceAgreementEnabled
           ? {
               'version': booking.version,
-              if (phone != null) 'sahayakPhone': phone
+              if (phone != null) 'sahayakPhone': phone,
             }
           : null,
     );
@@ -463,22 +470,21 @@ final bookingStoreProvider = NotifierProvider<BookingStore, List<Booking>>(
 /// Bookings of the signed-in customer, newest first.
 final customerBookingsProvider = Provider<List<Booking>>((ref) {
   final s = ref.watch(sessionProvider);
-  final list = ref
-      .watch(bookingStoreProvider)
-      .where((b) => b.customerId == s.id)
-      .toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final list =
+      ref
+          .watch(bookingStoreProvider)
+          .where((b) => b.customerId == s.id)
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return list;
 });
 
 /// Bookings assigned to the signed-in Sahayak, newest first.
 final partnerBookingsProvider = Provider<List<Booking>>((ref) {
   final s = ref.watch(sessionProvider);
-  final list = ref
-      .watch(bookingStoreProvider)
-      .where((b) => b.sahayakId == s.id)
-      .toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final list =
+      ref.watch(bookingStoreProvider).where((b) => b.sahayakId == s.id).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return list;
 });
 

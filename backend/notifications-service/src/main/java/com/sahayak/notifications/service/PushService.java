@@ -14,6 +14,7 @@ import com.google.firebase.messaging.Notification;
 import com.google.firebase.messaging.SendResponse;
 import com.sahayak.notifications.domain.DeviceToken;
 import com.sahayak.notifications.domain.DeviceTokenRepository;
+import com.sahayak.notifications.domain.NotificationKind;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +36,9 @@ public class PushService {
 
     private static final Logger log = LoggerFactory.getLogger(PushService.class);
     private static final int MAX_TOKENS_PER_BATCH = 500;
+    private static final String UPDATES_CHANNEL = "sahayak_updates";
+    private static final String BOOKING_ALERT_CHANNEL = "sahayak_booking_alerts_v3";
+    private static final String BOOKING_ALERT_SOUND = "incoming_booking";
 
     public record DeliverySummary(boolean configured, int devices, int delivered, int failed) {
     }
@@ -87,7 +91,14 @@ public class PushService {
 
     /** Best-effort: failures are logged and never fail the caller's transaction. */
     @Transactional
-    public DeliverySummary sendToUsers(Collection<UUID> userIds, String title, String body) {
+    public DeliverySummary sendToUsers(
+            Collection<UUID> userIds, NotificationKind kind, String title, String body) {
+        return sendToUsers(userIds, kind, title, body, null);
+    }
+
+    public DeliverySummary sendToUsers(
+            Collection<UUID> userIds, NotificationKind kind, String title, String body,
+            UUID bookingId) {
         if (userIds.isEmpty()) return new DeliverySummary(messaging != null, 0, 0, 0);
         List<String> recipients = tokens.findByUserIdIn(userIds).stream().map(DeviceToken::getToken).toList();
         if (messaging == null) {
@@ -97,23 +108,29 @@ public class PushService {
         int failed = 0;
         for (int from = 0; from < recipients.size(); from += MAX_TOKENS_PER_BATCH) {
             List<String> batch = recipients.subList(from, Math.min(from + MAX_TOKENS_PER_BATCH, recipients.size()));
-            BatchSummary result = sendBatch(batch, title, body);
+            BatchSummary result = sendBatch(batch, kind, title, body, bookingId);
             delivered += result.delivered();
             failed += result.failed();
         }
         return new DeliverySummary(true, recipients.size(), delivered, failed);
     }
 
-    private BatchSummary sendBatch(List<String> batch, String title, String body) {
+    private BatchSummary sendBatch(List<String> batch, NotificationKind kind, String title, String body,
+                                   UUID bookingId) {
+        boolean bookingAlert = kind == NotificationKind.JOB_ALERT;
+        java.util.Map<String, String> data = new java.util.HashMap<>();
+        data.put("kind", kind.wire());
+        if (bookingId != null) data.put("bookingId", bookingId.toString());
         MulticastMessage message = MulticastMessage.builder()
                 .addAllTokens(batch)
                 .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+                .putAllData(data)
                 .setAndroidConfig(AndroidConfig.builder()
                         .setPriority(AndroidConfig.Priority.HIGH)
                         .setTtl(24L * 60 * 60 * 1000)
                         .setNotification(AndroidNotification.builder()
-                                .setChannelId("sahayak_updates")
-                                .setSound("default")
+                                .setChannelId(bookingAlert ? BOOKING_ALERT_CHANNEL : UPDATES_CHANNEL)
+                                .setSound(bookingAlert ? BOOKING_ALERT_SOUND : "default")
                                 .setIcon("ic_stat_sahayak")
                                 .setColor("#0B5D2E")
                                 .setPriority(AndroidNotification.Priority.HIGH)

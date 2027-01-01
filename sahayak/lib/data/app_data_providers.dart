@@ -14,11 +14,7 @@ import '../core/services/media_service.dart';
 import 'models.dart';
 import 'providers.dart';
 
-typedef HomeBannerTargeting = ({
-  bool newUser,
-  String? city,
-  String? area,
-});
+typedef HomeBannerTargeting = ({bool newUser, String? city, String? area});
 
 class HomeBannersNotifier
     extends FamilyAsyncNotifier<List<HomeBannerConfig>, HomeBannerTargeting> {
@@ -45,13 +41,13 @@ class HomeBannersNotifier
   Future<void> refresh() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      state = AsyncData(await _fetchAndCache(
-        prefs,
-        _homeBannerCacheKey(_targeting),
-      ));
+      state = AsyncData(
+        await _fetchAndCache(prefs, _homeBannerCacheKey(_targeting)),
+      );
     } catch (error, stackTrace) {
       debugPrint(
-          'Could not refresh Home Banners; keeping cached banners: $error\n$stackTrace');
+        'Could not refresh Home Banners; keeping cached banners: $error\n$stackTrace',
+      );
     }
   }
 
@@ -66,17 +62,20 @@ class HomeBannersNotifier
       if (_targeting.area != null && _targeting.area!.isNotEmpty)
         'area': _targeting.area!,
     };
-    final response = await ref.read(apiClientProvider).get(
-          ApiEndpoints.homeBanners,
-          queryParams: query,
-        );
+    final response = await ref
+        .read(apiClientProvider)
+        .get(ApiEndpoints.homeBanners, queryParams: query);
     final rows = (response['data'] as List? ?? const [])
         .whereType<Map>()
-        .map((row) => HomeBannerConfig.fromJson(
-              row.map((key, value) => MapEntry('$key', value)),
-            ))
-        .where((banner) =>
-            banner.id.isNotEmpty && banner.isScheduledAt(DateTime.now()))
+        .map(
+          (row) => HomeBannerConfig.fromJson(
+            row.map((key, value) => MapEntry('$key', value)),
+          ),
+        )
+        .where(
+          (banner) =>
+              banner.id.isNotEmpty && banner.isScheduledAt(DateTime.now()),
+        )
         .toList(growable: false);
     await prefs.setString(
       cacheKey,
@@ -95,11 +94,15 @@ class HomeBannersNotifier
       if (decoded is! List) return const [];
       return decoded
           .whereType<Map>()
-          .map((row) => HomeBannerConfig.fromJson(
-                row.map((key, value) => MapEntry('$key', value)),
-              ))
-          .where((banner) =>
-              banner.id.isNotEmpty && banner.isScheduledAt(DateTime.now()))
+          .map(
+            (row) => HomeBannerConfig.fromJson(
+              row.map((key, value) => MapEntry('$key', value)),
+            ),
+          )
+          .where(
+            (banner) =>
+                banner.id.isNotEmpty && banner.isScheduledAt(DateTime.now()),
+          )
           .toList(growable: false);
     } on FormatException catch (error) {
       debugPrint('Cached Home Banners are invalid: $error');
@@ -111,10 +114,12 @@ class HomeBannersNotifier
   }
 }
 
-final homeBannersProvider = AsyncNotifierProvider.family<HomeBannersNotifier,
-    List<HomeBannerConfig>, HomeBannerTargeting>(
-  HomeBannersNotifier.new,
-);
+final homeBannersProvider =
+    AsyncNotifierProvider.family<
+      HomeBannersNotifier,
+      List<HomeBannerConfig>,
+      HomeBannerTargeting
+    >(HomeBannersNotifier.new);
 
 class PublishedPolicyContent {
   const PublishedPolicyContent({
@@ -146,57 +151,70 @@ class PublishedPolicyContent {
 
 final publishedPolicyContentProvider =
     FutureProvider.autoDispose<List<PublishedPolicyContent>>((ref) async {
-  final response = await ref.watch(apiClientProvider).get(
-        ApiEndpoints.contentPolicies,
-      );
-  final rows = response['data'];
-  if (rows is! List) {
-    throw const FormatException(
-      'Published policy response must contain a data list.',
-    );
-  }
-  return rows.map((row) {
-    if (row is! Map) {
-      throw const FormatException('Published policy entries must be objects.');
-    }
-    return PublishedPolicyContent.fromJson(
-      row.map((key, value) => MapEntry('$key', value)),
-    );
-  }).toList(growable: false);
-});
+      final response = await ref
+          .watch(apiClientProvider)
+          .get(ApiEndpoints.contentPolicies);
+      final rows = response['data'];
+      if (rows is! List) {
+        throw const FormatException(
+          'Published policy response must contain a data list.',
+        );
+      }
+      return rows
+          .map((row) {
+            if (row is! Map) {
+              throw const FormatException(
+                'Published policy entries must be objects.',
+              );
+            }
+            return PublishedPolicyContent.fromJson(
+              row.map((key, value) => MapEntry('$key', value)),
+            );
+          })
+          .toList(growable: false);
+    });
 
 final advertisementsProvider =
-    FutureProvider.family<List<AdvertisementConfig>, String>(
-        (ref, position) async {
-  final prefs = await SharedPreferences.getInstance();
-  final cacheKey = 'advertisements_${position}_cache_v1';
-  final cached = _decodeAdvertisements(prefs.getString(cacheKey));
-  try {
-    final response = await ref.read(apiClientProvider).get(
-      ApiEndpoints.advertisements,
-      queryParams: {'position': position},
-    );
-    final rows = (response['data'] as List? ?? const [])
-        .whereType<Map>()
-        .map((row) => AdvertisementConfig.fromJson(
-              row.map((key, value) => MapEntry('$key', value)),
-            ))
-        .where((ad) =>
-            ad.id.isNotEmpty &&
-            ad.title.isNotEmpty &&
-            ad.isScheduledAt(DateTime.now()))
-        .toList(growable: false);
-    await prefs.setString(
-      cacheKey,
-      jsonEncode(rows.map((ad) => ad.toJson()).toList()),
-    );
-    return rows;
-  } catch (error, stackTrace) {
-    debugPrint(
-        'Could not load advertisements for $position: $error\n$stackTrace');
-    return cached;
-  }
-});
+    FutureProvider.family<List<AdvertisementConfig>, String>((
+      ref,
+      position,
+    ) async {
+      final prefs = await SharedPreferences.getInstance();
+      final cacheKey = 'advertisements_${position}_cache_v1';
+      final cached = _decodeAdvertisements(prefs.getString(cacheKey));
+      try {
+        final response = await ref
+            .read(apiClientProvider)
+            .get(
+              ApiEndpoints.advertisements,
+              queryParams: {'position': position},
+            );
+        final rows = (response['data'] as List? ?? const [])
+            .whereType<Map>()
+            .map(
+              (row) => AdvertisementConfig.fromJson(
+                row.map((key, value) => MapEntry('$key', value)),
+              ),
+            )
+            .where(
+              (ad) =>
+                  ad.id.isNotEmpty &&
+                  ad.title.isNotEmpty &&
+                  ad.isScheduledAt(DateTime.now()),
+            )
+            .toList(growable: false);
+        await prefs.setString(
+          cacheKey,
+          jsonEncode(rows.map((ad) => ad.toJson()).toList()),
+        );
+        return rows;
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Could not load advertisements for $position: $error\n$stackTrace',
+        );
+        return cached;
+      }
+    });
 
 List<AdvertisementConfig> _decodeAdvertisements(String? raw) {
   if (raw == null || raw.isEmpty) return const [];
@@ -205,13 +223,17 @@ List<AdvertisementConfig> _decodeAdvertisements(String? raw) {
     if (decoded is! List) return const [];
     return decoded
         .whereType<Map>()
-        .map((row) => AdvertisementConfig.fromJson(
-              row.map((key, value) => MapEntry('$key', value)),
-            ))
-        .where((ad) =>
-            ad.id.isNotEmpty &&
-            ad.title.isNotEmpty &&
-            ad.isScheduledAt(DateTime.now()))
+        .map(
+          (row) => AdvertisementConfig.fromJson(
+            row.map((key, value) => MapEntry('$key', value)),
+          ),
+        )
+        .where(
+          (ad) =>
+              ad.id.isNotEmpty &&
+              ad.title.isNotEmpty &&
+              ad.isScheduledAt(DateTime.now()),
+        )
         .toList(growable: false);
   } on FormatException catch (error) {
     debugPrint('Cached advertisements are invalid: $error');
@@ -227,71 +249,64 @@ List<AdvertisementConfig> _decodeAdvertisements(String? raw) {
 class SubscriptionPlansNotifier extends Notifier<List<SubscriptionPlan>> {
   @override
   List<SubscriptionPlan> build() => const [
-        SubscriptionPlan(
-          id: 'plan_starter',
-          code: 'STARTER_199',
-          name: 'Starter Plan',
-          tagline: 'Essential visibility for new Sahayaks',
-          priceInr: 199,
-          durationDays: 30,
-          durationLabel: '1 Month',
-          benefits: [
-            'Verified Sahayak badge on profile',
-            'Up to 15 booking requests per month',
-            'Customer payments go directly to you',
-            'In-app booking & OTP support',
-          ],
-          limitations: [
-            'Standard search ranking',
-            'Limited to 1 service category',
-          ],
-        ),
-        SubscriptionPlan(
-          id: 'plan_pro',
-          code: 'PRO_499',
-          name: 'Sahayak Pro',
-          tagline: 'Best value for growing professionals',
-          priceInr: 499,
-          durationDays: 90,
-          durationLabel: '3 Months',
-          isPopular: true,
-          benefits: [
-            'Priority listing in nearby & category search',
-            'Unlimited booking requests',
-            'Customer payments go directly to you',
-            'Up to 3 service categories',
-            'Priority customer support',
-          ],
-          limitations: [
-            'Quarterly renewal cycle',
-          ],
-        ),
-        SubscriptionPlan(
-          id: 'plan_elite',
-          code: 'ELITE_1499',
-          name: 'Sahayak Elite',
-          tagline: 'Maximum reach and priority support',
-          priceInr: 1499,
-          durationDays: 365,
-          durationLabel: '1 Year',
-          benefits: [
-            'Top-featured placement in your service area',
-            'Unlimited booking requests & urgent alerts',
-            'Customer payments go directly to you',
-            'Up to 5 service categories',
-            'Dedicated partner support line',
-          ],
-          limitations: [
-            'Annual commitment',
-          ],
-        ),
-      ];
+    SubscriptionPlan(
+      id: 'plan_starter',
+      code: 'STARTER_199',
+      name: 'Starter Plan',
+      tagline: 'Essential visibility for new Sahayaks',
+      priceInr: 199,
+      durationDays: 30,
+      durationLabel: '1 Month',
+      benefits: [
+        'Verified Sahayak badge on profile',
+        'Up to 15 booking requests per month',
+        'Customer payments go directly to you',
+        'In-app booking & OTP support',
+      ],
+      limitations: ['Standard search ranking', 'Limited to 1 service category'],
+    ),
+    SubscriptionPlan(
+      id: 'plan_pro',
+      code: 'PRO_499',
+      name: 'Sahayak Pro',
+      tagline: 'Best value for growing professionals',
+      priceInr: 499,
+      durationDays: 90,
+      durationLabel: '3 Months',
+      isPopular: true,
+      benefits: [
+        'Priority listing in nearby & category search',
+        'Unlimited booking requests',
+        'Customer payments go directly to you',
+        'Up to 3 service categories',
+        'Priority customer support',
+      ],
+      limitations: ['Quarterly renewal cycle'],
+    ),
+    SubscriptionPlan(
+      id: 'plan_elite',
+      code: 'ELITE_1499',
+      name: 'Sahayak Elite',
+      tagline: 'Maximum reach and priority support',
+      priceInr: 1499,
+      durationDays: 365,
+      durationLabel: '1 Year',
+      benefits: [
+        'Top-featured placement in your service area',
+        'Unlimited booking requests & urgent alerts',
+        'Customer payments go directly to you',
+        'Up to 5 service categories',
+        'Dedicated partner support line',
+      ],
+      limitations: ['Annual commitment'],
+    ),
+  ];
 }
 
 final subscriptionPlansProvider =
     NotifierProvider<SubscriptionPlansNotifier, List<SubscriptionPlan>>(
-  SubscriptionPlansNotifier.new,
-);
+      SubscriptionPlansNotifier.new,
+    );
 
 class ActiveSubscriptionNotifier extends Notifier<SahayakSubscription?> {
   @override
@@ -333,20 +348,24 @@ class ActiveSubscriptionNotifier extends Notifier<SahayakSubscription?> {
 
 final activeSubscriptionProvider =
     NotifierProvider<ActiveSubscriptionNotifier, SahayakSubscription?>(
-  ActiveSubscriptionNotifier.new,
-);
+      ActiveSubscriptionNotifier.new,
+    );
 
 // ----------------------------------------- Razorpay & Payment History (Req 3)
 
 class PaymentHistoryNotifier extends Notifier<List<PaymentRecord>> {
   @override
-  List<PaymentRecord> build() => const [];
+  List<PaymentRecord> build() {
+    ref.watch(sessionProvider.select((session) => session.role));
+    return const [];
+  }
 
   Future<void> refresh() async {
-    final response =
-        await ref.read(apiClientProvider).get(ApiEndpoints.paymentHistory);
-    final rows =
-        (response['data'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final response = await ref
+        .read(apiClientProvider)
+        .get(ApiEndpoints.paymentHistory);
+    final rows = (response['data'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
     state = rows.map(PaymentRecord.fromJson).toList();
   }
 
@@ -363,8 +382,8 @@ class PaymentHistoryNotifier extends Notifier<List<PaymentRecord>> {
 
 final paymentHistoryProvider =
     NotifierProvider<PaymentHistoryNotifier, List<PaymentRecord>>(
-  PaymentHistoryNotifier.new,
-);
+      PaymentHistoryNotifier.new,
+    );
 
 // ------------------------------------------------- Favourite Sahayaks (Req 4)
 
@@ -404,8 +423,8 @@ class FavouritesNotifier extends AsyncNotifier<Set<String>> {
 
 final favouritesProvider =
     AsyncNotifierProvider<FavouritesNotifier, Set<String>>(
-  FavouritesNotifier.new,
-);
+      FavouritesNotifier.new,
+    );
 
 // ------------------------------------------- User & Sahayak Profiles (Req 6)
 
@@ -462,12 +481,15 @@ SahayakProfileData _sahayakProfileFromJson(
 }
 
 Future<SahayakProfileData> _withDetectedLocation(
-    SahayakProfileData profile) async {
+  SahayakProfileData profile,
+) async {
   final latitude = profile.latitude;
   final longitude = profile.longitude;
   if (latitude == null || longitude == null) return profile;
-  final address =
-      await MediaService.addressFromCoordinates(latitude, longitude);
+  final address = await MediaService.addressFromCoordinates(
+    latitude,
+    longitude,
+  );
   return address == null ? profile : profile.copyWith(locationLabel: address);
 }
 
@@ -478,25 +500,27 @@ Map<String, dynamic> _profileUpdateBody({
   String? shopName,
   double? latitude,
   double? longitude,
-}) =>
-    {
-      'name': fullName,
-      'email': email,
-      'address': address,
-      'shopName': shopName,
-      'latitude': latitude,
-      'longitude': longitude,
-    };
+}) => {
+  'name': fullName,
+  'email': email,
+  'address': address,
+  'shopName': shopName,
+  'latitude': latitude,
+  'longitude': longitude,
+};
 
 /// Customer photos are private, so they are downloaded with the user's token and cached as a local file.
 Future<String?> _downloadOwnPhoto(
-    ApiClient api, Map<String, dynamic> profile) async {
+  ApiClient api,
+  Map<String, dynamic> profile,
+) async {
   final photo = profile['photoUrl'] as String?;
   if (photo == null) return null;
   try {
     final bytes = await api.getBytes(ApiEndpoints.profilePhoto);
     final file = File(
-        '${Directory.systemTemp.path}/sahayak-profile-${photo.hashCode}.img');
+      '${Directory.systemTemp.path}/sahayak-profile-${photo.hashCode}.img',
+    );
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
   } catch (_) {
@@ -511,8 +535,9 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
     final api = ref.read(apiClientProvider);
     final res = await api.get(ApiEndpoints.profile);
     final data = res['data'] as Map<String, dynamic>;
-    return _userProfileFromJson(data)
-        .copyWith(photoPath: await _downloadOwnPhoto(api, data));
+    return _userProfileFromJson(
+      data,
+    ).copyWith(photoPath: await _downloadOwnPhoto(api, data));
   }
 
   Future<void> save(UserProfileData updated) async {
@@ -533,8 +558,10 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
       if (updated.photoPath == null) {
         await api.delete(ApiEndpoints.profilePhoto);
       } else {
-        await api.postFile(ApiEndpoints.profilePhoto,
-            filePath: updated.photoPath!);
+        await api.postFile(
+          ApiEndpoints.profilePhoto,
+          filePath: updated.photoPath!,
+        );
       }
       data =
           (await api.get(ApiEndpoints.profile))['data'] as Map<String, dynamic>;
@@ -559,10 +586,12 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
 
   Future<void> verifyMobileChange(String mobile, String code) async {
     final photo = state.valueOrNull?.photoPath;
-    final res = await ref.read(apiClientProvider).post(
-      ApiEndpoints.mobileChangeVerify,
-      body: {'mobile': mobile, 'code': code},
-    );
+    final res = await ref
+        .read(apiClientProvider)
+        .post(
+          ApiEndpoints.mobileChangeVerify,
+          body: {'mobile': mobile, 'code': code},
+        );
     state = AsyncData(
       _userProfileFromJson(
         res['data'] as Map<String, dynamic>,
@@ -573,18 +602,20 @@ class UserProfileNotifier extends AsyncNotifier<UserProfileData> {
 
 final userProfileProvider =
     AsyncNotifierProvider<UserProfileNotifier, UserProfileData>(
-  UserProfileNotifier.new,
-);
+      UserProfileNotifier.new,
+    );
 
 class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
   @override
   Future<SahayakProfileData> build() async {
     ref.watch(sessionProvider.select((s) => s.isGuest));
     final res = await ref.read(apiClientProvider).get(ApiEndpoints.profile);
-    return _withDetectedLocation(_sahayakProfileFromJson(
-      res['data'] as Map<String, dynamic>,
-      ref.read(apiClientProvider).baseUrl,
-    ));
+    return _withDetectedLocation(
+      _sahayakProfileFromJson(
+        res['data'] as Map<String, dynamic>,
+        ref.read(apiClientProvider).baseUrl,
+      ),
+    );
   }
 
   Future<void> save(SahayakProfileData updated) async {
@@ -605,17 +636,21 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
       if (updated.photoPath == null) {
         await api.delete(ApiEndpoints.profilePhoto);
       } else {
-        await api.postFile(ApiEndpoints.profilePhoto,
-            filePath: updated.photoPath!);
+        await api.postFile(
+          ApiEndpoints.profilePhoto,
+          filePath: updated.photoPath!,
+        );
       }
     }
     final profile = updated.photoPath == previousPhoto
         ? res
         : await api.get(ApiEndpoints.profile);
-    final saved = await _withDetectedLocation(_sahayakProfileFromJson(
-      profile['data'] as Map<String, dynamic>,
-      api.baseUrl,
-    ));
+    final saved = await _withDetectedLocation(
+      _sahayakProfileFromJson(
+        profile['data'] as Map<String, dynamic>,
+        api.baseUrl,
+      ),
+    );
     state = AsyncData(saved);
     ref.read(sessionProvider.notifier).updateName(saved.fullName);
   }
@@ -623,8 +658,8 @@ class SahayakProfileNotifier extends AsyncNotifier<SahayakProfileData> {
 
 final sahayakProfileProvider =
     AsyncNotifierProvider<SahayakProfileNotifier, SahayakProfileData>(
-  SahayakProfileNotifier.new,
-);
+      SahayakProfileNotifier.new,
+    );
 
 /// Returns PENDING_ACCEPTANCE, ACTIVE, or NONE for the signed-in partner's listing.
 final partnerListingStatusProvider = FutureProvider.autoDispose<String>((
@@ -641,22 +676,22 @@ final partnerListingStatusProvider = FutureProvider.autoDispose<String>((
 class WorkingHoursNotifier extends Notifier<List<WorkingHoursDay>> {
   @override
   List<WorkingHoursDay> build() => [
-        for (var day = 1; day <= 7; day++)
-          WorkingHoursDay(
-            weekday: day,
-            isWorking: day != 7, // Sunday off by default
-            startHour: 9,
-            startMinute: 0,
-            endHour: 19,
-            endMinute: 0,
-            breakStartHour: 13,
-            breakStartMinute: 0,
-            breakEndHour: 14,
-            breakEndMinute: 0,
-            slotDurationMinutes: 60,
-            bufferMinutes: 15,
-          ),
-      ];
+    for (var day = 1; day <= 7; day++)
+      WorkingHoursDay(
+        weekday: day,
+        isWorking: day != 7, // Sunday off by default
+        startHour: 9,
+        startMinute: 0,
+        endHour: 19,
+        endMinute: 0,
+        breakStartHour: 13,
+        breakStartMinute: 0,
+        breakEndHour: 14,
+        breakEndMinute: 0,
+        slotDurationMinutes: 60,
+        bufferMinutes: 15,
+      ),
+  ];
 
   void updateDay(WorkingHoursDay updated) {
     state = [
@@ -664,16 +699,24 @@ class WorkingHoursNotifier extends Notifier<List<WorkingHoursDay>> {
         if (d.weekday == updated.weekday) updated else d,
     ];
   }
+
+  void replaceDays(List<WorkingHoursDay> days) {
+    state = [...days];
+  }
 }
 
 final workingHoursProvider =
     NotifierProvider<WorkingHoursNotifier, List<WorkingHoursDay>>(
-  WorkingHoursNotifier.new,
-);
+      WorkingHoursNotifier.new,
+    );
 
 class BlockedSlotsNotifier extends Notifier<List<BlockedSlot>> {
   @override
   List<BlockedSlot> build() => const [];
+
+  void replaceBlocks(List<BlockedSlot> blocks) {
+    state = [...blocks];
+  }
 
   void addBlock(BlockedSlot block) {
     state = [...state, block];
@@ -686,8 +729,8 @@ class BlockedSlotsNotifier extends Notifier<List<BlockedSlot>> {
 
 final blockedSlotsProvider =
     NotifierProvider<BlockedSlotsNotifier, List<BlockedSlot>>(
-  BlockedSlotsNotifier.new,
-);
+      BlockedSlotsNotifier.new,
+    );
 
 /// A Sahayak's published hours and blocked time, as served by booking-service.
 class SahayakAvailability {
@@ -699,21 +742,33 @@ class SahayakAvailability {
 
 final sahayakAvailabilityProvider = FutureProvider.autoDispose
     .family<SahayakAvailability, String>((ref, sahayakId) async {
-  final res = await ref
-      .watch(apiClientProvider)
-      .get(ApiEndpoints.sahayakAvailability(sahayakId));
-  final data = res['data'] as Map<String, dynamic>;
+      final res = await ref
+          .watch(apiClientProvider)
+          .get(ApiEndpoints.sahayakAvailability(sahayakId));
+      final data = res['data'] as Map<String, dynamic>;
 
+      return partnerAvailabilityFromJson(data);
+    });
+
+final partnerAvailabilityProvider =
+    FutureProvider.autoDispose<SahayakAvailability>((ref) async {
+      final res = await ref
+          .watch(apiClientProvider)
+          .get(ApiEndpoints.partnerAvailability);
+      return partnerAvailabilityFromJson(res['data'] as Map<String, dynamic>);
+    });
+
+SahayakAvailability partnerAvailabilityFromJson(Map<String, dynamic> data) {
   final hours = [
     for (final h in data['workingHours'] as List)
       _workingHoursFromJson(h as Map<String, dynamic>),
   ];
   final blocks = [
     for (final b in data['blocks'] as List)
-      _blockFromJson(b as Map<String, dynamic>),
+      blockedSlotFromJson(b as Map<String, dynamic>),
   ];
   return SahayakAvailability(weeklyHours: hours, blocks: blocks);
-});
+}
 
 WorkingHoursDay _workingHoursFromJson(Map<String, dynamic> j) {
   final start = j['startMinute'] as int;
@@ -736,7 +791,7 @@ WorkingHoursDay _workingHoursFromJson(Map<String, dynamic> j) {
   );
 }
 
-BlockedSlot _blockFromJson(Map<String, dynamic> j) {
+BlockedSlot blockedSlotFromJson(Map<String, dynamic> j) {
   final start = j['startMinute'] as int?;
   final end = j['endMinute'] as int?;
   return BlockedSlot(
@@ -797,9 +852,11 @@ List<TimeSlotOption> computeAvailableSlots({
   );
 
   final slots = <TimeSlotOption>[];
-  for (var mins = startTotal;
-      mins + dayConfig.slotDurationMinutes <= endTotal;
-      mins += stepMins) {
+  for (
+    var mins = startTotal;
+    mins + dayConfig.slotDurationMinutes <= endTotal;
+    mins += stepMins
+  ) {
     final h = mins ~/ 60;
     final m = mins % 60;
     final slotDt = DateTime(date.year, date.month, date.day, h, m);
@@ -875,9 +932,10 @@ class RecentSearchesNotifier extends Notifier<List<String>> {
   Future<void> add(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
-    final next = [q, ...state.where((e) => e.toLowerCase() != q.toLowerCase())]
-        .take(8)
-        .toList();
+    final next = [
+      q,
+      ...state.where((e) => e.toLowerCase() != q.toLowerCase()),
+    ].take(8).toList();
     state = next;
     await AppPrefs.saveRecentSearches(next);
   }
@@ -890,8 +948,8 @@ class RecentSearchesNotifier extends Notifier<List<String>> {
 
 final recentSearchesProvider =
     NotifierProvider<RecentSearchesNotifier, List<String>>(
-  RecentSearchesNotifier.new,
-);
+      RecentSearchesNotifier.new,
+    );
 
 // -------------------------------------------------- Support Tickets (Req 12)
 
@@ -902,30 +960,30 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
   }
 
   static SupportTicketStatus _status(String? s) => switch (s?.toUpperCase()) {
-        'CLOSED' => SupportTicketStatus.closed,
-        'RESOLVED' => SupportTicketStatus.resolved,
-        'IN_PROGRESS' ||
-        'WAITING_FOR_CUSTOMER' ||
-        'ESCALATED' =>
-          SupportTicketStatus.inProgress,
-        _ => SupportTicketStatus.open,
-      };
+    'CLOSED' => SupportTicketStatus.closed,
+    'RESOLVED' => SupportTicketStatus.resolved,
+    'IN_PROGRESS' ||
+    'WAITING_FOR_CUSTOMER' ||
+    'ESCALATED' => SupportTicketStatus.inProgress,
+    _ => SupportTicketStatus.open,
+  };
 
   static SupportTicket _fromJson(Map<String, dynamic> j) => SupportTicket(
-        id: j['id'] as String,
-        reference: (j['reference'] as String?) ?? '',
-        category: (j['category'] as String?) ?? '',
-        subject: (j['subject'] as String?) ?? '',
-        description: (j['description'] as String?) ?? '',
-        status: _status(j['status'] as String?),
-        createdAt:
-            DateTime.tryParse((j['createdAt'] as String?) ?? '')?.toLocal() ??
-                DateTime.now(),
-      );
+    id: j['id'] as String,
+    reference: (j['reference'] as String?) ?? '',
+    category: (j['category'] as String?) ?? '',
+    subject: (j['subject'] as String?) ?? '',
+    description: (j['description'] as String?) ?? '',
+    status: _status(j['status'] as String?),
+    createdAt:
+        DateTime.tryParse((j['createdAt'] as String?) ?? '')?.toLocal() ??
+        DateTime.now(),
+  );
 
   Future<List<SupportTicket>> loadFromBackend() async {
-    final res =
-        await ref.read(apiClientProvider).get(ApiEndpoints.supportTickets);
+    final res = await ref
+        .read(apiClientProvider)
+        .get(ApiEndpoints.supportTickets);
     final data = (res['data'] as List?) ?? const [];
     return [
       for (final j in data) _fromJson(Map<String, dynamic>.from(j as Map)),
@@ -942,15 +1000,17 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
     required String subject,
     required String description,
   }) async {
-    final res = await ref.read(apiClientProvider).post(
-      ApiEndpoints.supportTickets,
-      body: {
-        'category': category,
-        'subject': subject.trim(),
-        'description': description.trim(),
-        'requesterName': ref.read(sessionProvider).name,
-      },
-    );
+    final res = await ref
+        .read(apiClientProvider)
+        .post(
+          ApiEndpoints.supportTickets,
+          body: {
+            'category': category,
+            'subject': subject.trim(),
+            'description': description.trim(),
+            'requesterName': ref.read(sessionProvider).name,
+          },
+        );
     final ticket = _fromJson(Map<String, dynamic>.from(res['data'] as Map));
     state = [ticket, ...state];
     return ticket;
@@ -959,8 +1019,8 @@ class SupportTicketsNotifier extends Notifier<List<SupportTicket>> {
 
 final supportTicketsProvider =
     NotifierProvider<SupportTicketsNotifier, List<SupportTicket>>(
-  SupportTicketsNotifier.new,
-);
+      SupportTicketsNotifier.new,
+    );
 
 // ------------------------------------------- Dynamic Categories Pagination (Req 15)
 
@@ -1027,8 +1087,8 @@ class PaginatedCategoriesNotifier extends AsyncNotifier<CategoryPageState> {
 
 final paginatedCategoriesProvider =
     AsyncNotifierProvider<PaginatedCategoriesNotifier, CategoryPageState>(
-  PaginatedCategoriesNotifier.new,
-);
+      PaginatedCategoriesNotifier.new,
+    );
 
 // ----------------------------------------- Live Location Sharing State (Req 11)
 
@@ -1062,8 +1122,8 @@ class LiveLocationNotifier extends Notifier<Map<String, LiveLocationSnapshot>> {
 
 final liveLocationProvider =
     NotifierProvider<LiveLocationNotifier, Map<String, LiveLocationSnapshot>>(
-  LiveLocationNotifier.new,
-);
+      LiveLocationNotifier.new,
+    );
 
 /// Generates a deterministic Bengaluru coordinate offset for a booking when
 /// real GPS coordinates are not supplied in mock mode.

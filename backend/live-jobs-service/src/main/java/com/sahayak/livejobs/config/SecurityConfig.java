@@ -32,6 +32,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/internal/v1/admin/live-job-categories/import").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/blocked-users")
+                        .hasAnyRole("CUSTOMER", "SAHAYAK")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/live-jobs/blocked-users/*/unblock")
+                        .hasAnyRole("CUSTOMER", "SAHAYAK")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/live-jobs/*/block")
+                        .hasAnyRole("CUSTOMER", "SAHAYAK")
                         .requestMatchers(HttpMethod.GET, "/api/v1/live-jobs/my-posted",
                                 "/api/v1/live-jobs/my-work", "/api/v1/live-jobs/*/applicants")
                         .hasAnyRole("CUSTOMER", "SAHAYAK")

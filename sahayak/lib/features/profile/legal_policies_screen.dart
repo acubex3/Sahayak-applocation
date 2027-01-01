@@ -72,7 +72,9 @@ class LegalPoliciesScreen extends ConsumerWidget {
             title: privacy?.title ?? 'Privacy Policy',
             initiallyExpanded:
                 initialSection == null || initialSection == 'privacy',
-            body: privacy?.content ?? '''
+            body:
+                privacy?.content ??
+                '''
 1. Information We Collect
 - Account details: Full name, date of birth, Indian mobile number, and email address for authentication, OTP verification, age check and booking communication. Only users aged 18 and above may use SAHAYAK.
 - Profile & verification media: Profile photos (cropped and compressed) and Sahayak identity documents stored securely in private storage.
@@ -103,7 +105,9 @@ class LegalPoliciesScreen extends ConsumerWidget {
             icon: Icons.gavel_outlined,
             title: terms?.title ?? 'Terms & Conditions',
             initiallyExpanded: initialSection == 'terms',
-            body: terms?.content ?? '''
+            body:
+                terms?.content ??
+                '''
 1. Marketplace Role
 - SAHAYAK connects customers with independent service professionals ("Sahayaks").
 - Bookings follow a verified lifecycle with Start OTP and Completion OTP confirmation at the doorstep.
@@ -117,7 +121,9 @@ class LegalPoliciesScreen extends ConsumerWidget {
             icon: Icons.my_location_outlined,
             title: location?.title ?? 'Location Permission & Usage',
             initiallyExpanded: initialSection == 'location',
-            body: location?.content ?? '''
+            body:
+                location?.content ??
+                '''
 - Location permission is requested only when you use location-dependent features (such as detecting your service address, finding nearby Sahayaks, or live travel tracking).
 - We explain why location access is needed before showing the system permission prompt.
 - Live Sahayak location sharing is active strictly while a booking is in the "On the way" stage and stops automatically upon arrival or cancellation.
@@ -127,16 +133,20 @@ class LegalPoliciesScreen extends ConsumerWidget {
             icon: Icons.payments_outlined,
             title: payment?.title ?? 'Payment Policy',
             initiallyExpanded: initialSection == 'payment',
-            body: payment?.content ?? '''
-- Customers pay Sahayaks directly for regular bookings after service completion. SAHAYAK does not collect regular booking charges or commission.
-- Sahayak subscriptions and paid Live Work access are billed through the configured payment provider.
+            body:
+                payment?.content ??
+                '''
+- Customers pay Sahayaks directly for regular bookings after service completion. Sahayak subscriptions and paid Live Work access are digital plans.
+- Digital access plans bought in the Android app are billed by Google Play and do not auto-renew. Razorpay is used only for eligible service and booking payments.
 - Each Sahayak gets three free regular booking acceptances and three free Live Work acceptances. A subscription is required for further acceptances in that service.''',
           ),
           _PolicySection(
             icon: Icons.assignment_return_outlined,
             title: refund?.title ?? 'Cancellation & Refund Policy',
             initiallyExpanded: initialSection == 'refund',
-            body: refund?.content ?? '''
+            body:
+                refund?.content ??
+                '''
 - Customers may cancel a booking before the service starts (Pending, Accepted, On the way, or Arrived stages).
 - Cancelled time slots are immediately released back into the Sahayak's availability calendar.
 - If an online booking payment was collected prior to cancellation, eligible refunds are processed back to the original payment method per Razorpay settlement timelines (typically 5-7 business days).''',
@@ -145,7 +155,9 @@ class LegalPoliciesScreen extends ConsumerWidget {
             icon: Icons.percent_outlined,
             title: subscription?.title ?? 'Subscription Policy',
             initiallyExpanded: initialSection == 'commission',
-            body: subscription?.content ?? '''
+            body:
+                subscription?.content ??
+                '''
 - Sahayak subscription plans are billed separately from direct customer booking payments.
 - The first three regular booking acceptances and the first three Live Work acceptances are free separately per account. Their quotas are not shared; paid access is required after each free quota is used.''',
           ),
@@ -241,29 +253,32 @@ class _PolicySection extends StatelessWidget {
           border: Border.all(color: AppColors.border),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            initiallyExpanded: initiallyExpanded,
-            tilePadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 2,
-            ),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            leading: Container(
-              width: 34,
-              height: 34,
-              decoration: const BoxDecoration(
-                color: AppColors.chip,
-                shape: BoxShape.circle,
+        child: Material(
+          color: Colors.white,
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              initiallyExpanded: initiallyExpanded,
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 2,
               ),
-              child: Icon(icon, size: 17, color: AppColors.primary),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              leading: Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: AppColors.chip,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 17, color: AppColors.primary),
+              ),
+              title: Text(title, style: AppText.title),
+              children: [
+                Text(body.trim(), style: AppText.body.copyWith(height: 1.5)),
+              ],
             ),
-            title: Text(title, style: AppText.title),
-            children: [
-              Text(body.trim(), style: AppText.body.copyWith(height: 1.5)),
-            ],
           ),
         ),
       ),

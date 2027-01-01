@@ -1,0 +1,5 @@
+ALTER TABLE advertisements
+    ADD COLUMN IF NOT EXISTS image_width INTEGER,
+    ADD COLUMN IF NOT EXISTS image_height INTEGER,
+    ADD COLUMN IF NOT EXISTS background_color VARCHAR(16),
+    ADD COLUMN IF NOT EXISTS object_fit VARCHAR(16);

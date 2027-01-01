@@ -73,6 +73,10 @@ public class PolicyContentService {
         return find(id);
     }
 
+    public void requireExists(String id) {
+        find(id);
+    }
+
     private Document find(String id) {
         return jdbc.query("SELECT document_key, title, draft_content, published_content, published_title, version, "
                         + "published_at, updated_at FROM admin_policy_content WHERE document_key = ?",

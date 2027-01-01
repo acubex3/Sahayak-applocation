@@ -55,7 +55,14 @@ class _SingleCreditApi extends _FakeApi {
     if (path == '/partner/subscription-plans') {
       return {
         'data': [
-          {'type': 'SINGLE', 'price': 250},
+          {
+            'type': 'SINGLE',
+            'price': 250,
+            'descriptionPoints': [
+              'Book any eligible service',
+              'One credit per plan',
+            ],
+          },
         ],
       };
     }
@@ -70,11 +77,21 @@ class _OrderFailureApi extends _FakeApi {
     Map<String, dynamic>? body,
     String? idempotencyKey,
   }) async {
+    postCount++;
     throw const ServerException('Payment order failed', 502);
   }
 }
 
 void main() {
+  setUp(() {
+    AppConfig.paymentRuntimeConfigLoaded = false;
+    AppConfig.paymentsEnabled = true;
+    AppConfig.paymentMode = 'PAY_AFTER_SERVICE';
+    AppConfig.paymentGateway = 'RAZORPAY';
+    AppConfig.paymentTestMode = true;
+    AppConfig.runtimeRazorpayKeyId = '';
+  });
+
   test('legacy booking responses default to pay-after-service', () {
     final booking = Booking.fromJson({
       'id': 'booking-id',
@@ -105,7 +122,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('No plans published yet'), findsOneWidget);
+    expect(find.text('No subscription plans available.'), findsOneWidget);
     expect(find.textContaining('₹199'), findsNothing);
   });
 
@@ -122,17 +139,26 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Single booking credit'), findsOneWidget);
-    expect(find.text('Credits remaining'), findsOneWidget);
-    expect(find.text('1 booking'), findsOneWidget);
-    expect(find.text('One booking credit'), findsOneWidget);
+    expect(find.text('Single Booking'), findsNWidgets(2));
+    expect(find.text('1 credit remaining'), findsOneWidget);
+    expect(find.text('1 booking credit'), findsOneWidget);
+    expect(find.text('Book any eligible service'), findsOneWidget);
   });
 
-  testWidgets('checkout does not simulate or confirm payment', (tester) async {
-    AppConfig.paymentRuntimeConfigLoaded = false;
+  testWidgets('subscription checkout starts through Razorpay', (tester) async {
+    final api = _OrderFailureApi();
+    AppConfig.applyRuntimeConfig({
+      'payment': {
+        'enabled': true,
+        'mode': 'ONLINE',
+        'gateway': 'RAZORPAY',
+        'keyId': 'rzp_test_public',
+      },
+    });
     PaymentRecord? result;
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [apiClientProvider.overrideWith((ref) => api)],
         child: MaterialApp(
           home: Scaffold(
             body: Consumer(
@@ -159,11 +185,9 @@ void main() {
 
     await tester.tap(find.text('Pay'));
     await tester.pumpAndSettle();
-    expect(find.text('Payment gateway not configured'), findsOneWidget);
-    expect(
-      find.textContaining('Online payments are unavailable'),
-      findsOneWidget,
-    );
+    expect(find.text('Payment service is busy'), findsOneWidget);
+    expect(find.textContaining('Google Play'), findsNothing);
+    expect(api.postCount, 1);
     expect(result, isNull);
     final context = tester.element(find.text('Pay'));
     expect(
@@ -172,6 +196,7 @@ void main() {
     );
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
+    AppConfig.paymentRuntimeConfigLoaded = false;
   });
 
   testWidgets('pre-checkout server error is not presented as a failed charge', (
@@ -198,8 +223,8 @@ void main() {
                   await showRazorpayCheckout(
                     context,
                     ref,
-                    purpose: PaymentPurpose.subscription,
-                    title: 'Plan',
+                    purpose: PaymentPurpose.booking,
+                    title: 'Booking',
                     amountInr: 100,
                     userName: 'Test',
                     userEmail: '',
@@ -217,10 +242,60 @@ void main() {
     await tester.tap(find.text('Pay'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Unable to start payment'), findsOneWidget);
-    expect(find.textContaining('HTTP 502'), findsOneWidget);
-    expect(find.textContaining('No payment was charged'), findsOneWidget);
+    expect(find.text('Payment service is busy'), findsOneWidget);
+    expect(find.text('Please try again.'), findsOneWidget);
+    expect(find.textContaining('Payment failed'), findsNothing);
 
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    AppConfig.paymentRuntimeConfigLoaded = false;
+  });
+
+  testWidgets('Razorpay checkout starts Live Work plan orders', (tester) async {
+    final api = _OrderFailureApi();
+    AppConfig.applyRuntimeConfig({
+      'payment': {
+        'enabled': true,
+        'mode': 'ONLINE',
+        'gateway': 'RAZORPAY',
+        'keyId': 'rzp_test_public',
+      },
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWith((ref) => api)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () async {
+                  await showRazorpayCheckout(
+                    context,
+                    ref,
+                    purpose: PaymentPurpose.liveWorkPostSubscription,
+                    title: 'Monthly Live Work plan',
+                    amountInr: 100,
+                    userName: 'Test',
+                    userEmail: '',
+                    userPhone: '',
+                    referenceLabel: 'MONTHLY',
+                  );
+                },
+                child: const Text('Pay'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Pay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment service is busy'), findsOneWidget);
+    expect(find.textContaining('Google Play'), findsNothing);
+    expect(api.postCount, 1);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
     AppConfig.paymentRuntimeConfigLoaded = false;
   });
 

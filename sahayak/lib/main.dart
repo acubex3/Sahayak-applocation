@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,37 +25,51 @@ import 'core/network/api_client.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) {
+    await Firebase.initializeApp();
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+      kReleaseMode,
+    );
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+    await FirebaseAnalytics.instance.logAppOpen();
+  }
   if (kReleaseMode) {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await _loadCachedRuntimeConfig();
   try {
     await L10n.instance.load();
   } catch (_) {}
   // Release builds paint an exception as a blank gray box; show a readable message instead.
   ErrorWidget.builder = (details) => Material(
-        color: const Color(0xFFF4F7F1),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: Text(
-              'This section could not be shown. Please go back and try again.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade700,
-                fontSize: 14,
-                decoration: TextDecoration.none,
-              ),
-            ),
+    color: const Color(0xFFF4F7F1),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: Text(
+          'This section could not be shown. Please go back and try again.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.grey.shade700,
+            fontSize: 14,
+            decoration: TextDecoration.none,
           ),
         ),
-      );
+      ),
+    ),
+  );
   runApp(
     ProviderScope(
       overrides: [
         liveJobPostingAccessProvider.overrideWith((scopeRef) async {
-          final response =
-              await scopeRef.read(apiClientProvider).get('/app/config');
+          final response = await scopeRef
+              .read(apiClientProvider)
+              .get('/app/config');
           final data = response['data'] as Map<String, dynamic>?;
           final liveJobs = data?['liveJobs'];
           if (liveJobs is! Map<String, dynamic>) {
@@ -67,26 +85,33 @@ Future<void> main() async {
           ),
         ),
         liveJobsAuthenticatedProvider.overrideWith(
-          (scopeRef) => !scopeRef
-              .watch(sessionProvider.select((session) => session.isGuest)),
+          (scopeRef) => !scopeRef.watch(
+            sessionProvider.select((session) => session.isGuest),
+          ),
         ),
         liveJobsIsSahayakProvider.overrideWith(
-          (scopeRef) => scopeRef.watch(sessionProvider
-              .select((session) => session.role == UserRole.partner)),
+          (scopeRef) => scopeRef.watch(
+            sessionProvider.select(
+              (session) => session.role == UserRole.partner,
+            ),
+          ),
         ),
         liveJobsViewerNameProvider.overrideWith((scopeRef) {
-          final name =
-              scopeRef.watch(sessionProvider.select((session) => session.name));
+          final name = scopeRef.watch(
+            sessionProvider.select((session) => session.name),
+          );
           return name == 'Guest' ? null : name;
         }),
         liveJobsViewerLocationProvider.overrideWith((scopeRef) async {
-          if (scopeRef
-              .watch(sessionProvider.select((session) => session.isGuest))) {
+          if (scopeRef.watch(
+            sessionProvider.select((session) => session.isGuest),
+          )) {
             return null;
           }
 
-          final coordinates =
-              await scopeRef.watch(viewerLocationProvider.future);
+          final coordinates = await scopeRef.watch(
+            viewerLocationProvider.future,
+          );
           if (coordinates == null) return null;
           final profile = scopeRef.watch(userProfileProvider).valueOrNull;
           final rawLabel = profile?.locationLabel.trim();
@@ -99,8 +124,8 @@ Future<void> main() async {
             label: label == null || label.isEmpty
                 ? 'Saved location'
                 : label.toLowerCase().startsWith('current location')
-                    ? 'Current location'
-                    : label,
+                ? 'Current location'
+                : label,
           );
         }),
       ],
@@ -161,7 +186,8 @@ class _RuntimeConfigRefresher with WidgetsBindingObserver {
       final data = response['data'] as Map<String, dynamic>?;
       if (data == null) {
         throw const FormatException(
-            'App configuration response is missing data');
+          'App configuration response is missing data',
+        );
       }
       AppConfig.applyRuntimeConfig(data);
       final prefs = await SharedPreferences.getInstance();
@@ -169,7 +195,8 @@ class _RuntimeConfigRefresher with WidgetsBindingObserver {
       _lastSuccessfulRefresh = DateTime.now();
     } catch (error) {
       debugPrint(
-          'Could not refresh app configuration; using cached values: $error');
+        'Could not refresh app configuration; using cached values: $error',
+      );
     } finally {
       _refreshing = false;
     }

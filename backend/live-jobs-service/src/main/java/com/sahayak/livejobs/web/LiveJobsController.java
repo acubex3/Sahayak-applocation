@@ -5,6 +5,8 @@ import com.sahayak.livejobs.security.AuthUser;
 import com.sahayak.livejobs.service.LiveJobsService;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.ApplicantDto;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.BillingDto;
+import com.sahayak.livejobs.web.dto.LiveJobDtos.BlockRequest;
+import com.sahayak.livejobs.web.dto.LiveJobDtos.BlockedUserDto;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.CategoryDto;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.CreateJobRequest;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.EarningsDto;
@@ -17,8 +19,8 @@ import com.sahayak.livejobs.web.dto.LiveJobDtos.WorkItemDto;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -48,12 +50,25 @@ public class LiveJobsController {
 
     @GetMapping
     public ApiResponse<List<LiveJobDto>> discover(
+            @AuthenticationPrincipal AuthUser user,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String filter,
             @RequestParam(defaultValue = "100") int radiusKm,
             @RequestParam(required = false) Double lat,
             @RequestParam(required = false) Double lng) {
-        return ApiResponse.ok(service.discover(search, filter, radiusKm, lat, lng));
+        return ApiResponse.ok(service.discover(user, search, filter, radiusKm, lat, lng));
+    }
+
+    @GetMapping("/blocked-users")
+    public ApiResponse<List<BlockedUserDto>> blockedUsers(@AuthenticationPrincipal AuthUser user) {
+        return ApiResponse.ok(service.blockedUsers(user));
+    }
+
+    @PostMapping("/blocked-users/{blockedUserId}/unblock")
+    public ApiResponse<Void> unblockUser(@AuthenticationPrincipal AuthUser user,
+                                         @PathVariable UUID blockedUserId) {
+        service.unblockUser(user, blockedUserId);
+        return ApiResponse.ok(null);
     }
 
     @GetMapping("/my-posted")
@@ -112,10 +127,11 @@ public class LiveJobsController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<LiveJobDto> get(@PathVariable UUID id,
+    public ApiResponse<LiveJobDto> get(@AuthenticationPrincipal AuthUser user,
+                                       @PathVariable UUID id,
                                        @RequestParam(required = false) Double lat,
                                        @RequestParam(required = false) Double lng) {
-        return ApiResponse.ok(service.getJob(id, lat, lng));
+        return ApiResponse.ok(service.getJob(user, id, lat, lng));
     }
 
     @PostMapping
@@ -145,5 +161,13 @@ public class LiveJobsController {
     public ApiResponse<ReportReceipt> report(@AuthenticationPrincipal AuthUser user,
                                               @Valid @RequestBody ReportRequest request) {
         return ApiResponse.ok(service.report(user, request));
+    }
+
+    @PostMapping("/{id}/block")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<BlockedUserDto> blockUser(@AuthenticationPrincipal AuthUser user,
+                                                  @PathVariable UUID id,
+                                                  @RequestBody BlockRequest request) {
+        return ApiResponse.ok(service.blockUser(user, id, request.targetUserId()));
     }
 }

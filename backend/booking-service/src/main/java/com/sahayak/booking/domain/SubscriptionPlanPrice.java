@@ -30,6 +30,10 @@ public class SubscriptionPlanPrice {
     private String publishedDisplayName;
     @Column(name = "published_duration_days")
     private Integer publishedDurationDays;
+    @Column(columnDefinition = "TEXT")
+    private String description;
+    @Column(name = "published_description", columnDefinition = "TEXT")
+    private String publishedDescription;
     @Column(name = "updated_at")
     private Instant updatedAt;
 
@@ -49,16 +53,29 @@ public class SubscriptionPlanPrice {
         this.updatedAt = now;
     }
 
+    public SubscriptionPlanPrice(String planType, String displayName, int durationDays,
+                                 int price, boolean enabled, String description, Instant now) {
+        this(planType, displayName, durationDays, price, enabled, now);
+        this.description = description;
+    }
+
     public void configure(String displayName, int durationDays, int price, boolean enabled, Instant now) {
         this.displayName = displayName;
         this.durationDays = durationDays;
         configure(price, enabled, now);
     }
 
+    public void configure(String displayName, int durationDays, int price, boolean enabled,
+                          String description, Instant now) {
+        configure(displayName, durationDays, price, enabled, now);
+        this.description = description;
+    }
+
     public void publish(Instant now) {
         this.publishedPrice = this.price;
         this.publishedDisplayName = this.displayName;
         this.publishedDurationDays = this.durationDays;
+        this.publishedDescription = this.description;
         this.updatedAt = now;
     }
 
@@ -66,6 +83,7 @@ public class SubscriptionPlanPrice {
         this.publishedPrice = null;
         this.publishedDisplayName = null;
         this.publishedDurationDays = null;
+        this.publishedDescription = null;
         this.updatedAt = now;
     }
 
@@ -85,5 +103,13 @@ public class SubscriptionPlanPrice {
     public int effectivePublishedDurationDays() {
         return publishedDurationDays == null || publishedDurationDays < 1
                 ? effectiveDurationDays() : publishedDurationDays;
+    }
+
+    public String effectiveDescription() {
+        return description == null ? "" : description;
+    }
+
+    public String effectivePublishedDescription() {
+        return publishedDescription == null ? "" : publishedDescription;
     }
 }

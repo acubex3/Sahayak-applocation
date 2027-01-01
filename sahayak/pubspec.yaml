@@ -1,7 +1,7 @@
 name: sahayak
 description: SAHAYAK - Every Skill. Every Service. One Platform. Multi-service marketplace application.
 publish_to: 'none'
-version: 1.0.1+17
+version: 1.0.1+32
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -45,6 +45,9 @@ dependencies:
   cupertino_icons: 1.0.8
   cached_network_image: 3.4.1
   google_fonts: 6.3.3
+  firebase_analytics: ^13.2.0
+  firebase_crashlytics: ^6.2.0
+  in_app_purchase: ^3.3.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

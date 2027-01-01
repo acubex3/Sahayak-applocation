@@ -62,7 +62,6 @@ export function SettingsPage() {
   const [paymentEnabled, setPaymentEnabled] = useState(true);
   const [paymentMode, setPaymentMode] = useState('PAY_AFTER_SERVICE');
   const [paymentGateway, setPaymentGateway] = useState('RAZORPAY');
-  const [keySecretInput, setKeySecretInput] = useState('');
   const [keySecretConfigured, setKeySecretConfigured] = useState(false);
   const [webhookSecretConfigured, setWebhookSecretConfigured] = useState(false);
   const [paymentTestMode, setPaymentTestMode] = useState(true);
@@ -139,7 +138,6 @@ export function SettingsPage() {
 
   const handleSave = async () => {
     if (!configLoaded) return;
-    const replacementKeySecret = keySecretInput.trim();
     try {
       await httpClient.put('/app-config', {
         general: {
@@ -153,7 +151,6 @@ export function SettingsPage() {
           enabled: paymentEnabled,
           mode: paymentMode,
           gateway: paymentGateway,
-          ...(replacementKeySecret ? { keySecret: replacementKeySecret } : {}),
           testMode: paymentTestMode,
         },
         ads: {
@@ -191,10 +188,6 @@ export function SettingsPage() {
         variant: 'error',
       });
       return;
-    }
-    if (replacementKeySecret) {
-      setKeySecretInput('');
-      setKeySecretConfigured(true);
     }
     toast({
       title: 'Configuration saved',
@@ -282,18 +275,11 @@ export function SettingsPage() {
             This gateway configuration is for Sahayak and Live Work subscriptions. Customers pay Sahayaks directly for regular bookings; SAHAYAK does not collect those booking charges.
           </p>
           <p className="text-xs text-gray-500">
-            The Razorpay Key ID is fixed in backend code. Enter a replacement Key Secret here to rotate it; it is encrypted in the backend and never sent to the mobile app. Leave blank to keep the current secret.
+            Razorpay credentials are managed on the backend server. The Key ID is fixed in backend code; the Key Secret cannot be viewed or changed here.
           </p>
           <p className="text-xs text-gray-500">
-            Backend Key Secret: {keySecretConfigured ? 'present (not validated)' : 'missing'} · Webhook Secret: {webhookSecretConfigured ? 'present (not validated)' : 'missing'}
+            Server Key Secret: {keySecretConfigured ? 'configured (not validated)' : 'missing'} · Webhook Secret: {webhookSecretConfigured ? 'configured (not validated)' : 'missing'}
           </p>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            placeholder="Replacement Razorpay Key Secret"
-            value={keySecretInput}
-            onChange={(event) => setKeySecretInput(event.target.value)}
-          />
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={paymentTestMode} onChange={(e) => setPaymentTestMode(e.target.checked)} /> Test Mode</label>
           <div className="space-y-1">
             <Button

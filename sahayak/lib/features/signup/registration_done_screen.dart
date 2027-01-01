@@ -29,7 +29,7 @@ class RegistrationDoneScreen extends ConsumerWidget {
       RegistrationStatus.otpRequired => (
         Icons.sms_outlined,
         'Verify your mobile number',
-        'Enter the OTP we sent to finish registration. (OTP verification will be connected with the backend.)',
+        'Enter the OTP sent to your mobile number.',
       ),
       RegistrationStatus.pendingApproval => (
         Icons.hourglass_top,

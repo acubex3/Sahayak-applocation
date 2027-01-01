@@ -15,9 +15,6 @@ public class RazorpaySecrets {
     }
 
     public String keySecret(String storedValue, AppConfigSecretCipher cipher) {
-        if (cipher.isEncrypted(storedValue)) {
-            return cipher.decrypt(storedValue);
-        }
         return resolve(keySecret, storedValue, cipher);
     }
 

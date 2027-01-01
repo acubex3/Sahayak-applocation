@@ -86,10 +86,11 @@ public class InternalAdminController {
                               @NotBlank @Size(max = 80) String label,
                               @NotNull @Min(1) @Max(50000) Integer price,
                               @NotNull @Min(1) @Max(36500) Integer durationDays,
-                              boolean enabled) {}
+                              boolean enabled, @Size(max = 200000) String description) {}
     public record TierUpdateRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled,
                                     @Size(max = 80) String label,
-                                    @Min(1) @Max(36500) Integer durationDays) {}
+                                    @Min(1) @Max(36500) Integer durationDays,
+                                    @Size(max = 200000) String description) {}
     public record LiveWorkPlanRequest(@NotNull @Min(1) @Max(50000) Integer price, boolean enabled) {}
 
     @GetMapping("/access-policy")
@@ -160,6 +161,16 @@ public class InternalAdminController {
         return ApiResponse.ok(payments.adminHistory());
     }
 
+    @PostMapping("/payments/{orderId}/refund")
+    public ApiResponse<java.util.Map<String, Object>> refundPayment(
+            @RequestHeader(value = HEADER, required = false) String token,
+            @PathVariable UUID orderId) {
+        requireInternalToken(token);
+        boolean accepted = payments.refundPaymentOrder(orderId);
+        return ApiResponse.ok(java.util.Map.of("accepted", accepted, "orderId", orderId.toString()),
+                "Refund request submitted");
+    }
+
     @PostMapping("/subscription-plans/publish")
     public ApiResponse<List<SubscriptionPlanService.PublishedPlanDto>> publishPlans(
             @RequestHeader(value = HEADER, required = false) String token) {
@@ -173,7 +184,7 @@ public class InternalAdminController {
                                                @Valid @RequestBody TierUpdateRequest body) {
         requireInternalToken(token);
         return ApiResponse.ok(plans.configure(type, body.label(), body.durationDays(),
-                body.price(), body.enabled()));
+                body.price(), body.enabled(), body.description()));
     }
 
     @PostMapping("/subscription-plans")
@@ -181,7 +192,7 @@ public class InternalAdminController {
                                            @Valid @RequestBody TierRequest body) {
         requireInternalToken(token);
         return ApiResponse.ok(plans.create(body.type(), body.label(), body.price(),
-                body.durationDays(), body.enabled()));
+                body.durationDays(), body.enabled(), body.description()));
     }
 
     @org.springframework.web.bind.annotation.DeleteMapping("/subscription-plans/{type}")

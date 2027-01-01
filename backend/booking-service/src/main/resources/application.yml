@@ -36,6 +36,9 @@ sahayak:
     token: ${INTERNAL_TOKEN:}
   admin:
     base-url: ${ADMIN_URL:http://localhost:8085}
+  google-play:
+    package-name: ${GOOGLE_PLAY_PACKAGE_NAME:com.acubex.sahayak}
+    service-account-file: ${GOOGLE_PLAY_SERVICE_ACCOUNT_FILE:}
   otp:
     ttl-minutes: 15
     max-attempts: 5

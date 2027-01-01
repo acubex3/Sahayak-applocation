@@ -378,6 +378,22 @@ public class PaymentService {
     }
 
     @Transactional
+    public boolean refundPaymentOrder(UUID orderId) {
+        PaymentOrder order = orders.findById(orderId)
+                .orElseThrow(() -> ApiException.notFound("Payment order not found"));
+        if (order.getStatus() == PaymentOrder.Status.REFUND_PENDING
+                || order.getStatus() == PaymentOrder.Status.REFUNDED) {
+            return true;
+        }
+        if (order.getStatus() != PaymentOrder.Status.PAID
+                && order.getStatus() != PaymentOrder.Status.REFUND_FAILED) {
+            throw ApiException.badRequest("This payment is not eligible for refund");
+        }
+        requestRefund(order, paymentConfig.get());
+        return true;
+    }
+
+    @Transactional
     public boolean refundBookingPayment(UUID bookingId) {
         List<PaymentOrder> relatedOrders = orders.findByPurposeAndReferenceIdForUpdate(
                 PaymentOrder.Purpose.BOOKING, bookingId.toString());

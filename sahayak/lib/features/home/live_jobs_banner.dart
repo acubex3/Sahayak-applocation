@@ -10,128 +10,98 @@ class LiveJobsBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.12)),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.successBg,
-                  borderRadius: BorderRadius.circular(17),
+          // Compact header
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            color: AppColors.primary,
+            child: const Row(
+              children: [
+                Icon(Icons.work_outline_rounded, color: Colors.white, size: 17),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Quick Hire · 1–2 Days',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.work_outline_rounded,
-                  size: 28,
-                  color: AppColors.primary,
+                Text(
+                  'Free · 100 km',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+          ),
+
+          // Compact content
+          Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Need help for a few days?',
+                  style: TextStyle(
+                    color: AppColors.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+
+                const SizedBox(height: 4),
+
+                const Text(
+                  'Post temporary work and find nearby Sahayaks.',
+                  style: TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Row(
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.successBg,
-                        borderRadius: BorderRadius.all(Radius.circular(99)),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        child: Text(
-                          'Available within your selected radius',
-                          style: TextStyle(
-                            color: AppColors.primaryDark,
-                            fontSize: 10,
-                            height: 1.1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                    Expanded(
+                      child: _LiveJobsAction(
+                        label: 'Post a Job',
+                        icon: Icons.add_rounded,
+                        filled: true,
+                        onTap: () => context.push('/live-jobs/post'),
                       ),
                     ),
-                    SizedBox(height: 9),
-                    Text(
-                      'Live Work',
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 23,
-                        height: 1.05,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      'Need temporary help today? Connect instantly with nearby verified Sahayaks.',
-                      style: TextStyle(
-                        color: AppColors.text,
-                        fontSize: 12.5,
-                        height: 1.35,
-                        fontWeight: FontWeight.w500,
+
+                    const SizedBox(width: 9),
+
+                    Expanded(
+                      child: _LiveJobsAction(
+                        label: 'Find Jobs',
+                        icon: Icons.search_rounded,
+                        filled: false,
+                        onTap: () => context.push('/live-jobs'),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _LiveJobsAction(
-                  label: 'Post Work',
-                  icon: Icons.add_rounded,
-                  filled: true,
-                  onTap: () => context.push('/live-jobs/post'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _LiveJobsAction(
-                  label: 'Find Work',
-                  icon: Icons.search_rounded,
-                  filled: false,
-                  onTap: () => context.push('/live-jobs'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: _LiveJobsAction(
-              label: 'My Work',
-              icon: Icons.assignment_outlined,
-              filled: false,
-              onTap: () => context.push('/live-jobs/my-work'),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => context.push('/live-jobs/subscriptions'),
-              icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-              label: const Text('Live Work plans'),
+              ],
             ),
           ),
         ],
@@ -156,32 +126,32 @@ class _LiveJobsAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: filled ? AppColors.primary : AppColors.successBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
+      color: filled ? AppColors.primary : Colors.white,
+      borderRadius: BorderRadius.circular(9),
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(
-          height: 54,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          height: 38,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: AppColors.primary, width: filled ? 0 : 1),
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
-                size: 20,
+                size: 16,
                 color: filled ? Colors.white : AppColors.primary,
               ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: filled ? Colors.white : AppColors.primary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: filled ? Colors.white : AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],

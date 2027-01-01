@@ -90,7 +90,9 @@ public class NotificationService {
                 request.bookingId(),
                 Instant.now());
         NotificationDto dto = toDto(repository.save(notification));
-        pushService.sendToUsers(List.of(request.userId()), request.title(), request.body());
+        pushService.sendToUsers(
+                List.of(request.userId()), request.kind(), request.title(), request.body(),
+                request.bookingId());
         return dto;
     }
 
@@ -103,7 +105,8 @@ public class NotificationService {
                 .toList();
         int created = repository.saveAll(rows).size();
         PushService.DeliverySummary delivery =
-                pushService.sendToUsers(request.userIds(), request.title(), request.body());
+                pushService.sendToUsers(
+                        request.userIds(), request.kind(), request.title(), request.body());
         return new BroadcastDto(created, delivery.configured(), delivery.devices(),
                 delivery.delivered(), delivery.failed());
     }

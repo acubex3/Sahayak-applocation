@@ -31,7 +31,7 @@ void main() {
     await tester.tap(find.text('Continue to Workers'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Step 2 • Worker Requirements'), findsOneWidget);
+    expect(find.text('Step 2 of 5'), findsOneWidget);
   });
 
   testWidgets('custom category rejects special-character-only input',
@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Enter at least one letter or number.'), findsOneWidget);
-    expect(find.text('Step 1 • Work Information'), findsOneWidget);
+    expect(find.text('Step 1 of 5'), findsOneWidget);
   });
 
   testWidgets('back from work success returns to the home route',

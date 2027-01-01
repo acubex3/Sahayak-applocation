@@ -53,11 +53,18 @@ export const API_ENDPOINTS = {
     SUBSCRIPTION_PLANS: '/subscription-plans',
     COMMISSION_LEDGER: '/commission/ledger',
     COMMISSION_RULE: '/commission/rule',
+    COMMISSION_HISTORY: '/commission/history',
   },
   TECH_ERRORS: {
     LIST: '/technical-errors',
     DETAIL: (id: string) => `/technical-errors/${id}`,
     UPDATE: (id: string) => `/technical-errors/${id}`,
+  },
+  CRM: {
+    REVIEWS: '/crm/reviews',
+    REVIEW: (id: string) => `/crm/reviews/${id}`,
+    FOLLOW_UPS: '/crm/follow-ups',
+    FOLLOW_UP: (id: string) => `/crm/follow-ups/${id}`,
   },
   ADMIN: {
     CATEGORIES: '/categories',
@@ -66,6 +73,7 @@ export const API_ENDPOINTS = {
     LIVE_JOB_CATEGORIES_IMPORT: '/live-job-categories/import',
     NOTIFICATIONS: '/notifications',
     CONTENT: '/content-policies',
+    CONTENT_IMPORT: (id: string) => `/content-policies/${encodeURIComponent(id)}/import`,
     STAFF: '/staff',
     ROLES: '/roles',
     AUDIT_LOGS: '/activity',

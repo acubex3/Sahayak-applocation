@@ -28,6 +28,6 @@ class AppColors {
   static const LinearGradient bannerGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [bannerStart, bannerEnd],
+    colors: [primary, primary],
   );
 }

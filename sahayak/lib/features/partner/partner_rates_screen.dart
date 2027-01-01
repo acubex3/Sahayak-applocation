@@ -248,7 +248,7 @@ class _PartnerRatesScreenState extends ConsumerState<PartnerRatesScreen> {
                         Expanded(
                           child: Text(
                             'Enter a clear price from ₹0 to ₹50,000. '
-                            'Sahayak does not charge commission on this work.',
+                            'Customer payment is separate from the selected plan.',
                             style: AppText.caption,
                           ),
                         ),

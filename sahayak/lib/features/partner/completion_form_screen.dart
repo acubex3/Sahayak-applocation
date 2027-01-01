@@ -118,7 +118,9 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
     if (!mounted) return;
     final ok = await runBookingAction(
       context,
-      () => ref.read(bookingStoreProvider.notifier).submitCompletion(
+      () => ref
+          .read(bookingStoreProvider.notifier)
+          .submitCompletion(
             widget.bookingId,
             CompletionDetails(
               workDescription: _work.text.trim(),
@@ -179,13 +181,10 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
                 const Text('Work performed', style: AppText.h2),
                 const SizedBox(height: 8),
                 AppTextField(
-                  hint: 'Describe the work you completed',
+                  hint: 'Describe the work you completed (optional)',
                   icon: Icons.build_outlined,
                   controller: _work,
                   maxLines: 3,
-                  validator: (v) => (v == null || v.trim().length < 10)
-                      ? 'Describe the work (at least 10 characters)'
-                      : null,
                 ),
                 const SizedBox(height: 10),
                 if (!b.priceAgreementEnabled)
@@ -349,14 +348,14 @@ class _CompletionFormScreenState extends ConsumerState<CompletionFormScreen> {
   }
 
   Widget _row(String label, int amount, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label, style: bold ? AppText.title : AppText.body),
-            ),
-            Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(label, style: bold ? AppText.title : AppText.body),
         ),
-      );
+        Text(rupees(amount), style: AppText.mono(size: bold ? 15 : 12.5)),
+      ],
+    ),
+  );
 }

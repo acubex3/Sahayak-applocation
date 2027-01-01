@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/live_jobs_models.dart';
+import '../providers/live_jobs_providers.dart';
 import '../theme/live_jobs_theme.dart';
 import 'live_jobs_widgets.dart';
 
@@ -205,6 +207,107 @@ Future<String?> showReportBlockSheet(BuildContext context, String targetName) {
               ),
             ),
           ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<bool?> showBlockUserConfirmation(
+  BuildContext context,
+  String targetName,
+) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Block $targetName?'),
+      content: const Text(
+        'Their Live Work posts and profile will be hidden from you, and neither account can start new Live Work interactions with the other. You can unblock them later.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Block'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> showBlockedUsersSheet(BuildContext context, WidgetRef ref) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: LiveJobsColors.cardWhite,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * 0.6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Blocked users',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Consumer(
+                  builder: (context, sheetRef, _) {
+                    return sheetRef.watch(blockedLiveJobsUsersProvider).when(
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (error, _) => Center(
+                            child: Text('Could not load blocked users: $error'),
+                          ),
+                          data: (users) => users.isEmpty
+                              ? const Center(child: Text('No blocked users.'))
+                              : ListView.separated(
+                                  itemCount: users.length,
+                                  separatorBuilder: (context, index) =>
+                                      const Divider(height: 1),
+                                  itemBuilder: (context, index) {
+                                    final user = users[index];
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(user.name),
+                                      trailing: TextButton(
+                                        onPressed: () async {
+                                          try {
+                                            await sheetRef
+                                                .read(liveJobsActionsProvider)
+                                                .unblockUser(user.id);
+                                          } on Exception catch (error) {
+                                            if (!ctx.mounted) return;
+                                            ScaffoldMessenger.of(ctx)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Could not unblock user: $error',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: const Text('Unblock'),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

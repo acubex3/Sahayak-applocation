@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../../app/routes/route_names.dart';
 import '../../core/network/api_endpoints.dart';
 import '../../core/errors/app_exceptions.dart';
 import '../../core/services/razorpay_service.dart';
+import '../../core/services/analytics_service.dart';
 import '../../core/widgets/app_dialogs.dart';
 import '../../core/widgets/common.dart';
 import '../../data/app_data_providers.dart';
@@ -35,6 +37,72 @@ Future<PaymentRecord?> showRazorpayCheckout(
       message: message,
       primaryLabel: 'View payment history',
       onPrimary: () => context.go(RouteNames.payments),
+    );
+  }
+
+  final isSubscription = switch (purpose) {
+    PaymentPurpose.subscription ||
+    PaymentPurpose.liveWorkPostSubscription ||
+    PaymentPurpose.liveWorkAcceptSubscription => true,
+    PaymentPurpose.booking || PaymentPurpose.commissionSettlement => false,
+  };
+
+  Future<void> cancelPendingPayment(PaymentRecord pending) async {
+    try {
+      await ref
+          .read(apiClientProvider)
+          .post(ApiEndpoints.paymentOrderCancel(pending.id));
+    } on AppException catch (error) {
+      if (context.mounted) {
+        await showPaymentAlert(
+          'Could not cancel pending payment',
+          error.message,
+        );
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
+    try {
+      await ref.read(paymentHistoryProvider.notifier).refresh();
+    } on AppException catch (error) {
+      if (context.mounted) {
+        showToast(
+          context,
+          'Payment cancelled, but history could not refresh: ${error.message}',
+        );
+      }
+      return;
+    }
+
+    if (context.mounted) {
+      showToast(context, 'Pending payment cancelled. You can now try again.');
+    }
+  }
+
+  Future<PaymentRecord?> findPendingSubscriptionPayment() async {
+    await ref.read(paymentHistoryProvider.notifier).refresh();
+    for (final payment in ref.read(paymentHistoryProvider)) {
+      if (payment.status == PaymentStatus.created &&
+          payment.purpose == purpose &&
+          payment.referenceLabel == referenceLabel) {
+        return payment;
+      }
+    }
+    return null;
+  }
+
+  Future<void> showPendingPaymentAlert(PaymentRecord pending) async {
+    if (!context.mounted) return;
+    await showAppAlertDialog(
+      context,
+      title: 'Pending payment',
+      message:
+          'A payment for this plan is still pending. Cancel it to start a new purchase.',
+      primaryLabel: 'Cancel pending payment',
+      onPrimary: () {
+        unawaited(cancelPendingPayment(pending));
+      },
     );
   }
 
@@ -208,6 +276,7 @@ Future<PaymentRecord?> showRazorpayCheckout(
     if (record.status != PaymentStatus.paid || record.paymentId == null) {
       return resolveAfterSubmission();
     }
+    unawaited(AnalyticsService.logPayment(purposeCode, record.amountInr));
     ref.read(paymentHistoryProvider.notifier).recordVerified(record);
     return record;
   } on AppException catch (error) {
@@ -216,12 +285,46 @@ Future<PaymentRecord?> showRazorpayCheckout(
     } else if (context.mounted) {
       final statusCode = error.statusCode;
       if (statusCode != null && statusCode >= 500) {
-        await showPaymentAlert(
-          'Unable to start payment',
-          'The payment service failed before Razorpay checkout opened (HTTP $statusCode). No payment was charged. Please try again later.',
+        await showAppAlertDialog(
+          context,
+          title: 'Payment service is busy',
+          message: 'Please try again.',
+          primaryLabel: 'Try again',
+          onPrimary: () {
+            showRazorpayCheckout(
+              context,
+              ref,
+              purpose: purpose,
+              title: title,
+              amountInr: amountInr,
+              userName: userName,
+              userEmail: userEmail,
+              userPhone: userPhone,
+              commissionRate: commissionRate,
+              referenceLabel: referenceLabel,
+            );
+          },
         );
       } else {
-        await showPaymentAlert('Unable to start payment', error.message);
+        if (statusCode == 409 && isSubscription) {
+          try {
+            final pending = await findPendingSubscriptionPayment();
+            if (pending != null) {
+              await showPendingPaymentAlert(pending);
+            } else if (context.mounted) {
+              await showPaymentAlert('Unable to start payment', error.message);
+            }
+          } on AppException catch (historyError) {
+            if (context.mounted) {
+              await showPaymentAlert(
+                'Could not check pending payment',
+                historyError.message,
+              );
+            }
+          }
+        } else {
+          await showPaymentAlert('Unable to start payment', error.message);
+        }
       }
     }
     return null;

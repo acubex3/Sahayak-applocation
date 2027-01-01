@@ -50,8 +50,9 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     final pending = all.where((b) => b.status.isPending).toList();
     final accepted = all.where((b) => b.status.isAccepted).toList();
     final active = all.where((b) => b.status.isActive).toList();
-    final completed =
-        all.where((b) => b.status == BookingStatus.completed).toList();
+    final completed = all
+        .where((b) => b.status == BookingStatus.completed)
+        .toList();
     final closed = all
         .where(
           (b) =>
@@ -64,21 +65,19 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
     final showPast = _tab != 1;
     final nothing =
         (showOpen ? pending.length + accepted.length + active.length : 0) +
-                (showPast ? completed.length + closed.length : 0) ==
-            0;
+            (showPast ? completed.length + closed.length : 0) ==
+        0;
 
     return ScrollPage(
       onRefresh: () async {
         await runBookingAction(
-            context, () => ref.read(bookingStoreProvider.notifier).refresh());
+          context,
+          () => ref.read(bookingStoreProvider.notifier).refresh(),
+        );
       },
       children: [
         const Text('My Bookings', style: AppText.h1),
         const SizedBox(height: 2),
-        const Text(
-          'Track requests, arrivals, active services and receipts',
-          style: AppText.caption,
-        ),
         const SizedBox(height: 14),
         SegmentTabs(
           labels: ['All (${all.length})', 'Active', 'Past'],
@@ -88,8 +87,10 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
         if (loadState.hasError)
           ErrorState(
             error: loadState.error!,
-            onRetry: () => runBookingAction(context,
-                () => ref.read(bookingStoreProvider.notifier).refresh()),
+            onRetry: () => runBookingAction(
+              context,
+              () => ref.read(bookingStoreProvider.notifier).refresh(),
+            ),
           )
         else if (loadState.isLoading && all.isEmpty)
           const Center(child: CircularProgressIndicator())

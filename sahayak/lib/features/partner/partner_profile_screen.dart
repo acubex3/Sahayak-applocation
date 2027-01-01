@@ -77,7 +77,7 @@ class PartnerProfileScreen extends ConsumerWidget {
                     Text(
                       sub != null && sub.expiresAt != null
                           ? '${sub.isActive ? 'Active' : 'Expired'} · Renews ${formatWhen(sub.expiresAt!)}'
-                          : 'Plans are currently unavailable',
+                          : 'View plans',
                       style: AppText.caption,
                     ),
                   ],
@@ -175,9 +175,20 @@ class PartnerProfileScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         Center(
-          child: Text(
-            versionAsync.valueOrNull?.formatted ?? 'Version 1.0.0 (Build 1)',
-            style: AppText.caption,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Powered by AcubeX',
+                style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                versionAsync.valueOrNull?.formatted ??
+                    'Version 1.0.0 (Build 1)',
+                style: AppText.caption,
+              ),
+            ],
           ),
         ),
       ],

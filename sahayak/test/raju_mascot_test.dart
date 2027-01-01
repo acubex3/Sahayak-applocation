@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sahayak/features/raju/raju_assistant.dart';
 import 'package:sahayak/features/raju/raju_mascot.dart';
 
 void main() {
@@ -27,7 +28,7 @@ void main() {
 
     expect(find.byType(CustomPaint), findsWidgets);
     expect(find.byTooltip('Tap Raju to dance'), findsOneWidget);
-
+    expect(find.byType(RajuAssistant), findsOneWidget);
     await tester.tap(find.byType(RajuMascot));
     expect(danced, isTrue);
   });

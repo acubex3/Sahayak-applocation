@@ -90,6 +90,12 @@ final liveJobNotificationsProvider =
   return ref.watch(liveJobsRepositoryProvider).fetchNotifications();
 });
 
+final blockedLiveJobsUsersProvider =
+    FutureProvider.autoDispose<List<BlockedLiveJobsUser>>((ref) async {
+  if (!ref.watch(liveJobsAuthenticatedProvider)) return const [];
+  return ref.watch(liveJobsRepositoryProvider).fetchBlockedUsers();
+});
+
 final liveJobsActionsProvider = Provider<LiveJobsActions>(
   (ref) => LiveJobsActions(ref),
 );
@@ -155,5 +161,25 @@ class LiveJobsActions {
           targetUserId: targetUserId,
           reason: reason,
         );
+  }
+
+  Future<void> blockUser({
+    required String jobId,
+    String? targetUserId,
+  }) async {
+    await _ref.read(liveJobsRepositoryProvider).blockUser(
+          jobId: jobId,
+          targetUserId: targetUserId,
+        );
+    _ref.invalidate(liveJobsFeedProvider);
+    _ref.invalidate(jobByIdProvider(jobId));
+    _ref.invalidate(jobApplicantsProvider(jobId));
+    _ref.invalidate(blockedLiveJobsUsersProvider);
+  }
+
+  Future<void> unblockUser(String userId) async {
+    await _ref.read(liveJobsRepositoryProvider).unblockUser(userId);
+    _ref.invalidate(blockedLiveJobsUsersProvider);
+    _ref.invalidate(liveJobsFeedProvider);
   }
 }

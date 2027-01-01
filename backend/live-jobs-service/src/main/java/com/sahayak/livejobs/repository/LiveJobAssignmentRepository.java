@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface LiveJobAssignmentRepository extends JpaRepository<LiveJobAssignment, UUID> {
@@ -17,6 +18,7 @@ public interface LiveJobAssignmentRepository extends JpaRepository<LiveJobAssign
     java.util.Optional<LiveJobAssignment> findForUpdate(@Param("id") UUID id);
 
     boolean existsByJobIdAndWorkerId(UUID jobId, UUID workerId);
+    Optional<LiveJobAssignment> findByJobIdAndWorkerId(UUID jobId, UUID workerId);
     List<LiveJobAssignment> findByJobIdOrderByAcceptedAtAsc(UUID jobId);
     List<LiveJobAssignment> findByWorkerIdOrderByAcceptedAtDesc(UUID workerId);
     long countByJobId(UUID jobId);

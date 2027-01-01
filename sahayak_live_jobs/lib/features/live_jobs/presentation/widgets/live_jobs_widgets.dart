@@ -1,13 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/live_jobs_theme.dart';
+
+void popOrGoToLiveJobsDashboard(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/live-jobs');
+  }
+}
 
 class LiveJobsLoadingState extends StatelessWidget {
   const LiveJobsLoadingState({super.key});
 
   @override
   Widget build(BuildContext context) => const Center(
-        child:
-            CircularProgressIndicator(color: LiveJobsColors.primaryDarkGreen),
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: LiveJobsColors.primaryDarkGreen,
+          ),
+        ),
       );
 }
 
@@ -76,43 +91,46 @@ class LiveJobsCircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(LiveJobsDimens.pillRadius),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: backgroundColor ?? LiveJobsColors.cardWhite,
-                shape: BoxShape.circle,
-                border: Border.all(color: LiveJobsColors.borderLight),
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: LiveJobsColors.textPrimary,
-              ),
-            ),
-            if (showDotBadge)
-              Positioned(
-                top: 2,
-                right: 2,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF16A34A),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(LiveJobsDimens.pillRadius),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: backgroundColor ?? LiveJobsColors.cardWhite,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: LiveJobsColors.borderLight),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: LiveJobsColors.textPrimary,
                 ),
               ),
-          ],
+              if (showDotBadge)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

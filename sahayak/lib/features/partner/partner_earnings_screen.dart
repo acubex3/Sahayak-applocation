@@ -37,12 +37,14 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
     final all = ref.watch(partnerBookingsProvider);
     final bookingsState = ref.watch(bookingLoadStateProvider);
     final now = DateTime.now();
-    final done = all
-        .where(
-          (b) => b.status == BookingStatus.completed && b.completedAt != null,
-        )
-        .toList()
-      ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+    final done =
+        all
+            .where(
+              (b) =>
+                  b.status == BookingStatus.completed && b.completedAt != null,
+            )
+            .toList()
+          ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
 
     bool inPeriod(Booking b) {
       final t = b.completedAt!;
@@ -74,7 +76,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
         const Text('Earnings', style: AppText.h1),
         const SizedBox(height: 2),
         const Text(
-          'Customers pay you directly for completed bookings. SAHAYAK does not collect a commission.',
+          'Customers pay you directly for completed bookings.',
           style: AppText.caption,
         ),
         const SizedBox(height: 14),
@@ -127,10 +129,7 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
               const SizedBox(height: 14),
               const Text(
                 'Keep the full service amount. Subscription plans are billed separately.',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: Color(0xFFDDEFD8),
-                ),
+                style: TextStyle(fontSize: 10.5, color: Color(0xFFDDEFD8)),
               ),
             ],
           ),
@@ -158,21 +157,21 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                           ),
                         )
                       : bookingsState.isLoading && all.isEmpty
-                          ? const Center(
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Semantics(
-                              label:
-                                  'Completed booking earnings for the last seven days',
-                              child: CustomPaint(
-                                painter: _EarningsGraphPainter(
-                                  values: totals,
-                                  color: AppColors.primary,
-                                  gridColor: AppColors.border,
-                                ),
-                                child: const SizedBox.expand(),
-                              ),
+                      ? const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Semantics(
+                          label:
+                              'Completed booking earnings for the last seven days',
+                          child: CustomPaint(
+                            painter: _EarningsGraphPainter(
+                              values: totals,
+                              color: AppColors.primary,
+                              gridColor: AppColors.border,
                             ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -196,9 +195,11 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
           ),
         ),
         const AdBanner(position: 'EARNINGS'),
-        SectionHeader('Completed Bookings',
-            action: 'Payment History',
-            onAction: () => context.push('/payments')),
+        SectionHeader(
+          'Completed Bookings',
+          action: 'Payment History',
+          onAction: () => context.push('/payments'),
+        ),
         if (done.isEmpty)
           const EmptyState(
             icon: Icons.payments_outlined,
@@ -254,8 +255,8 @@ class _PartnerEarningsScreenState extends ConsumerState<PartnerEarningsScreen> {
                           color: b.finalAmount > 0
                               ? AppColors.success
                               : b.finalAmount < 0
-                                  ? AppColors.error
-                                  : AppColors.text,
+                              ? AppColors.error
+                              : AppColors.text,
                         ),
                       ),
                       const Text('Direct payment', style: AppText.caption),
@@ -290,8 +291,10 @@ class _EarningsGraphPainter extends CustomPainter {
     const verticalInset = 12.0;
     final chartWidth = size.width - horizontalInset * 2;
     final chartHeight = size.height - verticalInset * 2;
-    final maxValue =
-        values.fold<int>(0, (max, value) => value > max ? value : max);
+    final maxValue = values.fold<int>(
+      0,
+      (max, value) => value > max ? value : max,
+    );
     final range = maxValue == 0 ? 1.0 : maxValue.toDouble();
     final gridPaint = Paint()
       ..color = gridColor

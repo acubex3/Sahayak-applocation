@@ -18,6 +18,7 @@ build/
 .dart_tool/
 .gradle/
 *.log
+qa/
 
 # IDE and OS files
 .idea/

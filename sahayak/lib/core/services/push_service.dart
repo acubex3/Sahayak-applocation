@@ -11,6 +11,8 @@ import '../network/api_endpoints.dart';
 
 const _channelId = 'sahayak_updates';
 const _channelName = 'Sahayak updates';
+const _bookingAlertChannelId = 'sahayak_booking_alerts_v3';
+const _bookingAlertChannelName = 'New booking requests';
 
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
@@ -45,19 +47,34 @@ class PushService {
           android: AndroidInitializationSettings('ic_stat_sahayak'),
         ),
       );
-      await _local
+      final androidNotifications = _local
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.createNotificationChannel(
-            const AndroidNotificationChannel(
-              _channelId,
-              _channelName,
-              importance: Importance.max,
-              playSound: true,
-              enableVibration: true,
-            ),
-          );
+          >();
+      await androidNotifications?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _channelId,
+          _channelName,
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
+      await androidNotifications?.createNotificationChannel(
+        AndroidNotificationChannel(
+          _bookingAlertChannelId,
+          _bookingAlertChannelName,
+          description: 'Sound and vibration for booking updates',
+          importance: Importance.max,
+          playSound: true,
+          sound: const RawResourceAndroidNotificationSound(
+            'incoming_booking',
+          ),
+          enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 800]),
+          audioAttributesUsage: AudioAttributesUsage.notification,
+        ),
+      );
       await FirebaseMessaging.instance.requestPermission();
       FirebaseMessaging.onMessage.listen(_showForeground);
       _ready = true;
@@ -68,20 +85,32 @@ class PushService {
 
   static Future<void> _showForeground(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification == null) return;
+    final kind = message.data['kind'];
+    final bookingId = message.data['bookingId'];
+    final isBookingAlert =
+        kind == 'JOB_ALERT' || kind == 'jobAlert' || bookingId != null;
+    if (notification == null && !isBookingAlert) return;
+    final title = notification?.title ?? 'New booking request';
+    final body = notification?.body ?? 'Open SAHAYAK to review the request.';
     await _local.show(
       id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title: notification.title,
-      body: notification.body,
-      notificationDetails: const NotificationDetails(
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
+          isBookingAlert ? _bookingAlertChannelId : _channelId,
+          isBookingAlert ? _bookingAlertChannelName : _channelName,
           importance: Importance.max,
           priority: Priority.high,
           icon: 'ic_stat_sahayak',
-          largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-          color: Color(0xFF0B5D2E),
+          largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          color: const Color(0xFF0B5D2E),
+          category: AndroidNotificationCategory.message,
+          enableVibration: true,
+          vibrationPattern: isBookingAlert
+              ? Int64List.fromList([0, 800, 400, 800, 400, 800])
+              : null,
+          audioAttributesUsage: AudioAttributesUsage.notification,
         ),
       ),
     );
@@ -109,6 +138,7 @@ class PushService {
       debugPrint('Push registration failed: $e');
     }
   }
+
   /// Removes this device's token so a signed-out phone stops receiving alerts. Best-effort.
   Future<void> unregisterDevice() async {
     if (!_ready) return;

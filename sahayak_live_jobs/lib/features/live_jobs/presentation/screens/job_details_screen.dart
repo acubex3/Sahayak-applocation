@@ -62,7 +62,7 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                 children: [
                   LiveJobsCircleIconButton(
                     icon: Icons.arrow_back_rounded,
-                    onTap: () => context.pop(),
+                    onTap: () => popOrGoToLiveJobsDashboard(context),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -100,6 +100,37 @@ class _JobDetailsScreenState extends ConsumerState<JobDetailsScreen> {
                       }
                     },
                   ),
+                  if (!job.isOwner) ...[
+                    const SizedBox(width: 8),
+                    LiveJobsCircleIconButton(
+                      icon: Icons.block_outlined,
+                      onTap: () async {
+                        final confirmed = await showBlockUserConfirmation(
+                          context,
+                          job.clientName,
+                        );
+                        if (confirmed != true || !context.mounted) return;
+                        try {
+                          await ref
+                              .read(liveJobsActionsProvider)
+                              .blockUser(jobId: job.id);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('User blocked.'),
+                            ),
+                          );
+                          popOrGoToLiveJobsDashboard(context);
+                        } on Exception catch (error) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text('Could not block user: $error')),
+                          );
+                        }
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),

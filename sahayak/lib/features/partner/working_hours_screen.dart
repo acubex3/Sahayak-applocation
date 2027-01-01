@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/network/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
@@ -10,6 +13,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/scroll_page.dart';
 import '../../data/app_data_providers.dart';
 import '../../data/models.dart';
+import '../../data/providers.dart';
 
 class WorkingHoursScreen extends ConsumerStatefulWidget {
   const WorkingHoursScreen({super.key});
@@ -19,6 +23,103 @@ class WorkingHoursScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
+  bool _loadingAvailability = true;
+  bool _savingHours = false;
+  bool _savingBlock = false;
+  Object? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(Future<void>.microtask(_loadAvailability));
+  }
+
+  Future<void> _loadAvailability() async {
+    setState(() {
+      _loadingAvailability = true;
+      _loadError = null;
+    });
+    try {
+      ref.invalidate(partnerAvailabilityProvider);
+      final availability = await ref.read(partnerAvailabilityProvider.future);
+      if (!mounted) return;
+      ref
+          .read(workingHoursProvider.notifier)
+          .replaceDays(availability.weeklyHours);
+      ref
+          .read(blockedSlotsProvider.notifier)
+          .replaceBlocks(availability.blocks);
+      setState(() => _loadingAvailability = false);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingAvailability = false;
+        _loadError = error;
+      });
+    }
+  }
+
+  Future<void> _saveWorkingHours() async {
+    if (_savingHours) return;
+    setState(() => _savingHours = true);
+    try {
+      final days = ref.read(workingHoursProvider);
+      final response = await ref
+          .read(apiClientProvider)
+          .put(
+            ApiEndpoints.partnerAvailabilityHours,
+            body: {
+              'days': [
+                for (final day in days)
+                  {
+                    'weekday': day.weekday,
+                    'isWorking': day.isWorking,
+                    'startMinute': day.startHour * 60 + day.startMinute,
+                    'endMinute': day.endHour * 60 + day.endMinute,
+                    'breakStartMinute': day.hasBreak
+                        ? day.breakStartHour! * 60 + day.breakStartMinute!
+                        : null,
+                    'breakEndMinute': day.hasBreak
+                        ? day.breakEndHour! * 60 + day.breakEndMinute!
+                        : null,
+                    'slotDurationMinutes': day.slotDurationMinutes,
+                    'bufferMinutes': day.bufferMinutes,
+                  },
+              ],
+            },
+          );
+      final saved = partnerAvailabilityFromJson(
+        response['data'] as Map<String, dynamic>,
+      );
+      if (!mounted) return;
+      ref.read(workingHoursProvider.notifier).replaceDays(saved.weeklyHours);
+      ref.read(blockedSlotsProvider.notifier).replaceBlocks(saved.blocks);
+      ref.invalidate(partnerAvailabilityProvider);
+      showToast(context, 'Availability updated.');
+    } on Exception catch (error) {
+      if (mounted) {
+        showToast(context, 'Could not save availability: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _savingHours = false);
+    }
+  }
+
+  Future<void> _removeBlock(String id) async {
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete(ApiEndpoints.partnerBlockById(id));
+      if (!mounted) return;
+      ref.read(blockedSlotsProvider.notifier).removeBlock(id);
+      ref.invalidate(partnerAvailabilityProvider);
+    } on Exception catch (error) {
+      if (mounted) {
+        showToast(context, 'Could not remove this block: $error');
+      }
+    }
+  }
+
   static const _dayNames = [
     'Monday',
     'Tuesday',
@@ -36,7 +137,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
     'Thu',
     'Fri',
     'Sat',
-    'Sun'
+    'Sun',
   ];
   int _selectedWeekday = 1;
 
@@ -56,6 +157,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
   }
 
   Future<void> _addHolidayOrBlock(BuildContext context, WidgetRef ref) async {
+    if (_savingBlock) return;
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
@@ -69,16 +171,13 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
     var start = const TimeOfDay(hour: 10, minute: 0);
     var end = const TimeOfDay(hour: 12, minute: 0);
     final reason = TextEditingController();
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => Dialog.fullscreen(
         child: StatefulBuilder(
           builder: (ctx, setModalState) => Scaffold(
             appBar: AppBar(
-              title: Text(
-                'Block Date / Time · ${date.day}/${date.month}/${date.year}',
-              ),
+              title: const Text('Block Date / Time'),
               leading: IconButton(
                 onPressed: () => Navigator.pop(ctx, false),
                 icon: const Icon(Icons.close),
@@ -88,6 +187,11 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  Text(
+                    '${date.day}/${date.month}/${date.year}',
+                    style: AppText.title,
+                  ),
+                  const SizedBox(height: 16),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
@@ -112,8 +216,9 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                                 setModalState(() => start = picked);
                               }
                             },
-                            child:
-                                Text('From ${_fmt(start.hour, start.minute)}'),
+                            child: Text(
+                              'From ${_fmt(start.hour, start.minute)}',
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -135,10 +240,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                     ),
                     const SizedBox(height: 10),
                   ],
-                  AppTextField(
-                    hint: 'Reason (optional, e.g. Personal leave)',
-                    controller: reason,
-                  ),
+                  AppTextField(hint: 'Reason (optional)', controller: reason),
                 ],
               ),
             ),
@@ -154,25 +256,52 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
       ),
     );
 
-    if (confirmed == true) {
-      ref.read(blockedSlotsProvider.notifier).addBlock(
-            BlockedSlot(
-              id: 'blk_${DateTime.now().microsecondsSinceEpoch}',
-              date: date,
-              startHour: fullDay ? null : start.hour,
-              startMinute: fullDay ? null : start.minute,
-              endHour: fullDay ? null : end.hour,
-              endMinute: fullDay ? null : end.minute,
-              reason: reason.text.trim().isEmpty
+    if (confirmed != true || !context.mounted) {
+      reason.dispose();
+      return;
+    }
+    final startMinute = fullDay ? null : start.hour * 60 + start.minute;
+    final endMinute = fullDay ? null : end.hour * 60 + end.minute;
+    if (startMinute != null && endMinute! <= startMinute) {
+      showToast(context, 'End time must be after start time.');
+      reason.dispose();
+      return;
+    }
+
+    setState(() => _savingBlock = true);
+    final dateText =
+        '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .post(
+            ApiEndpoints.partnerBlocks,
+            body: {
+              'date': dateText,
+              'startMinute': startMinute,
+              'endMinute': endMinute,
+              'reason': reason.text.trim().isEmpty
                   ? (fullDay ? 'Holiday / Leave' : 'Blocked slot')
                   : reason.text.trim(),
-            ),
+            },
           );
+      final saved = blockedSlotFromJson(
+        response['data'] as Map<String, dynamic>,
+      );
+      if (!context.mounted) return;
+      ref.read(blockedSlotsProvider.notifier).addBlock(saved);
+      ref.invalidate(partnerAvailabilityProvider);
+      showToast(context, 'Availability updated.');
+    } on Exception catch (error) {
       if (context.mounted) {
-        showToast(context, 'Availability updated.');
+        showToast(context, 'Could not save this block: $error');
       }
+    } finally {
+      reason.dispose();
+      if (mounted) setState(() => _savingBlock = false);
     }
-    reason.dispose();
   }
 
   void _copySelectedDayToAll(
@@ -181,7 +310,9 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
     WidgetRef ref,
   ) {
     for (final day in days) {
-      ref.read(workingHoursProvider.notifier).updateDay(
+      ref
+          .read(workingHoursProvider.notifier)
+          .updateDay(
             day.copyWith(
               isWorking: source.isWorking,
               startHour: source.startHour,
@@ -204,6 +335,42 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
   @override
   Widget build(BuildContext context) {
     final ref = this.ref;
+    if (_loadingAvailability) {
+      return const Scaffold(
+        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+      );
+    }
+    if (_loadError != null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Could not load working hours and holidays.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '$_loadError',
+                    textAlign: TextAlign.center,
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _loadAvailability,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final days = ref.watch(workingHoursProvider);
     final blocks = ref.watch(blockedSlotsProvider);
     final selectedDay = days.firstWhere(
@@ -215,6 +382,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
     return Scaffold(
       body: ScrollPage(
         children: [
+          // Header
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -237,60 +405,51 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'SAHAYAK',
+                        'Working Hours',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Text(
-                        'Working Hours & Availability',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       SizedBox(height: 3),
                       Text(
-                        'Manage when customers can book you',
-                        style: TextStyle(color: Colors.white70, fontSize: 11),
+                        'Manage your availability',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                     ],
                   ),
                 ),
                 const Icon(
-                  Icons.event_available_outlined,
+                  Icons.calendar_month_outlined,
                   color: Colors.white,
-                  size: 25,
+                  size: 26,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+
+          // Weekly schedule
           SoftCard(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.calendar_month_outlined,
-                        color: AppColors.primary),
-                    const SizedBox(width: 8),
                     const Expanded(
                       child: Text('Weekly Schedule', style: AppText.h2),
                     ),
                     TextButton.icon(
                       onPressed: () =>
                           _copySelectedDayToAll(selectedDay, days, ref),
-                      icon: const Icon(Icons.content_copy, size: 16),
-                      label: const Text('Copy to All'),
+                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      label: const Text('Copy all'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     for (var index = 0; index < _dayShortNames.length; index++)
@@ -309,12 +468,13 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.successBg,
+                    color: AppColors.panel,
                     borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Column(
                     children: [
@@ -335,6 +495,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                                 ? AppColors.success
                                 : AppColors.muted,
                           ),
+                          const SizedBox(width: 6),
                           Switch.adaptive(
                             value: selectedDay.isWorking,
                             activeThumbColor: AppColors.primary,
@@ -345,7 +506,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                         ],
                       ),
                       if (selectedDay.isWorking) ...[
-                        const SizedBox(height: 8),
+                        const Divider(height: 20),
                         Row(
                           children: [
                             Expanded(
@@ -368,7 +529,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _ScheduleTimeField(
                                 label: 'End Time',
@@ -391,40 +552,44 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                             ),
                           ],
                         ),
-                      ] else
+                      ] else ...[
+                        const Divider(height: 20),
                         const Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Marked as Unavailable',
+                            'Not accepting bookings on this day.',
                             style: AppText.caption,
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           SoftCard(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.coffee_outlined,
-                        color: AppColors.primary, size: 24),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Break Time', style: AppText.title),
-                          Text('Take a short break during work hours',
-                              style: AppText.caption),
-                        ],
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: AppColors.chip,
+                        borderRadius: BorderRadius.circular(10),
                       ),
+                      child: const Icon(
+                        Icons.free_breakfast_outlined,
+                        color: AppColors.primary,
+                        size: 21,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text('Break Time', style: AppText.title),
                     ),
                     Switch.adaptive(
                       value: selectedDay.hasBreak,
@@ -449,8 +614,10 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                       Expanded(
                         child: _ScheduleTimeField(
                           label: 'From',
-                          time: _fmt(selectedDay.breakStartHour!,
-                              selectedDay.breakStartMinute!),
+                          time: _fmt(
+                            selectedDay.breakStartHour!,
+                            selectedDay.breakStartMinute!,
+                          ),
                           onTap: () => _pickTime(
                             context,
                             selectedDay.breakStartHour!,
@@ -468,8 +635,10 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                       Expanded(
                         child: _ScheduleTimeField(
                           label: 'To',
-                          time: _fmt(selectedDay.breakEndHour!,
-                              selectedDay.breakEndMinute!),
+                          time: _fmt(
+                            selectedDay.breakEndHour!,
+                            selectedDay.breakEndMinute!,
+                          ),
                           onTap: () => _pickTime(
                             context,
                             selectedDay.breakEndHour!,
@@ -597,9 +766,7 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 18),
-                        onPressed: () => ref
-                            .read(blockedSlotsProvider.notifier)
-                            .removeBlock(b.id),
+                        onPressed: () => _removeBlock(b.id),
                       ),
                     ],
                   ),
@@ -607,10 +774,10 @@ class _WorkingHoursScreenState extends ConsumerState<WorkingHoursScreen> {
               ),
           const SizedBox(height: 12),
           AppButton(
-            label: 'Save Changes',
+            label: _savingHours ? 'Saving...' : 'Save Changes',
             icon: Icons.check,
             height: 52,
-            onPressed: () => showToast(context, 'Availability updated.'),
+            onPressed: _savingHours ? null : _saveWorkingHours,
           ),
         ],
       ),
@@ -636,8 +803,8 @@ class _WeekdayChip extends StatelessWidget {
       color: selected
           ? AppColors.primary
           : working
-              ? AppColors.successBg
-              : AppColors.panel,
+          ? AppColors.successBg
+          : AppColors.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
@@ -687,36 +854,35 @@ class _ScheduleTimeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.white.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-            child: Row(
-              children: [
-                const Icon(Icons.access_time,
-                    size: 18, color: AppColors.primary),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: AppText.caption),
-                      Text(
-                        time,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.title,
-                      ),
-                    ],
+    color: Colors.white.withValues(alpha: 0.7),
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        child: Row(
+          children: [
+            const Icon(Icons.access_time, size: 18, color: AppColors.primary),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppText.caption),
+                  Text(
+                    time,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title,
                   ),
-                ),
-                const Icon(Icons.keyboard_arrow_down, color: AppColors.primary),
-              ],
+                ],
+              ),
             ),
-          ),
+            const Icon(Icons.keyboard_arrow_down, color: AppColors.primary),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

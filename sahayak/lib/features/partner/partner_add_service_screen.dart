@@ -207,7 +207,7 @@ class _PartnerAddServiceScreenState
                       Expanded(
                         child: Text(
                           'Customers pay you directly after service. '
-                          'No platform commission is charged.',
+                          'Customer service payment details are separate from subscription plans.',
                           style: AppText.caption,
                         ),
                       ),

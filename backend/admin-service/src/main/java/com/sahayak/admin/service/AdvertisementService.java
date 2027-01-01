@@ -88,7 +88,8 @@ public class AdvertisementService {
         Advertisement ad = find(id);
         AdvertisementData current = new AdvertisementData(ad.getTitle(), ad.getSubtitle(), ad.getImageUrl(),
                 ad.getButtonText(), ad.getTargetType(), ad.getTargetUrl(), ad.getPositions(),
-                ad.getPriority(), ad.getDisplayOrder(), enabled, ad.getStartsAt(), ad.getEndsAt());
+                ad.getPriority(), ad.getDisplayOrder(), enabled, ad.getStartsAt(), ad.getEndsAt(),
+                ad.getImageWidth(), ad.getImageHeight(), ad.getBackgroundColor(), ad.getObjectFit());
         ad.update(current, admin.id(), Instant.now());
         log(admin, enabled ? "ADVERTISEMENT_ENABLED" : "ADVERTISEMENT_DISABLED", id,
                 enabled ? "Advertisement enabled" : "Advertisement disabled");
@@ -125,13 +126,15 @@ public class AdvertisementService {
         return new AdvertisementData(cleanRequired(request.title()), clean(request.subtitle()),
                 validateImageUrl(request.imageUrl()), clean(request.buttonText()), targetType, targetUrl,
                 writePositions(positions), request.priority(), request.displayOrder(), request.enabled(),
-                request.startsAt(), request.endsAt());
+                request.startsAt(), request.endsAt(), request.imageWidth(), request.imageHeight(),
+                clean(request.backgroundColor()), clean(request.objectFit()));
     }
 
     private AdvertisementDto dto(Advertisement ad) {
         return new AdvertisementDto(ad.getId(), ad.getTitle(), ad.getSubtitle(), ad.getImageUrl(),
                 ad.getButtonText(), ad.getTargetType(), ad.getTargetUrl(), readPositions(ad.getPositions()),
                 ad.getPriority(), ad.getDisplayOrder(), ad.isEnabled(), ad.getStartsAt(), ad.getEndsAt(),
+                ad.getImageWidth(), ad.getImageHeight(), ad.getBackgroundColor(), ad.getObjectFit(),
                 ad.getImpressions(), ad.getClicks(), ad.getVersion(), ad.getCreatedAt(), ad.getUpdatedAt());
     }
 

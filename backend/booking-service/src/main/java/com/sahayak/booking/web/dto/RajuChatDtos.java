@@ -15,9 +15,14 @@ public final class RajuChatDtos {
             @NotBlank @Size(max = 4000) String message,
             @Size(max = 7_000_000) String imageBase64,
             @Pattern(regexp = "image/(jpeg|png)") String imageMimeType,
+            @Pattern(regexp = "en|hi|hi-Latn|kn") String languageCode,
             @Size(max = 8) List<@Valid ConversationTurn> history) {
         public ChatRequest(String message, String imageBase64, String imageMimeType) {
-            this(message, imageBase64, imageMimeType, null);
+            this(message, imageBase64, imageMimeType, null, null);
+        }
+        public ChatRequest(String message, String imageBase64, String imageMimeType,
+                           List<ConversationTurn> history) {
+            this(message, imageBase64, imageMimeType, null, history);
         }
     }
 

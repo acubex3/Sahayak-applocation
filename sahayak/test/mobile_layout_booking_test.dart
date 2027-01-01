@@ -133,6 +133,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('home removes the ad slot when no customer ads are published', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userProfileProvider.overrideWith(_Profile.new),
+          categoriesProvider.overrideWith(
+            (ref) async => const <ServiceCategory>[],
+          ),
+          sahayaksProvider(null).overrideWith((ref) async => const <Sahayak>[]),
+          unreadNotificationsCountProvider.overrideWith((ref) => 0),
+          homeBannersProvider.overrideWith(_EmptyHomeBanners.new),
+          advertisementsProvider.overrideWith(
+            (ref, position) async => const <AdvertisementConfig>[],
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: UserHomeScreen())),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Nearby Sahayaks'), findsOneWidget);
+    expect(find.byType(AspectRatio), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('smaller carousel fits its text at larger font sizes',
       (tester) async {
     tester.view.physicalSize = const Size(320, 800);
@@ -248,7 +282,10 @@ void main() {
 
     expect(find.text('₹450'), findsWidgets);
     expect(
-        tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
+        tester
+            .widget<AppButton>(find.byType(AppButton))
+            .onPressed,
+        isNotNull);
     expect(tester.takeException(), isNull);
   });
 

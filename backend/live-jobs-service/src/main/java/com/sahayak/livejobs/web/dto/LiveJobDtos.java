@@ -75,7 +75,8 @@ public final class LiveJobDtos {
             Instant expiresAt,
             Instant createdAt,
             boolean promotionalAccess,
-            String customCategory) {
+            String customCategory,
+            boolean viewerIsOwner) {
     }
 
     public record MyPostedJobsDto(List<LiveJobDto> jobs, long totalPosted, long activeJobs,
@@ -147,5 +148,11 @@ public final class LiveJobDtos {
     }
 
     public record ReportReceipt(UUID id, Instant createdAt) {
+    }
+
+    public record BlockRequest(UUID targetUserId) {
+    }
+
+    public record BlockedUserDto(UUID id, String name, Instant blockedAt) {
     }
 }

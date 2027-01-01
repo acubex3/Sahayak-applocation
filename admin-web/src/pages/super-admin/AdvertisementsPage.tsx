@@ -30,6 +30,10 @@ interface Advertisement {
   enabled: boolean;
   startsAt: string | null;
   endsAt: string | null;
+  imageWidth: number | null;
+  imageHeight: number | null;
+  backgroundColor: string | null;
+  objectFit: 'cover' | 'contain' | 'fill' | 'none' | null;
   impressions: number;
   clicks: number;
 }
@@ -47,6 +51,10 @@ interface AdvertisementForm {
   enabled: boolean;
   startsAt: string;
   endsAt: string;
+  imageWidth: number;
+  imageHeight: number;
+  backgroundColor: string;
+  objectFit: 'cover' | 'contain' | 'fill' | 'none';
 }
 
 const emptyForm = (): AdvertisementForm => ({
@@ -62,6 +70,10 @@ const emptyForm = (): AdvertisementForm => ({
   enabled: false,
   startsAt: '',
   endsAt: '',
+  imageWidth: 720,
+  imageHeight: 360,
+  backgroundColor: '#FFFFFF',
+  objectFit: 'cover',
 });
 
 function localDateTime(value: string | null) {
@@ -117,6 +129,10 @@ export function AdvertisementsPage() {
       enabled: ad.enabled,
       startsAt: localDateTime(ad.startsAt),
       endsAt: localDateTime(ad.endsAt),
+      imageWidth: ad.imageWidth || 720,
+      imageHeight: ad.imageHeight || 360,
+      backgroundColor: ad.backgroundColor || '#FFFFFF',
+      objectFit: ad.objectFit || 'cover',
     });
   };
 
@@ -224,7 +240,19 @@ export function AdvertisementsPage() {
                 <button className="text-xs text-gray-500" onClick={() => setPreviewId(null)}>Close</button>
               </div>
               <div className="mt-2 overflow-hidden rounded-xl border bg-white">
-                {preview.imageUrl && <img className="h-40 w-full object-cover" src={imageUrl(preview.imageUrl)} alt="" />}
+                {preview.imageUrl && (
+                  <div style={{ backgroundColor: preview.backgroundColor || '#FFFFFF' }} className="flex w-full justify-center overflow-hidden rounded-lg">
+                    <img
+                      src={imageUrl(preview.imageUrl)}
+                      alt=""
+                      style={{
+                        width: '100%',
+                        height: Math.min(preview.imageHeight || 360, 160),
+                        objectFit: preview.objectFit || 'cover',
+                      }}
+                    />
+                  </div>
+                )}
                 <div className="p-4">
                   <h3 className="font-semibold">{preview.title}</h3>
                   {preview.subtitle && <p className="mt-1 text-sm text-gray-600">{preview.subtitle}</p>}
@@ -241,6 +269,16 @@ export function AdvertisementsPage() {
           <Input placeholder="Subtitle" value={form.subtitle} onChange={(event) => update('subtitle', event.target.value)} />
           <label className="block text-xs">Banner image (JPEG, PNG or WebP, max 5 MB; compressed on upload)<input className="mt-1 block w-full text-xs" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0])} /></label>
           <Input placeholder="Or image HTTPS URL" value={form.imageUrl} onChange={(event) => update('imageUrl', event.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs">Image width (px)<input className="mt-1 h-10 w-full rounded-lg border px-3 text-sm" type="number" min={100} max={2048} value={form.imageWidth} onChange={(event) => update('imageWidth', Number(event.target.value))} /></label>
+            <label className="text-xs">Image height (px)<input className="mt-1 h-10 w-full rounded-lg border px-3 text-sm" type="number" min={100} max={2048} value={form.imageHeight} onChange={(event) => update('imageHeight', Number(event.target.value))} /></label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs">Background color<input className="mt-1 h-10 w-full rounded-lg border p-1" type="color" value={form.backgroundColor} onChange={(event) => update('backgroundColor', event.target.value.toUpperCase())} /></label>
+            <label className="text-xs">Image fit<select className="mt-1 h-10 w-full rounded-lg border px-3 text-sm" value={form.objectFit} onChange={(event) => update('objectFit', event.target.value)}>
+              {(['cover', 'contain', 'fill', 'none'] as const).map((fit) => <option key={fit} value={fit}>{fit}</option>)}
+            </select></label>
+          </div>
           <Input placeholder="Optional CTA button text" value={form.buttonText} onChange={(event) => update('buttonText', event.target.value)} />
           <div className="grid grid-cols-2 gap-3">
             <select className="h-10 rounded-lg border px-3 text-sm" value={form.targetType} onChange={(event) => update('targetType', event.target.value)}>

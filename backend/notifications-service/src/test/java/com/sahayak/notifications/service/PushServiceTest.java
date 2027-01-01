@@ -2,6 +2,7 @@ package com.sahayak.notifications.service;
 
 import com.sahayak.notifications.domain.DeviceToken;
 import com.sahayak.notifications.domain.DeviceTokenRepository;
+import com.sahayak.notifications.domain.NotificationKind;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -28,7 +29,7 @@ class PushServiceTest {
         when(tokens.findByUserIdIn(List.of(userId))).thenReturn(List.of(device));
 
         PushService.DeliverySummary result = new PushService(tokens, "")
-                .sendToUsers(List.of(userId), "Title", "Message");
+                .sendToUsers(List.of(userId), NotificationKind.UPDATE, "Title", "Message");
 
         assertEquals(false, result.configured());
         assertEquals(1, result.devices());

@@ -21,8 +21,13 @@ import 'common.dart';
 // ----------------------------------------------------------- Promo banner
 
 class BannerSlide {
-  const BannerSlide(this.tag, this.titleLight, this.titleWhite, this.subtitle,
-      {this.config});
+  const BannerSlide(
+    this.tag,
+    this.titleLight,
+    this.titleWhite,
+    this.subtitle, {
+    this.config,
+  });
   final String tag;
   final String titleLight;
   final String titleWhite;
@@ -30,12 +35,12 @@ class BannerSlide {
   final HomeBannerConfig? config;
 
   factory BannerSlide.fromConfig(HomeBannerConfig config) => BannerSlide(
-        config.tagText ?? '',
-        config.headlineLine1,
-        config.headlineLine2 ?? '',
-        config.subtitle ?? '',
-        config: config,
-      );
+    config.tagText ?? '',
+    config.headlineLine1,
+    config.headlineLine2 ?? '',
+    config.subtitle ?? '',
+    config: config,
+  );
 }
 
 const List<BannerSlide> kBannerSlides = [
@@ -49,7 +54,7 @@ const List<BannerSlide> kBannerSlides = [
     'Verified Sahayaks',
     'Trusted help',
     'at your doorstep',
-    'Every Sahayak is identity-checked and rated by real customers.',
+    'Sahayak profiles include verification and customer ratings.',
   ),
   BannerSlide(
     'Transparent Rates',
@@ -109,15 +114,16 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
     _timer?.cancel();
     _timerInterval = seconds;
     _timer = Timer.periodic(Duration(seconds: seconds), (_) {
-      final current =
-          ref.read(homeBannersProvider(widget.targeting)).valueOrNull;
+      final current = ref
+          .read(homeBannersProvider(widget.targeting))
+          .valueOrNull;
       final slides = current == null || current.isEmpty
           ? widget.slides ?? kBannerSlides
           : current.map(BannerSlide.fromConfig).toList();
       if (slides.length < 2 || !_controller.hasClients) return;
       final animation =
           slides[_page.clamp(0, slides.length - 1)].config?.animationConfig ??
-              const <String, dynamic>{};
+          const <String, dynamic>{};
       if (animation['autoplay'] == false) return;
       final loop = animation['loop'] != false;
       if (!loop && _page >= slides.length - 1) return;
@@ -142,7 +148,7 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
   Widget build(BuildContext context) {
     final remote =
         ref.watch(homeBannersProvider(widget.targeting)).valueOrNull ??
-            const [];
+        const [];
     final slides = remote.isNotEmpty
         ? remote.map(BannerSlide.fromConfig).toList()
         : widget.slides ?? kBannerSlides;
@@ -154,7 +160,7 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
     }
     final currentAnimation =
         slides[_page.clamp(0, slides.length - 1)].config?.animationConfig ??
-            const <String, dynamic>{};
+        const <String, dynamic>{};
     final interval = currentAnimation['intervalSeconds'];
     _startTimer(interval is num ? interval.toInt().clamp(2, 60) : 5);
     final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
@@ -162,18 +168,22 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
       height: 180 + (textScale - 1) * 300,
       decoration: BoxDecoration(
         color: _backgroundColor(slides[_page.clamp(0, slides.length - 1)]),
-        gradient:
-            _backgroundGradient(slides[_page.clamp(0, slides.length - 1)]),
+        gradient: _backgroundGradient(
+          slides[_page.clamp(0, slides.length - 1)],
+        ),
         borderRadius: BorderRadius.circular(
-            _radius(slides[_page.clamp(0, slides.length - 1)])),
+          _radius(slides[_page.clamp(0, slides.length - 1)]),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          if (_resolveImageUrl(slides[_page.clamp(0, slides.length - 1)]
-                      .config
-                      ?.backgroundImageUrl ??
-                  '')
+          if (_resolveImageUrl(
+                slides[_page.clamp(0, slides.length - 1)]
+                        .config
+                        ?.backgroundImageUrl ??
+                    '',
+              )
               case final imageUrl when imageUrl.isNotEmpty)
             Positioned.fill(
               child: CachedNetworkImage(
@@ -216,9 +226,9 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
               final slide = slides[i];
               final fade =
                   slide.config?.animationConfig['transition'] == 'fade';
-              final hasForeground =
-                  _resolveImageUrl(slide.config?.foregroundImageUrl ?? '')
-                      .isNotEmpty;
+              final hasForeground = _resolveImageUrl(
+                slide.config?.foregroundImageUrl ?? '',
+              ).isNotEmpty;
               return AnimatedOpacity(
                 opacity: !fade || i == _page ? 1 : 0,
                 duration: const Duration(milliseconds: 350),
@@ -228,7 +238,11 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
                       : () => _openBanner(context, slide.config!),
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                        16, 14, hasForeground ? 120 : 16, 30),
+                      16,
+                      14,
+                      hasForeground ? 120 : 16,
+                      30,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -351,7 +365,9 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
                 : Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(12),
@@ -367,8 +383,11 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
                               height: 7,
                               decoration: BoxDecoration(
                                 color: i == _page
-                                    ? _indicatorColor(currentAnimation,
-                                        'activeDotColor', Colors.white)
+                                    ? _indicatorColor(
+                                        currentAnimation,
+                                        'activeDotColor',
+                                        Colors.white,
+                                      )
                                     : _indicatorColor(
                                         currentAnimation,
                                         'inactiveDotColor',
@@ -472,18 +491,18 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
   }
 
   IconData? _bannerIcon(Object? value) => switch (value) {
-        'location' => Icons.location_on,
-        'verified' => Icons.verified,
-        'star' => Icons.star,
-        'bolt' => Icons.bolt,
-        'home' => Icons.home,
-        'tools' => Icons.handyman,
-        'cleaning' => Icons.cleaning_services,
-        'water' => Icons.water_drop,
-        'electric' => Icons.electric_bolt,
-        'check' => Icons.check_circle,
-        _ => null,
-      };
+    'location' => Icons.location_on,
+    'verified' => Icons.verified,
+    'star' => Icons.star,
+    'bolt' => Icons.bolt,
+    'home' => Icons.home,
+    'tools' => Icons.handyman,
+    'cleaning' => Icons.cleaning_services,
+    'water' => Icons.water_drop,
+    'electric' => Icons.electric_bolt,
+    'check' => Icons.check_circle,
+    _ => null,
+  };
 
   Widget _entryAnimation(BannerSlide slide, String key, Widget child) {
     final raw = slide.config?.animationConfig['entry'];
@@ -492,8 +511,12 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
     final settings = specific is Map ? specific : raw;
     final type = settings['type'];
     if (type == null || type == 'none') return child;
-    final duration =
-        _boundedNumber(settings['durationMs'], 350, 50, 5000).round();
+    final duration = _boundedNumber(
+      settings['durationMs'],
+      350,
+      50,
+      5000,
+    ).round();
     final delay = _boundedNumber(settings['delayMs'], 0, 0, 5000).round();
     final total = duration + delay;
     final delayFraction = delay / total;
@@ -517,10 +540,10 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
         };
         final scale = type == 'zoom' || type == 'bounce'
             ? 0.7 +
-                0.3 *
-                    (type == 'bounce'
-                        ? Curves.bounceOut.transform(progress)
-                        : progress)
+                  0.3 *
+                      (type == 'bounce'
+                          ? Curves.bounceOut.transform(progress)
+                          : progress)
             : 1.0;
         return Opacity(
           opacity: type == 'fade' ? progress : 1,
@@ -535,19 +558,23 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
   }
 
   double _boundedNumber(
-      Object? value, double fallback, double min, double max) {
+    Object? value,
+    double fallback,
+    double min,
+    double max,
+  ) {
     if (value is! num || !value.toDouble().isFinite) return fallback;
     return value.toDouble().clamp(min, max);
   }
 
   Curve _curve(Object? value) => switch (value) {
-        'linear' => Curves.linear,
-        'easeIn' => Curves.easeIn,
-        'easeInOut' => Curves.easeInOut,
-        'bounce' => Curves.bounceOut,
-        'elastic' => Curves.elasticOut,
-        _ => Curves.easeOut,
-      };
+    'linear' => Curves.linear,
+    'easeIn' => Curves.easeIn,
+    'easeInOut' => Curves.easeInOut,
+    'bounce' => Curves.bounceOut,
+    'elastic' => Curves.elasticOut,
+    _ => Curves.easeOut,
+  };
 
   TextAlign? _textAlignment(BannerSlide slide, String key) {
     final text = slide.config?.styleConfig['text'];
@@ -565,8 +592,7 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
     Map<String, dynamic> animation,
     String key,
     Color fallback,
-  ) =>
-      _parseColor(animation[key]) ?? fallback;
+  ) => _parseColor(animation[key]) ?? fallback;
 
   Color? _backgroundColor(BannerSlide slide) {
     if (slide.config?.styleConfig['backgroundType'] == 'solid') {
@@ -609,7 +635,8 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
     final color = _parseColor(config['overlayColor']) ?? Colors.transparent;
     final opacity = config['overlayOpacity'];
     return color.withValues(
-        alpha: opacity is num ? opacity.toDouble().clamp(0, 1) : 0);
+      alpha: opacity is num ? opacity.toDouble().clamp(0, 1) : 0,
+    );
   }
 
   TextStyle _textStyle(BannerSlide slide, String key, TextStyle fallback) {
@@ -657,15 +684,20 @@ class _PromoBannerState extends ConsumerState<PromoBanner>
         resolved.userInfo.isNotEmpty ||
         (resolved.scheme != 'https' &&
             !(resolved.scheme == 'http' &&
-                const {'localhost', '127.0.0.1', '10.0.2.2'}
-                    .contains(resolved.host)))) {
+                const {
+                  'localhost',
+                  '127.0.0.1',
+                  '10.0.2.2',
+                }.contains(resolved.host)))) {
       return '';
     }
     return resolved.toString();
   }
 
   Future<void> _openBanner(
-      BuildContext context, HomeBannerConfig banner) async {
+    BuildContext context,
+    HomeBannerConfig banner,
+  ) async {
     final target = banner.targetUrl;
     switch (banner.tapAction) {
       case 'CATEGORY':
@@ -821,7 +853,10 @@ class NearbySahayakRow extends StatelessWidget {
       child: Row(
         children: [
           AvatarCircle(
-              name: sahayak.name, size: 44, photoPath: sahayak.photoPath),
+            name: sahayak.name,
+            size: 44,
+            photoPath: sahayak.photoPath,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -855,8 +890,8 @@ class NearbySahayakRow extends StatelessWidget {
                   sahayak.online
                       ? 'Online'
                       : sahayak.lastSeenAt == null
-                          ? 'Last seen recently'
-                          : 'Last seen ${_presenceTime(sahayak.lastSeenAt!)}',
+                      ? 'Last seen recently'
+                      : 'Last seen ${_presenceTime(sahayak.lastSeenAt!)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -909,7 +944,10 @@ class SahayakCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AvatarCircle(
-                  name: sahayak.name, size: 46, photoPath: sahayak.photoPath),
+                name: sahayak.name,
+                size: 46,
+                photoPath: sahayak.photoPath,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -941,8 +979,8 @@ class SahayakCard extends StatelessWidget {
                       sahayak.online
                           ? 'Online'
                           : sahayak.lastSeenAt == null
-                              ? 'Availability unknown'
-                              : 'Last seen ${_presenceTime(sahayak.lastSeenAt!)}',
+                          ? 'Availability unknown'
+                          : 'Last seen ${_presenceTime(sahayak.lastSeenAt!)}',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -980,8 +1018,9 @@ class SahayakCard extends StatelessWidget {
                         child: Icon(
                           isFavourite ? Icons.favorite : Icons.favorite_border,
                           size: 20,
-                          color:
-                              isFavourite ? AppColors.error : AppColors.muted,
+                          color: isFavourite
+                              ? AppColors.error
+                              : AppColors.muted,
                         ),
                       ),
                     ),

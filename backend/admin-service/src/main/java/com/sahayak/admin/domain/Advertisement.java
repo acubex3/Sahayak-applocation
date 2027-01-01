@@ -56,6 +56,18 @@ public class Advertisement {
     @Column(name = "ends_at")
     private Instant endsAt;
 
+    @Column(name = "image_width")
+    private Integer imageWidth;
+
+    @Column(name = "image_height")
+    private Integer imageHeight;
+
+    @Column(name = "background_color", length = 16)
+    private String backgroundColor;
+
+    @Column(name = "object_fit", length = 16)
+    private String objectFit;
+
     @Column(nullable = false)
     private long impressions;
 
@@ -99,6 +111,10 @@ public class Advertisement {
         enabled = data.enabled();
         startsAt = data.startsAt();
         endsAt = data.endsAt();
+        imageWidth = data.imageWidth();
+        imageHeight = data.imageHeight();
+        backgroundColor = data.backgroundColor();
+        objectFit = data.objectFit();
         updatedBy = adminId;
         updatedAt = now;
     }
@@ -115,6 +131,10 @@ public class Advertisement {
             int displayOrder,
             boolean enabled,
             Instant startsAt,
-            Instant endsAt) {
+            Instant endsAt,
+            Integer imageWidth,
+            Integer imageHeight,
+            String backgroundColor,
+            String objectFit) {
     }
 }

@@ -129,6 +129,7 @@ public class PartnerAdminService {
 
     @Transactional
     public void erase(AdminPrincipal admin, UUID partnerId) {
+        listings.unpublish(partnerId.toString());
         partners.erase(partnerId);
         record(admin, "PARTNER_ERASED", partnerId, "Personal account data erased");
     }

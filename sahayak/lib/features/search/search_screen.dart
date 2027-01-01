@@ -74,13 +74,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final matchedCategories = q.isEmpty
         ? <ServiceCategory>[]
         : allCategories
-            .where(
-              (c) =>
-                  c.isActive &&
-                  (c.name.toLowerCase().contains(q) ||
-                      c.description.toLowerCase().contains(q)),
-            )
-            .toList();
+              .where(
+                (c) =>
+                    c.isActive &&
+                    (c.name.toLowerCase().contains(q) ||
+                        c.description.toLowerCase().contains(q)),
+              )
+              .toList();
 
     final matchedSahayaks = q.isEmpty
         ? <Sahayak>[]
@@ -121,7 +121,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             const HomeTopBar(),
             const SizedBox(height: 12),
           ],
-          // Search field with an explicit close action.
+          // Search is a tab: keep only the search field, not a redundant close button.
           Row(
             children: [
               Expanded(
@@ -144,13 +144,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           onPressed: () => setState(_query.clear),
                         ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              CircleIconButton(
-                icon: Icons.close,
-                size: 44,
-                semanticLabel: 'Close Search',
-                onTap: _closeSearch,
               ),
             ],
           ),
@@ -253,7 +246,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               context,
                               () => ref
                                   .read(paginatedCategoriesProvider.notifier)
-                                  .loadMore()),
+                                  .loadMore(),
+                            ),
                     ),
                   ],
                 ],

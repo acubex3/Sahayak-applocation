@@ -28,7 +28,6 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
   final _mobile = TextEditingController();
   final _email = TextEditingController();
   final _address = TextEditingController();
-  final _location = TextEditingController();
   String? _photoPath;
   bool _clearPhoto = false;
   bool _saving = false;
@@ -45,7 +44,6 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
     _mobile.text = p.mobile;
     _email.text = p.email;
     _address.text = p.address;
-    _location.text = p.locationLabel;
     _photoPath = p.photoPath;
     _latitude = p.latitude;
     _longitude = p.longitude;
@@ -57,7 +55,6 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
     _mobile.dispose();
     _email.dispose();
     _address.dispose();
-    _location.dispose();
     super.dispose();
   }
 
@@ -196,7 +193,6 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
           mobile: mobile,
           email: _email.text.trim(),
           address: _address.text.trim(),
-          locationLabel: _location.text.trim(),
           latitude: _latitude,
           longitude: _longitude,
           photoPath: _photoPath,
@@ -327,21 +323,13 @@ class _EditUserProfileScreenState extends ConsumerState<EditUserProfileScreen> {
                   validator: (v) => Validators.required(v, 'Address'),
                 ),
                 const SizedBox(height: 10),
-                AppTextField(
-                  hint: 'Neighbourhood / City',
-                  icon: Icons.location_on_outlined,
-                  controller: _location,
-                  validator: (v) => Validators.required(v, 'Location'),
-                  suffix: _locating
-                      ? const Padding(
-                          padding: EdgeInsets.all(14),
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : DetectPill(onTap: _detectLocation),
+                AppButton(
+                  label: _locating
+                      ? 'Getting location...'
+                      : 'Use current location',
+                  icon: Icons.my_location,
+                  variant: AppButtonVariant.outline,
+                  onPressed: _locating ? null : _detectLocation,
                 ),
                 const SizedBox(height: 20),
                 AppButton(

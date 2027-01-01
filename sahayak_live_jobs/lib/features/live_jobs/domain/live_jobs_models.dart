@@ -144,6 +144,7 @@ class LiveJob {
   final String startDateLabel;
   final String dateRangeLabel;
   final String workingHoursLabel;
+  final bool isOwner;
 
   const LiveJob({
     required this.id,
@@ -181,6 +182,7 @@ class LiveJob {
     required this.startDateLabel,
     required this.dateRangeLabel,
     required this.workingHoursLabel,
+    this.isOwner = false,
   });
 
   int get remainingVacancies =>
@@ -191,6 +193,18 @@ class LiveJob {
       status == LiveJobStatus.inProgress ||
       status == LiveJobStatus.completed ||
       remainingVacancies == 0;
+}
+
+class BlockedLiveJobsUser {
+  const BlockedLiveJobsUser({
+    required this.id,
+    required this.name,
+    required this.blockedAt,
+  });
+
+  final String id;
+  final String name;
+  final DateTime blockedAt;
 }
 
 class MyPostedJobsSummary {

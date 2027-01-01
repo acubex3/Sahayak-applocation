@@ -82,9 +82,7 @@ class PartnerListingBanner extends ConsumerWidget {
                     .post(ApiEndpoints.acceptMyListing);
                 ref.invalidate(partnerListingStatusProvider);
               } on AppException catch (e) {
-                messenger.showSnackBar(
-                  SnackBar(content: Text(e.message)),
-                );
+                messenger.showSnackBar(SnackBar(content: Text(e.message)));
                 return;
               }
               try {
@@ -95,8 +93,10 @@ class PartnerListingBanner extends ConsumerWidget {
               } on AppException catch (e) {
                 messenger.showSnackBar(
                   SnackBar(
-                      content: Text(
-                          'Listing is live, but booking setup failed: ${e.message}')),
+                    content: Text(
+                      'Listing is live, but booking setup failed: ${e.message}',
+                    ),
+                  ),
                 );
               }
             },
@@ -115,8 +115,9 @@ class PartnerHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final profile = ref.watch(sahayakProfileProvider).valueOrNull;
-    final ratingSummary =
-        session.id.isEmpty ? null : ref.watch(sahayakProvider(session.id));
+    final ratingSummary = session.id.isEmpty
+        ? null
+        : ref.watch(sahayakProvider(session.id));
     final all = ref.watch(partnerBookingsProvider);
     final loadState = ref.watch(bookingLoadStateProvider);
     final store = ref.read(bookingStoreProvider.notifier);
@@ -124,10 +125,9 @@ class PartnerHomeScreen extends ConsumerWidget {
     final now = DateTime.now();
 
     final requests = all.where((b) => b.status.isPending).toList();
-    final schedule = all
-        .where((b) => b.status.isAccepted || b.status.isActive)
-        .toList()
-      ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    final schedule =
+        all.where((b) => b.status.isAccepted || b.status.isActive).toList()
+          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
     final doneToday = all
         .where(
           (b) =>
@@ -136,8 +136,9 @@ class PartnerHomeScreen extends ConsumerWidget {
               sameDay(b.completedAt!, now),
         )
         .toList();
-    final totalCompleted =
-        all.where((b) => b.status == BookingStatus.completed).length;
+    final totalCompleted = all
+        .where((b) => b.status == BookingStatus.completed)
+        .length;
     final todayEarnings = doneToday.fold<int>(0, (a, b) => a + b.finalAmount);
     final newRequest = requests.isEmpty ? null : requests.first;
 
@@ -240,11 +241,15 @@ class PartnerHomeScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _stat(bookingsUnavailable ? '--' : rupees(todayEarnings),
-                      'Today',
-                      mono: true),
-                  _stat(bookingsUnavailable ? '--' : '$totalCompleted',
-                      'Bookings Done'),
+                  _stat(
+                    bookingsUnavailable ? '--' : rupees(todayEarnings),
+                    'Today',
+                    mono: true,
+                  ),
+                  _stat(
+                    bookingsUnavailable ? '--' : '$totalCompleted',
+                    'Bookings Done',
+                  ),
                   _stat(_ratingLabel(ratingSummary), 'Rating'),
                 ],
               ),
@@ -260,7 +265,7 @@ class PartnerHomeScreen extends ConsumerWidget {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Customers pay you directly for bookings. SAHAYAK does not collect a commission.',
+                  'Customers pay you directly for bookings.',
                   style: AppText.caption,
                 ),
               ),
@@ -280,13 +285,14 @@ class PartnerHomeScreen extends ConsumerWidget {
                   icon: Icons.bolt,
                 )
               : (requests.length > 1
-                  ? Tag('${requests.length} waiting', bg: AppColors.chip)
-                  : null),
+                    ? Tag('${requests.length} waiting', bg: AppColors.chip)
+                    : null),
         ),
         if (loadState.hasError)
           ErrorState(
-              error: loadState.error!,
-              onRetry: () => runBookingAction(context, store.refresh))
+            error: loadState.error!,
+            onRetry: () => runBookingAction(context, store.refresh),
+          )
         else if (loadState.isLoading && all.isEmpty)
           const Center(child: CircularProgressIndicator())
         else if (newRequest == null)
@@ -377,28 +383,28 @@ class PartnerHomeScreen extends ConsumerWidget {
   }
 
   Widget _stat(String value, String label, {bool mono = false}) => Expanded(
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: mono
-                  ? AppText.mono(
-                      size: 16,
-                      color: Colors.white,
-                      weight: FontWeight.w800,
-                    )
-                  : const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 10.5, color: Color(0xFFDDEFD8)),
-            ),
-          ],
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: mono
+              ? AppText.mono(
+                  size: 16,
+                  color: Colors.white,
+                  weight: FontWeight.w800,
+                )
+              : const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 10.5, color: Color(0xFFDDEFD8)),
+        ),
+      ],
+    ),
+  );
 }

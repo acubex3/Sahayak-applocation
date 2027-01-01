@@ -136,6 +136,10 @@ public class Sahayak {
         this.listingStatus = ListingStatus.ACTIVE;
     }
 
+    public void markDeleted() {
+        this.listingStatus = ListingStatus.DELETED;
+    }
+
     public void heartbeat(Instant now) {
         this.lastSeenAt = now;
     }

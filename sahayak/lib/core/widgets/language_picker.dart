@@ -6,10 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'common.dart';
 
-Future<void> showLanguageSheet(
-  BuildContext context,
-  WidgetRef ref,
-) async {
+Future<void> showLanguageSheet(BuildContext context, WidgetRef ref) async {
   await Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
@@ -33,14 +30,10 @@ class _LanguageSelectionScreen extends ConsumerWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 19,
-            color: AppColors.text,
-          ),
+        leading: CircleIconButton(
+          icon: Icons.chevron_left,
+          semanticLabel: 'Back',
+          onTap: () => Navigator.pop(context),
         ),
         title: const Text(
           'Language',
@@ -73,16 +66,19 @@ class _LanguageSelectionScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 22),
-            for (final language in supportedLanguages.where(
-              (language) => language.code != 'hi-Latn',
-            )) ...[
+
+            // Language options
+            for (final language in supportedLanguages) ...[
               _LanguageCard(
                 name: language.nativeName,
                 subtitle: language.code == 'en' ? null : language.name,
                 selected: language.code == current,
                 onTap: () async {
                   await ref.read(languageProvider.notifier).set(language.code);
-                  if (context.mounted) Navigator.pop(context);
+
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                  }
                 },
               ),
               const SizedBox(height: 10),
@@ -156,9 +152,7 @@ class _LanguageCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Icon(
-                selected
-                    ? Icons.check_circle_rounded
-                    : Icons.circle_outlined,
+                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 size: 21,
                 color: selected ? AppColors.primary : AppColors.border,
               ),
@@ -172,18 +166,21 @@ class _LanguageCard extends StatelessWidget {
 
 /// Menu row that opens the language picker.
 class LanguageMenuRow extends ConsumerWidget {
-  const LanguageMenuRow({
-    super.key,
-    this.showDivider = true,
-  });
+  const LanguageMenuRow({super.key, this.showDivider = true});
 
   final bool showDivider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final code = ref.watch(languageProvider);
+
     final name = supportedLanguages
-        .firstWhere((language) => language.code == code)
+        .firstWhere(
+          (language) => language.code == code,
+          orElse: () => code == 'hi-Latn'
+              ? const AppLanguage('hi-Latn', 'Hinglish', 'Hinglish')
+              : const AppLanguage('en', 'English', 'English'),
+        )
         .nativeName;
 
     return MenuRow(

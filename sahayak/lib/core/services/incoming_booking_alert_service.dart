@@ -18,9 +18,13 @@ class IncomingBookingAlertService {
     _active = true;
     try {
       await _player.setReleaseMode(ReleaseMode.loop);
-      await _player.setVolume(0.65);
+      await _player.setVolume(1.0);
       await _player.play(AssetSource('audio/incoming_booking.mp3'));
-      await Vibration.vibrate(pattern: [0, 500, 300, 500], repeat: 0);
+      await Vibration.vibrate(
+        pattern: [0, 800, 400, 800, 400, 800],
+        intensities: [0, 255, 0, 255, 0, 255],
+        repeat: 0,
+      );
     } catch (error, stackTrace) {
       debugPrint('Incoming booking alert could not start: $error\n$stackTrace');
       await stop();
@@ -39,7 +43,8 @@ class IncomingBookingAlertService {
       await Vibration.cancel();
     } catch (error, stackTrace) {
       debugPrint(
-          'Incoming booking vibration could not stop: $error\n$stackTrace');
+        'Incoming booking vibration could not stop: $error\n$stackTrace',
+      );
     }
   }
 }

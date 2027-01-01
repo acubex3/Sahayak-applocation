@@ -73,7 +73,7 @@ class _MyWorkScreenState extends ConsumerState<MyWorkScreen> {
                 children: [
                   LiveJobsCircleIconButton(
                     icon: Icons.arrow_back_rounded,
-                    onTap: () => context.pop(),
+                    onTap: () => popOrGoToLiveJobsDashboard(context),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(

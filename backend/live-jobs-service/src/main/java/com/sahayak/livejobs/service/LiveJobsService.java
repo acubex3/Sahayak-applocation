@@ -8,18 +8,21 @@ import com.sahayak.livejobs.client.CatalogueClient.SahayakProfile;
 import com.sahayak.livejobs.domain.AssignmentStatus;
 import com.sahayak.livejobs.domain.JobCategory;
 import com.sahayak.livejobs.domain.LiveJob;
+import com.sahayak.livejobs.domain.LiveJobBlock;
 import com.sahayak.livejobs.domain.LiveJobAssignment;
 import com.sahayak.livejobs.domain.LiveJobNotification;
 import com.sahayak.livejobs.domain.LiveJobReport;
 import com.sahayak.livejobs.domain.LiveJobStatus;
 import com.sahayak.livejobs.repository.JobCategoryRepository;
 import com.sahayak.livejobs.repository.LiveJobAssignmentRepository;
+import com.sahayak.livejobs.repository.LiveJobBlockRepository;
 import com.sahayak.livejobs.repository.LiveJobNotificationRepository;
 import com.sahayak.livejobs.repository.LiveJobRepository;
 import com.sahayak.livejobs.repository.LiveJobReportRepository;
 import com.sahayak.livejobs.security.AuthUser;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.ApplicantDto;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.BillingDto;
+import com.sahayak.livejobs.web.dto.LiveJobDtos.BlockedUserDto;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.CategoryDto;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.CreateJobRequest;
 import com.sahayak.livejobs.web.dto.LiveJobDtos.EarningsDto;
@@ -40,7 +43,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -56,6 +61,7 @@ public class LiveJobsService {
     private final LiveJobAssignmentRepository assignments;
     private final LiveJobNotificationRepository notifications;
     private final LiveJobReportRepository reports;
+    private final LiveJobBlockRepository blocks;
     private final AuthProfileClient authProfiles;
     private final CatalogueClient catalogue;
     private final LiveJobAccessGuard accessGuard;
@@ -64,13 +70,15 @@ public class LiveJobsService {
     public LiveJobsService(LiveJobRepository jobs, JobCategoryRepository categories,
                            LiveJobAssignmentRepository assignments,
                            LiveJobNotificationRepository notifications,
-                           LiveJobReportRepository reports, AuthProfileClient authProfiles,
+                           LiveJobReportRepository reports, LiveJobBlockRepository blocks,
+                           AuthProfileClient authProfiles,
                            CatalogueClient catalogue, LiveJobAccessGuard accessGuard, Clock clock) {
         this.jobs = jobs;
         this.categories = categories;
         this.assignments = assignments;
         this.notifications = notifications;
         this.reports = reports;
+        this.blocks = blocks;
         this.authProfiles = authProfiles;
         this.catalogue = catalogue;
         this.accessGuard = accessGuard;
@@ -86,6 +94,12 @@ public class LiveJobsService {
 
     @Transactional(readOnly = true)
     public List<LiveJobDto> discover(String search, String filter, int radiusKm, Double lat, Double lng) {
+        return discover(null, search, filter, radiusKm, lat, lng);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LiveJobDto> discover(AuthUser viewer, String search, String filter, int radiusKm,
+                                     Double lat, Double lng) {
         validateCoordinates(lat, lng);
         if (radiusKm < 1 || radiusKm > 500) {
             throw ApiException.badRequest("Search radius must be between 1 and 500 km");
@@ -99,18 +113,30 @@ public class LiveJobsService {
                 "ONE_DAY".equals(normalizedFilter) || "MULTIPLE_DAYS".equals(normalizedFilter)
                         ? normalizedFilter : null,
                 lat, lng, effectiveRadius, MAX_DISCOVERY_RESULTS);
+        Set<UUID> blockedUsers = viewer == null ? Set.of() : relatedBlockedUsers(viewer.id());
         return found.stream()
+                .filter(job -> !blockedUsers.contains(job.getClientId()))
                 .filter(job -> job.getAcceptedCount() < job.getTotalVacancies())
-                .map(job -> toJobDto(job, lat, lng, displayStatus(job), false))
+                .map(job -> toJobDto(job, lat, lng, displayStatus(job), false,
+                        viewer != null && viewer.id().equals(job.getClientId())))
                 .sorted((a, b) -> compareDistance(a.distanceKm(), b.distanceKm()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public LiveJobDto getJob(UUID id, Double lat, Double lng) {
+        return getJob(null, id, lat, lng);
+    }
+
+    @Transactional(readOnly = true)
+    public LiveJobDto getJob(AuthUser viewer, UUID id, Double lat, Double lng) {
         validateCoordinates(lat, lng);
         LiveJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("Live Work not found"));
-        return toJobDto(job, lat, lng, displayStatus(job), false);
+        if (viewer != null && relatedBlockedUsers(viewer.id()).contains(job.getClientId())) {
+            throw ApiException.notFound("Live Work not found");
+        }
+        return toJobDto(job, lat, lng, displayStatus(job), false,
+                viewer != null && viewer.id().equals(job.getClientId()));
     }
 
     public LiveJobDto create(AuthUser user, CreateJobRequest request) {
@@ -163,7 +189,7 @@ public class LiveJobsService {
             job.markPromotionalAccess();
         }
         jobs.save(job);
-        return toJobDto(job, request.latitude(), request.longitude(), job.getStatus(), true);
+        return toJobDto(job, request.latitude(), request.longitude(), job.getStatus(), true, true);
     }
 
     @Transactional(readOnly = true)
@@ -182,7 +208,7 @@ public class LiveJobsService {
             } else if (status != LiveJobStatus.CANCELLED) {
                 active++;
             }
-            results.add(toJobDto(job, null, null, status, true));
+            results.add(toJobDto(job, null, null, status, true, true));
         }
         return new MyPostedJobsDto(results, ownJobs.size(), active, accepted, completed);
     }
@@ -192,8 +218,12 @@ public class LiveJobsService {
         requireLiveJobsMember(user);
         LiveJob job = ownedJob(user, jobId);
         List<LiveJobAssignment> acceptedWorkers = assignments.findByJobIdOrderByAcceptedAtAsc(jobId);
+        Set<UUID> blockedUsers = relatedBlockedUsers(user.id());
         List<ApplicantDto> result = new ArrayList<>(acceptedWorkers.size());
         for (LiveJobAssignment assignment : acceptedWorkers) {
+            if (blockedUsers.contains(assignment.getWorkerId())) {
+                continue;
+            }
             SahayakProfile profile = catalogue.findSahayak(assignment.getWorkerId().toString()).orElse(null);
             if (profile == null || profile.summary() == null) {
                 result.add(new ApplicantDto(
@@ -222,6 +252,10 @@ public class LiveJobsService {
         Instant now = clock.instant();
         if (job.getClientId().equals(user.id())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "You cannot accept your own work");
+        }
+        if (blocks.existsBetween(user.id(), job.getClientId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "You cannot interact with a user blocked by either account");
         }
         if (job.getStatus() == LiveJobStatus.CANCELLED || job.getStatus() == LiveJobStatus.COMPLETED
                 || job.getStatus() == LiveJobStatus.IN_PROGRESS || job.getStatus() == LiveJobStatus.EXPIRED
@@ -264,7 +298,7 @@ public class LiveJobsService {
             notifications.save(LiveJobNotification.create(assignment.getWorkerId(), jobId,
                     "Work Cancelled", "Your work \"" + job.getTitle() + "\" was cancelled by the client.", now));
         }
-        return toJobDto(job, null, null, job.getStatus(), true);
+        return toJobDto(job, null, null, job.getStatus(), true, true);
     }
 
     @Transactional(readOnly = true)
@@ -377,19 +411,76 @@ public class LiveJobsService {
         requireAuthenticated(user);
         LiveJob job = jobs.findById(request.jobId())
                 .orElseThrow(() -> ApiException.notFound("Live Work not found"));
-        if (request.targetUserId() != null
-                && !request.targetUserId().equals(job.getClientId())
-                && !assignments.existsByJobIdAndWorkerId(job.getId(), request.targetUserId())) {
+        UUID targetUserId = request.targetUserId() == null
+                ? job.getClientId() : request.targetUserId();
+        if (!targetUserId.equals(job.getClientId())
+                && !assignments.existsByJobIdAndWorkerId(job.getId(), targetUserId)) {
             throw ApiException.badRequest("The reported user is not associated with this work");
         }
         Instant now = clock.instant();
         LiveJobReport report = reports.save(LiveJobReport.create(
-                user.id(), request.targetUserId(), job.getId(), request.reason().trim(), now));
+                user.id(), targetUserId, job.getId(), request.reason().trim(), now));
         return new ReportReceipt(report.getId(), report.getCreatedAt());
     }
 
+    @Transactional(readOnly = true)
+    public List<BlockedUserDto> blockedUsers(AuthUser user) {
+        requireLiveJobsMember(user);
+        return blocks.findByBlockerIdOrderByCreatedAtDesc(user.id()).stream()
+                .map(block -> new BlockedUserDto(
+                        block.getBlockedUserId(), block.getBlockedUserName(), block.getCreatedAt()))
+                .toList();
+    }
+
+    public BlockedUserDto blockUser(AuthUser user, UUID jobId, UUID requestedTargetId) {
+        requireLiveJobsMember(user);
+        LiveJob job = jobs.findById(jobId)
+                .orElseThrow(() -> ApiException.notFound("Live Work not found"));
+        UUID targetId = requestedTargetId == null ? job.getClientId() : requestedTargetId;
+        String targetName;
+        if (targetId.equals(job.getClientId())) {
+            targetName = job.getClientName();
+        } else {
+            if (!job.getClientId().equals(user.id())) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        "Only the work owner can block an accepted worker");
+            }
+            LiveJobAssignment assignment = assignments.findByJobIdAndWorkerId(jobId, targetId)
+                    .orElseThrow(() -> ApiException.badRequest(
+                            "The selected user is not associated with this work"));
+            targetName = assignment.getWorkerName();
+        }
+        if (targetId.equals(user.id())) {
+            throw ApiException.badRequest("You cannot block your own account");
+        }
+
+        LiveJobBlock block = blocks.findByBlockerIdAndBlockedUserId(user.id(), targetId)
+                .orElseGet(() -> blocks.save(new LiveJobBlock(
+                        user.id(), targetId, cleanName(targetName), clock.instant())));
+        return new BlockedUserDto(
+                block.getBlockedUserId(), block.getBlockedUserName(), block.getCreatedAt());
+    }
+
+    public void unblockUser(AuthUser user, UUID blockedUserId) {
+        requireLiveJobsMember(user);
+        LiveJobBlock block = blocks.findByBlockerIdAndBlockedUserId(user.id(), blockedUserId)
+                .orElseThrow(() -> ApiException.notFound("Blocked user not found"));
+        blocks.delete(block);
+    }
+
+    private Set<UUID> relatedBlockedUsers(UUID userId) {
+        Set<UUID> related = new HashSet<>();
+        blocks.findByBlockerId(userId).stream()
+                .map(LiveJobBlock::getBlockedUserId)
+                .forEach(related::add);
+        blocks.findByBlockedUserId(userId).stream()
+                .map(LiveJobBlock::getBlockerId)
+                .forEach(related::add);
+        return related;
+    }
+
     private LiveJobDto toJobDto(LiveJob job, Double viewerLat, Double viewerLng, LiveJobStatus status,
-                                boolean includePrivateLocation) {
+                                boolean includePrivateLocation, boolean viewerIsOwner) {
         long jobsPosted = jobs.countByClientId(job.getClientId());
         String category = StringUtils.hasText(job.getCustomCategory())
                 ? job.getCustomCategory()
@@ -406,7 +497,8 @@ public class LiveJobsService {
                 roundCoordinate(job.getLatitude()), roundCoordinate(job.getLongitude()),
                 job.getDailyRateInr(), job.getDurationDays(), job.getTotalVacancies(),
                 job.getAcceptedCount(), status, job.getStartDate(), job.getWorkingHours(),
-                job.getExpiresAt(), job.getCreatedAt(), job.isPromotionalAccess(), job.getCustomCategory());
+                job.getExpiresAt(), job.getCreatedAt(), job.isPromotionalAccess(), job.getCustomCategory(),
+                viewerIsOwner);
     }
 
     private LiveJobStatus displayStatus(LiveJob job) {

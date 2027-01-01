@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:sahayak/core/l10n/l10n.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -24,9 +25,7 @@ Future<void> showAppAlertDialog(
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Theme.of(dialogContext).colorScheme.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           title,
           textAlign: TextAlign.center,
@@ -66,14 +65,14 @@ Future<void> showAppAlertDialog(
 }
 
 Widget _dialogShell({required Widget child}) => Dialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Padding(padding: const EdgeInsets.all(18), child: child),
-    );
+  backgroundColor: Colors.white,
+  surfaceTintColor: Colors.transparent,
+  insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadius.lg),
+  ),
+  child: Padding(padding: const EdgeInsets.all(18), child: child),
+);
 
 // ----------------------------------------------------------- Report issue
 
@@ -188,13 +187,10 @@ class _ReportIssueDialogState extends State<_ReportIssueDialog> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: AppButton(
-                    label: 'Submit Report',
+                    label: 'Open Support',
                     onPressed: () {
                       Navigator.of(context).pop();
-                      showToast(
-                        context,
-                        'Thanks - your report was recorded (demo).',
-                      );
+                      context.push('/support');
                     },
                   ),
                 ),

@@ -49,7 +49,7 @@ class WorkerProfileScreen extends ConsumerWidget {
                 children: [
                   LiveJobsCircleIconButton(
                     icon: Icons.arrow_back_rounded,
-                    onTap: () => context.pop(),
+                    onTap: () => popOrGoToLiveJobsDashboard(context),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -84,6 +84,34 @@ class WorkerProfileScreen extends ConsumerWidget {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text('Could not submit report: $error')),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  LiveJobsCircleIconButton(
+                    icon: Icons.block_outlined,
+                    onTap: () async {
+                      final confirmed = await showBlockUserConfirmation(
+                        context,
+                        worker.name,
+                      );
+                      if (confirmed != true || !context.mounted) return;
+                      try {
+                        await ref.read(liveJobsActionsProvider).blockUser(
+                              jobId: jobId,
+                              targetUserId: worker.id,
+                            );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('User blocked.')),
+                        );
+                        context.pop();
+                      } on Exception catch (error) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text('Could not block user: $error')),
                         );
                       }
                     },

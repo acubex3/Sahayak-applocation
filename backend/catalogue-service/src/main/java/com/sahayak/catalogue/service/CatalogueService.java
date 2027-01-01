@@ -154,6 +154,11 @@ public class CatalogueService {
         return new ListingStatusDto(sahayak.getListingStatus().name());
     }
 
+    @Transactional
+    public void deletePartnerListing(String sahayakId) {
+        sahayakRepository.findById(sahayakId).ifPresent(Sahayak::markDeleted);
+    }
+
     @Transactional(readOnly = true)
     public List<String> suggestions(String query) {
         String needle = normalise(query);

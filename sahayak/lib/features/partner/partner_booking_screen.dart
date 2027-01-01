@@ -81,6 +81,33 @@ class PartnerBookingScreen extends ConsumerWidget {
     final (tagBg, tagFg) = statusColors(b.status);
     final startInfo = store.otpInfo(b.id, OtpKind.start);
     final doneInfo = store.otpInfo(b.id, OtpKind.completion);
+    final locked =
+        b.addressMasked &&
+        b.status != BookingStatus.pending &&
+        b.status != BookingStatus.declined &&
+        b.status != BookingStatus.cancelled;
+    final statusLabel = locked ? 'Locked until 6:00 AM' : b.status.label;
+    final statusColor = locked ? const Color(0xFF8A5200) : tagFg;
+    final statusBackground = locked ? const Color(0xFFFFF1D1) : tagBg;
+    String cityOnly() {
+      if (!b.addressMasked) return b.address;
+      final parts = b.address
+          .split(',')
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .toList();
+      for (final part in parts) {
+        final lower = part.toLowerCase();
+        if (lower.contains('bengaluru') ||
+            lower.contains('bangalore') ||
+            lower.contains('karnataka')) {
+          return 'Bengaluru';
+        }
+      }
+      return 'City hidden';
+    }
+
+    final customerName = b.customerName.trim().split(RegExp(r'\s+')).first;
 
     return Scaffold(
       body: ScrollPage(
@@ -92,17 +119,17 @@ class PartnerBookingScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           SoftCard(
-            color: tagBg,
+            color: statusBackground,
             borderColor: null,
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    b.status.label,
+                    statusLabel,
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: tagFg,
+                      color: statusColor,
                     ),
                   ),
                 ),
@@ -117,6 +144,29 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
+
+          if (locked) ...[
+            const SoftCard(
+              color: Color(0xFFFFF1D1),
+              borderColor: Color(0xFFE8C987),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_outline, color: Color(0xFF8A5200)),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Customer details open at 6:00 AM on the booking date.',
+                      style: TextStyle(
+                        color: Color(0xFF8A5200),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (b.cancellationRequestStatus == 'REQUESTED') ...[
             SoftCard(
@@ -221,6 +271,7 @@ class PartnerBookingScreen extends ConsumerWidget {
             const SizedBox(height: 12),
           ],
           if (b.cancellationRequestStatus != 'REQUESTED' &&
+              !locked &&
               b.status == BookingStatus.accepted) ...[
             AppButton(
               label: 'Start travel',
@@ -231,6 +282,7 @@ class PartnerBookingScreen extends ConsumerWidget {
             const SizedBox(height: 12),
           ],
           if (b.cancellationRequestStatus != 'REQUESTED' &&
+              !locked &&
               b.status == BookingStatus.onTheWay) ...[
             const SoftCard(
               child: Text(
@@ -255,6 +307,7 @@ class PartnerBookingScreen extends ConsumerWidget {
             const SizedBox(height: 12),
           ],
           if (b.cancellationRequestStatus != 'REQUESTED' &&
+              !locked &&
               b.status == BookingStatus.arrived) ...[
             OtpEntryCard(
               title: 'Enter Start OTP',
@@ -268,7 +321,9 @@ class PartnerBookingScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          if (b.status == BookingStatus.inProgress && b.startedAt != null) ...[
+          if (!locked &&
+              b.status == BookingStatus.inProgress &&
+              b.startedAt != null) ...[
             SoftCard(
               child: Column(
                 children: [
@@ -305,7 +360,7 @@ class PartnerBookingScreen extends ConsumerWidget {
               const SizedBox(height: 12),
             ],
           ],
-          if (b.status == BookingStatus.completionSubmitted) ...[
+          if (!locked && b.status == BookingStatus.completionSubmitted) ...[
             OtpEntryCard(
               title: 'Enter Completion OTP',
               buttonLabel: 'Verify & complete booking',
@@ -334,21 +389,26 @@ class PartnerBookingScreen extends ConsumerWidget {
           SoftCard(
             child: Row(
               children: [
-                AvatarCircle(name: b.customerName, size: 46),
+                AvatarCircle(
+                  name: locked ? customerName : b.customerName,
+                  size: 46,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        b.customerName,
+                        locked ? customerName : b.customerName,
                         style: AppText.title.copyWith(fontSize: 14),
                       ),
-                      if (b.status.canCall && b.customerPhone.isNotEmpty)
+                      if (locked)
+                        Text(cityOnly(), style: AppText.caption)
+                      else if (b.status.canCall && b.customerPhone.isNotEmpty)
                         Text('+91 ${b.customerPhone}', style: AppText.caption)
                       else if (b.status.canCall)
                         const Text(
-                          'Number will be shared 2 hours before the booking time',
+                          'Customer details open at 6:00 AM on the booking date',
                           style: AppText.caption,
                         )
                       else
@@ -359,7 +419,7 @@ class PartnerBookingScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (b.status.canCall && b.customerPhone.isNotEmpty)
+                if (!locked && b.status.canCall && b.customerPhone.isNotEmpty)
                   CircleIconButton(
                     icon: Icons.phone_outlined,
                     size: 42,
@@ -383,17 +443,20 @@ class PartnerBookingScreen extends ConsumerWidget {
                   'Service',
                   '${b.service} · ${b.categoryName}',
                 ),
-                InfoRow(
-                  Icons.edit_note,
-                  'Customer requirements',
-                  b.requirements.isEmpty ? 'Not specified' : b.requirements,
-                ),
+                if (!locked)
+                  InfoRow(
+                    Icons.edit_note,
+                    'Customer requirements',
+                    b.requirements.isEmpty ? 'Not specified' : b.requirements,
+                  ),
                 InfoRow(
                   Icons.location_on_outlined,
                   'Service location',
-                  b.address,
+                  locked ? cityOnly() : b.address,
                 ),
-                if (b.addressMasked)
+                if (locked)
+                  const SizedBox.shrink()
+                else if (b.addressMasked)
                   const Padding(
                     padding: EdgeInsets.only(top: 4, bottom: 6),
                     child: Align(
@@ -404,7 +467,7 @@ class PartnerBookingScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                if (b.status.canCall && !b.addressMasked)
+                if (!locked && b.status.canCall && !b.addressMasked)
                   Padding(
                     padding: const EdgeInsets.only(top: 6, bottom: 4),
                     child: AppButton(
@@ -424,12 +487,14 @@ class PartnerBookingScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text('Progress', style: AppText.h2),
-          ),
-          BookingTimeline(history: b.history),
+          if (!locked) ...[
+            const SizedBox(height: 12),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('Progress', style: AppText.h2),
+            ),
+            BookingTimeline(history: b.history),
+          ],
         ],
       ),
     );

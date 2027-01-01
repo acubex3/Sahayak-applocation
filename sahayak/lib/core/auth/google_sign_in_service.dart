@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../errors/app_exceptions.dart';
 
 import 'web_google_button_stub.dart'
     if (dart.library.js_interop) 'web_google_button.dart';
@@ -25,9 +26,20 @@ class GoogleSignInService {
 
   /// Android and desktop: opens the Google account picker and returns the ID token.
   Future<String?> signInForIdToken() async {
-    await _ensureInitialized();
-    final account = await GoogleSignIn.instance.authenticate();
-    return account.authentication.idToken;
+    try {
+      await _ensureInitialized();
+      final account = await GoogleSignIn.instance.authenticate();
+      return account.authentication.idToken;
+    } on GoogleSignInException catch (error) {
+      final detail = error.description?.trim();
+      throw AppException(
+        detail == null || detail.isEmpty
+            ? 'Google sign-in could not open (${error.code}). Check Google account access and try again.'
+            : 'Google sign-in failed: $detail (${error.code}).',
+      );
+    } on Exception catch (error) {
+      throw AppException('Google sign-in could not start. $error');
+    }
   }
 
   Future<void> signOut() async {

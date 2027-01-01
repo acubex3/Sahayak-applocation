@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart' hide Text;
+import 'dart:async';
 import 'package:sahayak/core/l10n/l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors/app_exceptions.dart';
 import '../../core/services/media_service.dart';
+import '../../core/services/app_prefs.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/format.dart';
@@ -48,6 +50,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   bool _locating = false;
   bool _useCurrentLocation = false;
   TextEditingController? _addressController;
+  Map<String, String> _savedAddresses = const {};
   TextEditingController get _address =>
       _addressController ??= TextEditingController(
         text: ref.read(userProfileProvider).valueOrNull?.address ?? '',
@@ -55,11 +58,22 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
   final _requirements = TextEditingController();
   final Set<String> _problems = {};
 
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadSavedAddresses());
+  }
+
+  Future<void> _loadSavedAddresses() async {
+    final saved = await AppPrefs.savedAddresses();
+    if (mounted) setState(() => _savedAddresses = saved);
+  }
+
   /// Selected common problems plus any typed details; empty when neither is given.
   String get _requirementsText => [
-        ..._problems,
-        if (_requirements.text.trim().isNotEmpty) _requirements.text.trim(),
-      ].join('. ');
+    ..._problems,
+    if (_requirements.text.trim().isNotEmpty) _requirements.text.trim(),
+  ].join('. ');
 
   @override
   void dispose() {
@@ -77,7 +91,8 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     if (pos != null) {
       final addr = await MediaService.addressFromPosition(pos);
       if (!mounted) return;
-      _address.text = addr ??
+      _address.text =
+          addr ??
           'Current location (${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)})';
     }
   }
@@ -267,7 +282,9 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     Booking? created;
     final okay = await runBookingAction(context, () async {
       try {
-        created = await ref.read(bookingStoreProvider.notifier).create(
+        created = await ref
+            .read(bookingStoreProvider.notifier)
+            .create(
               sahayak: s,
               rate: rate,
               requirements: _requirementsText,
@@ -281,6 +298,14 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     });
     if (!mounted) return;
     setState(() => _submitting = false);
+    if (okay) {
+      final address = _address.text;
+      await AppPrefs.saveAddress('Other', address);
+      if (!mounted) return;
+      final saved = await AppPrefs.savedAddresses();
+      if (!mounted) return;
+      setState(() => _savedAddresses = saved);
+    }
     if (!okay || created == null) return;
     await showSuccessDialog(
       context,
@@ -369,11 +394,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
           SoftCard(
             child: Row(
               children: [
-                AvatarCircle(
-                  name: s.name,
-                  size: 46,
-                  photoPath: s.photoPath,
-                ),
+                AvatarCircle(name: s.name, size: 46, photoPath: s.photoPath),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -495,6 +516,21 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             ),
           ),
           const SizedBox(height: 8),
+          if (_savedAddresses.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in _savedAddresses.entries)
+                  FilterChipPill(
+                    label: entry.key,
+                    selected: _address.text == entry.value,
+                    onTap: () => setState(() => _address.text = entry.value),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           AppTextField(
             hint: 'Address',
             icon: Icons.location_on_outlined,

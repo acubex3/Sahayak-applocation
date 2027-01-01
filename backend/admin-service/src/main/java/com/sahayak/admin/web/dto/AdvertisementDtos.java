@@ -30,7 +30,11 @@ public final class AdvertisementDtos {
             @Min(0) @Max(10000) int displayOrder,
             boolean enabled,
             Instant startsAt,
-            Instant endsAt) {
+            Instant endsAt,
+            @Min(100) @Max(2048) Integer imageWidth,
+            @Min(100) @Max(2048) Integer imageHeight,
+            @Pattern(regexp = "#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})") String backgroundColor,
+            @Pattern(regexp = "cover|contain|fill|none") String objectFit) {
     }
 
     public record AdvertisementDto(
@@ -47,6 +51,10 @@ public final class AdvertisementDtos {
             boolean enabled,
             Instant startsAt,
             Instant endsAt,
+            Integer imageWidth,
+            Integer imageHeight,
+            String backgroundColor,
+            String objectFit,
             long impressions,
             long clicks,
             long version,

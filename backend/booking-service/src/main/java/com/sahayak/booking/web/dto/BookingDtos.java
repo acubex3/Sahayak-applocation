@@ -82,7 +82,7 @@ public final class BookingDtos {
     }
 
     public record CompletionRequest(
-            @NotBlank @Size(max = 1000) String workDescription,
+            @Size(max = 1000) String workDescription,
             @Min(0) int serviceAmount,
             List<@NotNull @Valid LineItemDto> materials,
             @Size(max = 1000) String additionalWork,
@@ -174,7 +174,11 @@ public final class BookingDtos {
         }
 
         public static BookingDto from(Booking b, boolean maskAddress) {
-            boolean contact = b.contactVisible();
+            return from(b, maskAddress, java.time.Instant.now());
+        }
+
+        public static BookingDto from(Booking b, boolean maskAddress, java.time.Instant now) {
+            boolean contact = b.contactVisible(now);
             return new BookingDto(
                     b.getId(),
                     b.getReference(),
@@ -222,6 +226,7 @@ public final class BookingDtos {
             int space = trimmed.indexOf(' ');
             return space < 0 ? trimmed : trimmed.substring(0, space);
         }
+
     }
 
     public record PageDto<T>(List<T> items, int page, int limit, long total, boolean hasMore) {

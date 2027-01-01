@@ -12,6 +12,7 @@ import java.util.UUID;
 public interface FavouriteRepository extends JpaRepository<Favourite, FavouriteId> {
 
     @Query("select s from Sahayak s where s.id in "
-            + "(select f.id.sahayakId from Favourite f where f.id.userId = :userId) order by s.name asc")
+            + "(select f.id.sahayakId from Favourite f where f.id.userId = :userId) "
+            + "and s.listingStatus = com.sahayak.catalogue.domain.ListingStatus.ACTIVE order by s.name asc")
     List<Sahayak> findFavouriteSahayaks(UUID userId);
 }

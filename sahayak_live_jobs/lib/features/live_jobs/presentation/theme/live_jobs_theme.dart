@@ -18,20 +18,20 @@ class LiveJobsColors {
   static const Color textSecondary = Color(0xFF5F6F63);
   static const Color textMuted = Color(0xFF7B8A80);
 
-  static const Color statusDueBg = Color(0xFFFEE2E2);
-  static const Color statusDueText = Color(0xFFB91C1C);
-  static const Color statusPaidBg = Color(0xFFDCFCE7);
-  static const Color statusPaidText = Color(0xFF15803D);
-  static const Color statusNeutralBg = Color(0xFFE5EAE4);
-  static const Color statusNeutralText = Color(0xFF374151);
+  static const Color statusDueBg = Color(0xFFFCE8E6);
+  static const Color statusDueText = Color(0xFFB3261E);
+  static const Color statusPaidBg = Color(0xFFDFF1DC);
+  static const Color statusPaidText = Color(0xFF1B711A);
+  static const Color statusNeutralBg = Color(0xFFECF0E3);
+  static const Color statusNeutralText = Color(0xFF5F6F63);
 }
 
 class LiveJobsDimens {
   LiveJobsDimens._();
 
   static const double pagePadding = 16.0;
-  static const double cardRadius = 18.0;
+  static const double cardRadius = 16.0;
   static const double innerRadius = 12.0;
   static const double pillRadius = 999.0;
-  static const double cardSpacing = 14.0;
+  static const double cardSpacing = 12.0;
 }

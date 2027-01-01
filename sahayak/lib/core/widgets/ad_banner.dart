@@ -210,7 +210,7 @@ class _AdBannerState extends ConsumerState<AdBanner>
         height: 112,
         child: CachedNetworkImage(
           imageUrl: url,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           placeholder: (_, __) => _imagePlaceholder(),
           errorWidget: (_, _, error) {
             debugPrint('Could not load advertisement image: $error');

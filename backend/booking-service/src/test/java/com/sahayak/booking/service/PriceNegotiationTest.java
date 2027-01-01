@@ -4,9 +4,13 @@ import com.sahayak.booking.client.CatalogueClient;
 import com.sahayak.booking.config.BookingProperties;
 import com.sahayak.booking.domain.Booking;
 import com.sahayak.booking.domain.PartnerLink;
+import com.sahayak.booking.domain.PartnerWorkingHours;
+import com.sahayak.booking.domain.PartnerBlock;
 import com.sahayak.booking.repository.BookingLocationRepository;
 import com.sahayak.booking.repository.BookingRepository;
 import com.sahayak.booking.repository.PartnerLinkRepository;
+import com.sahayak.booking.repository.PartnerBlockRepository;
+import com.sahayak.booking.repository.PartnerWorkingHoursRepository;
 import com.sahayak.booking.security.AuthUser;
 import com.sahayak.booking.web.dto.BookingDtos.CreateBookingRequest;
 import com.sahayak.common.error.ApiException;
@@ -30,6 +34,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 
 class PriceNegotiationTest {
+    private static PartnerWorkingHoursRepository workingHoursMock(String sahayakId, Instant now) {
+        PartnerWorkingHoursRepository workingHours = mock(PartnerWorkingHoursRepository.class);
+        java.time.ZonedDateTime local = now.atZone(java.time.ZoneId.of("Asia/Kolkata"));
+        when(workingHours.findBySahayakIdOrderByWeekdayAsc(sahayakId)).thenReturn(List.of(
+                new PartnerWorkingHours(UUID.randomUUID(), sahayakId,
+                        local.getDayOfWeek().getValue(), true, 0, 1440, null, null, 60, 15)));
+        return workingHours;
+    }
     @Test
     void workerBookingResponsesMaskPendingAddressAndRevealItAfterAcceptance() {
         Instant now = Instant.parse("2026-01-01T10:00:00Z");
@@ -49,7 +61,8 @@ class PriceNegotiationTest {
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
                 mock(BookingLocationRepository.class), access,
                 mock(UserAccessService.class), mock(SubscriptionExpiryFollowUpScheduler.class),
-                mock(PaymentService.class));
+                mock(PaymentService.class), workingHoursMock(partnerId.toString(), now),
+                mock(PartnerBlockRepository.class));
         AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
 
         var pending = service.get(partner, booking.getId());
@@ -88,7 +101,8 @@ class PriceNegotiationTest {
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
                 mock(BookingLocationRepository.class), mock(PartnerAccessService.class),
                 mock(UserAccessService.class), mock(SubscriptionExpiryFollowUpScheduler.class),
-                mock(PaymentService.class));
+                mock(PaymentService.class), workingHoursMock(partnerId, now),
+                mock(PartnerBlockRepository.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
 
         CreateBookingRequest stale = new CreateBookingRequest("Customer", partnerId, "Repair",
@@ -124,7 +138,8 @@ class PriceNegotiationTest {
         BookingService service = new BookingService(bookings, links, mock(CatalogueClient.class),
                 mock(OutboxService.class), mock(BookingProperties.class), Clock.fixed(now, ZoneOffset.UTC),
                 mock(BookingLocationRepository.class), access, mock(UserAccessService.class),
-                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentService.class));
+                mock(SubscriptionExpiryFollowUpScheduler.class), mock(PaymentService.class),
+                workingHoursMock(partnerId.toString(), now), mock(PartnerBlockRepository.class));
         AuthUser customer = new AuthUser(customerId, "CUSTOMER");
         AuthUser partner = new AuthUser(partnerId, "SAHAYAK");
 

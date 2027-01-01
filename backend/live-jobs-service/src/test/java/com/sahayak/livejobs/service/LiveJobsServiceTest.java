@@ -6,11 +6,13 @@ import com.sahayak.livejobs.domain.JobCategory;
 import com.sahayak.livejobs.client.CatalogueClient;
 import com.sahayak.livejobs.domain.AssignmentStatus;
 import com.sahayak.livejobs.domain.LiveJob;
+import com.sahayak.livejobs.domain.LiveJobBlock;
 import com.sahayak.livejobs.domain.LiveJobNotification;
 import com.sahayak.livejobs.domain.LiveJobAssignment;
 import com.sahayak.livejobs.domain.LiveJobStatus;
 import com.sahayak.livejobs.repository.JobCategoryRepository;
 import com.sahayak.livejobs.repository.LiveJobAssignmentRepository;
+import com.sahayak.livejobs.repository.LiveJobBlockRepository;
 import com.sahayak.livejobs.repository.LiveJobNotificationRepository;
 import com.sahayak.livejobs.repository.LiveJobReportRepository;
 import com.sahayak.livejobs.repository.LiveJobRepository;
@@ -47,6 +49,7 @@ class LiveJobsServiceTest {
     private final LiveJobAssignmentRepository assignments = mock(LiveJobAssignmentRepository.class);
     private final LiveJobNotificationRepository notifications = mock(LiveJobNotificationRepository.class);
     private final LiveJobReportRepository reports = mock(LiveJobReportRepository.class);
+    private final LiveJobBlockRepository blocks = mock(LiveJobBlockRepository.class);
     private final AuthProfileClient authProfiles = mock(AuthProfileClient.class);
     private final CatalogueClient catalogue = mock(CatalogueClient.class);
     private final LiveJobAccessGuard accessGuard = mock(LiveJobAccessGuard.class);
@@ -57,7 +60,8 @@ class LiveJobsServiceTest {
     @BeforeEach
     void setUp() {
         service = new LiveJobsService(
-                jobs, categories, assignments, notifications, reports, authProfiles, catalogue, accessGuard, clock);
+                jobs, categories, assignments, notifications, reports, blocks,
+                authProfiles, catalogue, accessGuard, clock);
     }
 
     @Test
@@ -221,6 +225,24 @@ class LiveJobsServiceTest {
                 .thenReturn(List.of(job));
 
         assertThat(service.discover(null, null, 100, null, null)).isEmpty();
+    }
+
+    @Test
+    void discoveryHidesJobsWhenEitherUserHasBlockedTheOther() {
+        UUID viewerId = UUID.randomUUID();
+        LiveJob job = availableJob(2);
+        AuthUser viewer = new AuthUser(viewerId, "SAHAYAK");
+        when(jobs.discover(any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(List.of(job));
+        when(blocks.findByBlockerId(viewerId)).thenReturn(List.of(
+                new LiveJobBlock(viewerId, job.getClientId(), "Client", clock.instant())));
+
+        assertThat(service.discover(viewer, null, null, 100, null, null)).isEmpty();
+
+        when(blocks.findByBlockerId(viewerId)).thenReturn(List.of());
+        when(blocks.findByBlockedUserId(viewerId)).thenReturn(List.of(
+                new LiveJobBlock(job.getClientId(), viewerId, "Sahayak", clock.instant())));
+        assertThat(service.discover(viewer, null, null, 100, null, null)).isEmpty();
     }
 
     @Test

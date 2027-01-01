@@ -116,25 +116,33 @@ class PaymentServiceTest {
     }
 
     @Test
-    void subscriptionOrderUsesPublishedServerPrice() {
-        UUID userId = UUID.randomUUID();
+    void digitalAccessPlansCanBePurchasedThroughRazorpayOrders() {
         when(config.get()).thenReturn(new PaymentConfigClient.PaymentSettings(true, "ONLINE", "RAZORPAY",
                 "rzp_test_public", "server-secret", true));
-        when(orders.findByUserIdAndIdempotencyKey(userId, "plan-key")).thenReturn(Optional.empty());
-        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(userId, PaymentOrder.Purpose.SUBSCRIPTION,
-                PaymentOrder.Status.CREATED, "MONTHLY")).thenReturn(java.util.List.of());
         when(plans.requirePublished("MONTHLY"))
-                .thenReturn(new SubscriptionPlanService.PaymentPlan("MONTHLY", 249, 30));
-        when(orders.saveAndFlush(any(PaymentOrder.class))).thenAnswer(call -> call.getArgument(0));
-        when(razorpay.createOrder(anyString(), anyString(), eq(249), anyString()))
-                .thenReturn("order_subscription_1");
+                .thenReturn(new SubscriptionPlanService.PaymentPlan("MONTHLY", 199, 30));
+        when(liveWorkPlans.requirePublished("POST", "MONTHLY"))
+                .thenReturn(new LiveWorkSubscriptionPlanService.PaymentPlan("POST", "MONTHLY", 249, 30));
+        when(liveWorkPlans.requirePublished("ACCEPT", "WEEKLY"))
+                .thenReturn(new LiveWorkSubscriptionPlanService.PaymentPlan("ACCEPT", "WEEKLY", 99, 7));
+        when(orders.findByUserIdAndIdempotencyKey(any(), anyString())).thenReturn(Optional.empty());
+        when(orders.findByUserIdAndPurposeAndStatusAndReferenceId(any(), any(), any(), anyString()))
+                .thenReturn(List.of());
+        when(orders.saveAndFlush(any(PaymentOrder.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(razorpay.createOrder(anyString(), anyString(), anyInt(), anyString()))
+                .thenReturn("order_partner", "order_live_post", "order_live_accept");
 
-        var result = service.createOrder(new AuthUser(userId, "SAHAYAK"), "plan-key",
+        service.createOrder(new AuthUser(UUID.randomUUID(), "SAHAYAK"), "partner-plan-key",
                 new CreateOrderRequest("SUBSCRIPTION", "MONTHLY"));
+        service.createOrder(new AuthUser(UUID.randomUUID(), "CUSTOMER"), "live-post-key",
+                new CreateOrderRequest("LIVE_WORK_POST_SUBSCRIPTION", "MONTHLY"));
+        service.createOrder(new AuthUser(UUID.randomUUID(), "SAHAYAK"), "live-accept-key",
+                new CreateOrderRequest("LIVE_WORK_ACCEPT_SUBSCRIPTION", "WEEKLY"));
 
-        assertEquals(249, result.amountInr());
-        assertEquals("SUBSCRIPTION", result.purpose());
-        verify(razorpay).createOrder("rzp_test_public", "server-secret", 249, result.id().toString());
+        verify(razorpay).createOrder(eq("rzp_test_public"), eq("server-secret"), eq(199), anyString());
+        verify(razorpay).createOrder(eq("rzp_test_public"), eq("server-secret"), eq(249), anyString());
+        verify(razorpay).createOrder(eq("rzp_test_public"), eq("server-secret"), eq(99), anyString());
     }
 
     @Test

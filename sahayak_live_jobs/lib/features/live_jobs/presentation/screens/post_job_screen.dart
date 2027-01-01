@@ -102,7 +102,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                 children: [
                   LiveJobsCircleIconButton(
                     icon: Icons.arrow_back_rounded,
-                    onTap: () => context.pop(),
+                    onTap: () => popOrGoToLiveJobsDashboard(context),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -183,7 +183,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Step 1 • Work Information',
+          'Step 1 of 5',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
@@ -266,7 +266,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Step 2 • Worker Requirements',
+          'Step 2 of 5',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
@@ -327,7 +327,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Step 3 • Payment & Duration',
+          'Step 3 of 5',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
@@ -409,7 +409,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Step 4 • Work Location & Hours',
+          'Step 4 of 5',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
@@ -549,7 +549,7 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Step 5 • Preview & Publish',
+          'Step 5 of 5',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),

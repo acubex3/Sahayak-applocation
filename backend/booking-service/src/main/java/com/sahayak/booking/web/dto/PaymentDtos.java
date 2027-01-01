@@ -22,6 +22,17 @@ public final class PaymentDtos {
                                 @NotBlank @Pattern(regexp = "[0-9a-fA-F]{64}") String signature) {
     }
 
+    public record GooglePlayVerifyRequest(
+            @NotBlank @Pattern(regexp = "SUBSCRIPTION|LIVE_WORK_POST_SUBSCRIPTION|LIVE_WORK_ACCEPT_SUBSCRIPTION")
+            String purpose,
+            @NotBlank @Pattern(regexp = "WEEKLY|MONTHLY|SINGLE") String referenceId,
+            @NotBlank @Size(max = 128) String productId,
+            @NotBlank @Size(max = 4096) String purchaseToken) {
+    }
+
+    public record GooglePlayPurchaseDto(UUID purchaseId, String status, boolean consumptionPending) {
+    }
+
     public record PaymentDto(UUID id, String orderId, String paymentId, String purpose,
                              int amountInr, String currency, String status, Instant createdAt,
                              Instant paidAt, String referenceId, String failureReason,

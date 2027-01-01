@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes/route_names.dart';
 import '../../core/services/app_prefs.dart';
 import '../../core/services/push_service.dart';
+import '../../core/services/permission_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -47,6 +49,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // Wait for the saved session so a returning user lands on their home screen.
     final session = await ref.read(sessionProvider.notifier).restore();
     if (!mounted || _navigated) return;
+    if (!kIsWeb && !await AppPrefs.startupPermissionsAsked()) {
+      await AppPrefs.setStartupPermissionsAsked();
+      if (!mounted) return;
+      await PermissionService.ensure(context, AppPermission.notifications);
+      if (!mounted) return;
+      await PermissionService.ensure(context, AppPermission.location);
+      if (!mounted) return;
+      await PermissionService.ensure(context, AppPermission.notificationPolicy);
+      if (!mounted) return;
+    }
+    if (!mounted) return;
     _navigated = true;
 
     final target = switch (session.role) {
@@ -71,26 +84,59 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                label: 'SAHAYAK logo',
-                child: Image.asset(
-                  'assets/images/logo_icon.png',
-                  width: logoSize,
-                  height: logoSize,
-                  fit: BoxFit.contain,
-                ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    label: 'SAHAYAK logo',
+                    child: Image.asset(
+                      'assets/images/logo_icon.png',
+                      width: logoSize,
+                      height: logoSize,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  _ServiceIconMarquee(
+                    controller: _marqueeController,
+                    width: (width * 0.68).clamp(200.0, 280.0),
+                  ),
+                ],
               ),
-              const SizedBox(height: 28),
-              _ServiceIconMarquee(
-                controller: _marqueeController,
-                width: (width * 0.68).clamp(200.0, 280.0),
+            ),
+            const Positioned(
+              bottom: 28,
+              left: 0,
+              right: 0,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Powered by',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'AcubeX',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -98,10 +144,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 }
 
 class _ServiceIconMarquee extends StatelessWidget {
-  const _ServiceIconMarquee({
-    required this.controller,
-    required this.width,
-  });
+  const _ServiceIconMarquee({required this.controller, required this.width});
 
   final AnimationController controller;
   final double width;
@@ -141,10 +184,7 @@ class _ServiceIconMarquee extends StatelessWidget {
             builder: (context, child) {
               // Moves continuously right-to-left across one full icon cycle.
               final dx = -controller.value * cycleWidth;
-              return Transform.translate(
-                offset: Offset(dx, 0),
-                child: child,
-              );
+              return Transform.translate(offset: Offset(dx, 0), child: child);
             },
             child: OverflowBox(
               alignment: Alignment.centerLeft,
@@ -157,11 +197,7 @@ class _ServiceIconMarquee extends StatelessWidget {
                       SizedBox(
                         width: _slotWidth,
                         child: Center(
-                          child: Icon(
-                            icon,
-                            size: 20,
-                            color: AppColors.primary,
-                          ),
+                          child: Icon(icon, size: 20, color: AppColors.primary),
                         ),
                       ),
                 ],

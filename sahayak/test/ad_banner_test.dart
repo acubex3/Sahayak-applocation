@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:sahayak/core/widgets/ad_banner.dart';
 import 'package:sahayak/data/app_data_providers.dart';
 import 'package:sahayak/data/models.dart';
@@ -70,5 +71,31 @@ void main() {
     expect(find.text('Local service offer'), findsOneWidget);
     expect(find.byIcon(Icons.local_offer_outlined), findsOneWidget);
     expect(find.byIcon(Icons.close), findsNothing);
+  });
+
+  testWidgets('advertisement image is shown without cropping', (tester) async {
+    final ad = AdvertisementConfig.fromJson({
+      'id': 'ad-full-image',
+      'title': 'Full image offer',
+      'imageUrl': 'https://example.com/banner.png',
+      'positions': ['CUSTOMER_HOME'],
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          advertisementsProvider.overrideWith((ref, position) async => [ad]),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: AdBanner(position: 'CUSTOMER_HOME')),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final image = tester.widget<CachedNetworkImage>(
+      find.byType(CachedNetworkImage),
+    );
+    expect(image.fit, BoxFit.contain);
+    await tester.pumpWidget(const SizedBox());
   });
 }

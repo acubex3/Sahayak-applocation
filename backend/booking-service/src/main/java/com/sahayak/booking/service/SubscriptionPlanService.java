@@ -20,11 +20,13 @@ public class SubscriptionPlanService {
     private static final Map<String, Integer> LEGACY_DURATIONS =
             Map.of("WEEKLY", 7, "MONTHLY", 30, "SINGLE", SINGLE_CREDIT_VALIDITY_DAYS);
     public record PlanDto(String type, Integer price, boolean enabled, Instant updatedAt,
-                          String label, int durationDays, Integer publishedPrice, boolean published) {
+                          String label, int durationDays, Integer publishedPrice, boolean published,
+                          String description, String publishedDescription) {
         static PlanDto from(SubscriptionPlanPrice plan) {
             return new PlanDto(plan.getPlanType(), plan.getPrice(), plan.isEnabled(), plan.getUpdatedAt(),
                     plan.effectiveDisplayName(), plan.effectiveDurationDays(), plan.getPublishedPrice(),
-                    plan.getPublishedPrice() != null);
+                    plan.getPublishedPrice() != null, plan.effectiveDescription(),
+                    plan.effectivePublishedDescription());
         }
     }
     private final SubscriptionPlanPriceRepository plans;
@@ -53,6 +55,12 @@ public class SubscriptionPlanService {
 
     @Transactional
     public PlanDto configure(String type, String label, Integer durationDays, int price, boolean enabled) {
+        return configure(type, label, durationDays, price, enabled, null);
+    }
+
+    @Transactional
+    public PlanDto configure(String type, String label, Integer durationDays, int price,
+                             boolean enabled, String description) {
         if (!validType(type) || price < 1 || price > 50000) {
             throw ApiException.badRequest("Invalid subscription plan or price");
         }
@@ -63,21 +71,36 @@ public class SubscriptionPlanService {
         if (duration < 1 || duration > SINGLE_CREDIT_VALIDITY_DAYS) {
             throw ApiException.badRequest("Plan duration must be between 1 and 36500 days");
         }
-        plan.configure(cleanLabel, duration, price, enabled, clock.instant());
+        if (description != null && description.length() > 200_000) {
+            throw ApiException.badRequest("Plan description must be at most 200000 characters");
+        }
+        if (description == null) {
+            plan.configure(cleanLabel, duration, price, enabled, clock.instant());
+        } else {
+            plan.configure(cleanLabel, duration, price, enabled, description, clock.instant());
+        }
         return PlanDto.from(plan);
     }
 
     @Transactional
     public PlanDto create(String type, String label, int price, int durationDays, boolean enabled) {
+        return create(type, label, price, durationDays, enabled, null);
+    }
+
+    @Transactional
+    public PlanDto create(String type, String label, int price, int durationDays,
+                          boolean enabled, String description) {
         String key = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
         String cleanLabel = requireLabel(label);
         if (!validType(key) || TYPES.contains(key) || price < 1 || price > 50000
-                || durationDays < 1 || durationDays > SINGLE_CREDIT_VALIDITY_DAYS) {
+                || durationDays < 1 || durationDays > SINGLE_CREDIT_VALIDITY_DAYS
+                || description != null && description.length() > 200_000) {
             throw ApiException.badRequest("Invalid subscription tier details");
         }
         if (plans.existsById(key)) throw ApiException.conflict("A subscription tier with this ID already exists");
         Instant now = clock.instant();
-        return PlanDto.from(plans.save(new SubscriptionPlanPrice(key, cleanLabel, durationDays, price, enabled, now)));
+        return PlanDto.from(plans.save(new SubscriptionPlanPrice(
+                key, cleanLabel, durationDays, price, enabled, description, now)));
     }
 
     @Transactional
@@ -91,7 +114,8 @@ public class SubscriptionPlanService {
         plan.unpublish(clock.instant());
     }
 
-    public record PublishedPlanDto(String type, int price, String label, int durationDays) {}
+    public record PublishedPlanDto(String type, int price, String label, int durationDays,
+                                   List<String> descriptionPoints) {}
 
     public record PaymentPlan(String type, int price, int durationDays) {}
 
@@ -121,7 +145,8 @@ public class SubscriptionPlanService {
         return plans.findAll().stream()
                 .filter(p -> p.isEnabled() && p.getPublishedPrice() != null)
                 .map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice(),
-                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays()))
+                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays(),
+                        descriptionPoints(p.effectivePublishedDescription())))
                 .toList();
     }
 
@@ -141,7 +166,13 @@ public class SubscriptionPlanService {
         });
         return all.stream().filter(SubscriptionPlanPrice::isEnabled)
                 .map(p -> new PublishedPlanDto(p.getPlanType(), p.getPublishedPrice(),
-                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays())).toList();
+                        p.effectivePublishedDisplayName(), p.effectivePublishedDurationDays(),
+                        descriptionPoints(p.effectivePublishedDescription()))).toList();
+    }
+
+    private static List<String> descriptionPoints(String description) {
+        if (description == null || description.isBlank()) return List.of();
+        return description.lines().map(String::trim).filter(line -> !line.isEmpty()).toList();
     }
 
     private static boolean validType(String type) {
